@@ -1,0 +1,7 @@
+Nova (VRM 0.x) by VTubeMe
+Source: https://vtubeme.com/free-vrm-avatars/nova
+Model download: https://vtubeme.com/media/free/nova/model.vrm
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+The upstream model is redistributed unchanged. Nova Companion controls its pose, lighting and expressions at runtime. No endorsement by VTubeMe is implied.
+The model does not have spring bones for hair or clothes. Its textures and appearance are not the concept images previously shown.
