@@ -4,17 +4,17 @@ public partial class MainWindow {
     private int visualRequests;
     private const int VisualSessionLimit=30;
     private DateTimeOffset lastVisualRequest=DateTimeOffset.MinValue;
-    private bool visualRateBlocked;
+    private DateTimeOffset visualBlockedUntil=DateTimeOffset.MinValue;
     private string? VisionBudgetError(){
-        if(visualRateBlocked)return "Cota visual atingida. Reinicie a Nova somente quando a cota gratuita estiver disponível.";
+        if(visualBlockedUntil>DateTimeOffset.UtcNow)return "Cota visual atingida. Nova tentativa manual após "+visualBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".";
         if(visualRequests>=VisualSessionLimit)return "Limite local de 30 análises atingido nesta execução.";
         if(DateTimeOffset.UtcNow-lastVisualRequest<TimeSpan.FromSeconds(15))return "Aguarde 15 segundos entre análises visuais.";
         if(proactiveCancel!=null)return "Uma análise automática está em andamento.";
         return null;
     }
     private void CountVisionRequest(){visualRequests++;lastVisualRequest=DateTimeOffset.UtcNow;UpdateVisionBudget();}
-    private void BlockVisionRate(){visualRateBlocked=true;StopProactive();UpdateVisionBudget();}
-    private void UpdateVisionBudget(){if(VisionBudgetLabel!=null)VisionBudgetLabel.Text=visualRequests+"/"+VisualSessionLimit+" análises nesta execução"+(visualRateBlocked?" • cota bloqueada":"");}
+    private void BlockVisionRate(System.Net.Http.HttpResponseMessage res){var delay=res.Headers.RetryAfter?.Delta??(res.Headers.RetryAfter?.Date is DateTimeOffset dt?dt-DateTimeOffset.UtcNow:TimeSpan.FromMinutes(5));visualBlockedUntil=DateTimeOffset.UtcNow+(delay>TimeSpan.Zero?delay:TimeSpan.FromSeconds(60));StopProactive();UpdateVisionBudget();}
+    private void UpdateVisionBudget(){if(VisionBudgetLabel!=null)VisionBudgetLabel.Text=visualRequests+"/"+VisualSessionLimit+" análises nesta execução"+(visualBlockedUntil>DateTimeOffset.UtcNow?" • pausa até "+visualBlockedUntil.ToLocalTime().ToString("HH:mm:ss"):"");}
     private void VisionPermissionsChanged(object sender,RoutedEventArgs e){
         if(VisionFree==null||Online==null||VisionChatPermission==null)return;
         if(Online.IsChecked!=true||VisionFree.IsChecked!=true){
