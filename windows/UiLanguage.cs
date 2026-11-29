@@ -61,8 +61,10 @@ new string[] {"Documentos","Documents","문서","文档","Documentos","ドキュ
 new string[] {"Downloads","Downloads","다운로드","下载","Descargas","ダウンロード","Téléchargements","Downloads","Загрузки","Download"},
 new string[] {"Informações do computador","Computer information","컴퓨터 정보","电脑信息","Información del equipo","コンピューター情報","Informations système","Computerinformationen","Сведения о компьютере","Informazioni computer"},
 new string[] {"Offline • pronta","Offline • ready","오프라인 • 준비됨","离线 • 就绪","Sin conexión • lista","オフライン • 準備完了","Hors ligne • prête","Offline • bereit","Офлайн • готова","Offline • pronta"},
-new string[] {"v0.6  •  Modo gratuito","v0.6  •  Free mode","v0.6  •  무료 모드","v0.6  •  免费模式","v0.6  •  Modo gratuito","v0.6  •  無料モード","v0.6  •  Mode gratuit","v0.6  •  Kostenlos","v0.6  •  Бесплатный режим","v0.6  •  Modalità gratuita"}};
+new string[] {"v0.6.1  •  Modo gratuito","v0.6.1  •  Free mode","v0.6.1  •  무료 모드","v0.6.1  •  免费模式","v0.6.1  •  Modo gratuito","v0.6.1  •  無料モード","v0.6.1  •  Mode gratuit","v0.6.1  •  Kostenlos","v0.6.1  •  Бесплатный режим","v0.6.1  •  Modalità gratuita"}};
 private static readonly string[][] AudioLabels = new string[][] {
+new string[]{"Iniciar visão contínua","Start continuous vision","연속 화면 보기 시작","开始连续视觉","Iniciar visión continua","連続ビジョン開始","Démarrer la vision continue","Kontinuierliche Ansicht starten","Запустить непрерывный просмотр","Avvia visione continua"},
+new string[]{"Parar visão","Stop vision","화면 보기 중지","停止视觉","Detener visión","ビジョン停止","Arrêter la vision","Ansicht stoppen","Остановить просмотр","Ferma visione"},
 new string[]{"Iniciar conversa por voz","Start voice conversation","음성 대화 시작","开始语音对话","Iniciar conversación por voz","音声会話を開始","Démarrer la conversation vocale","Sprachgespräch starten","Начать голосовой разговор","Avvia conversazione vocale"},
 new string[]{"Dispositivo de entrada","Input device","입력 장치","输入设备","Dispositivo de entrada","入力デバイス","Périphérique d’entrée","Eingabegerät","Устройство ввода","Dispositivo di ingresso"},
 new string[]{"Atualizar dispositivos","Refresh devices","장치 새로 고침","刷新设备","Actualizar dispositivos","デバイス更新","Actualiser les appareils","Geräte aktualisieren","Обновить устройства","Aggiorna dispositivi"},
