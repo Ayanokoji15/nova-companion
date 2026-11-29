@@ -32,7 +32,7 @@ public partial class MainWindow : Window
     private long startedAt;
     private bool finishing;
     private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
-    private void EndConversation(object sender,RoutedEventArgs e){conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";}
+    private void EndConversation(object sender,RoutedEventArgs e){visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";}
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;return;}if(busy||listening||awaitingSpeech){resumeTimer.Start();return;}StartWhisper(true);}
     private void BeginContinuous(object sender,RoutedEventArgs e){if(busy||listening||closed)return;HandsFree.IsChecked=true;CloudSpeech.IsChecked=true;AutoSendVoice.IsChecked=true;StartWhisper();}
 
@@ -151,12 +151,12 @@ public partial class MainWindow : Window
         var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
         busy=true;Input.Clear();Add("Você",text);messages.Add(new("user",text));
         try{
-            var answer=IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
+            var visual=IsVisualQuestion(text);var answer=visual?await AskVisionFromChat(text):IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
                 Status.Text="Consultando IA...";
                 try{answer=await AskWithTools(ApiKey.Password);if(closed)return;Status.Text="Online";}
                 catch(Exception ex){conversation=false;Status.Text=ex.Message=="Cota ou limite atingido"?"Offline • limite da API atingido":"Offline • IA indisponível";answer="Não consegui consultar a IA. Os comandos locais continuam disponíveis; digite ajuda.";}
-            }else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
+            }else if(visual)Status.Text="Nova Vision • resposta";else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
             if(closed)return;Add("Nova",answer);messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
             if(Voice.IsChecked==true&&speech!=null&&!discardAudio){
                 try{
