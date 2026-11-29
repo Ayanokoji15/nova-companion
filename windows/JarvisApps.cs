@@ -63,6 +63,17 @@ public partial class MainWindow {
         for(int i=0;i<20;i++){await Task.Delay(250,token);found=FindNamedWindows("bloco de notas");if(found.Count==1)return found[0];if(found.Count>1)break;}
         throw new InvalidOperationException("Não consegui identificar uma janela única do Bloco de notas.");
     }
+    private async Task<JarvisWindow> OpenNewNotepad(CancellationToken token){
+        var existing=FindNamedWindows("bloco de notas").Select(x=>x.Handle).ToHashSet();
+        Process.Start(new ProcessStartInfo(IO.Path.Combine(Environment.SystemDirectory,"notepad.exe")){UseShellExecute=true});
+        for(int i=0;i<24;i++){
+            await Task.Delay(250,token);
+            var found=FindNamedWindows("bloco de notas").Where(x=>!existing.Contains(x.Handle)).ToList();
+            if(found.Count==1)return found[0];
+            if(found.Count>1)break;
+        }
+        throw new InvalidOperationException("Não consegui confirmar uma nova janela do Bloco de notas. Se o Windows abriu uma aba na janela existente, selecione o editor manualmente e use digitar texto.");
+    }
     private bool EnsureWorkspace(){
         if(jarvisRoot!=null&&IO.Directory.Exists(jarvisRoot)&&!HasReparseAncestor(jarvisRoot))return true;
         ChooseJarvisFolder(this,new RoutedEventArgs());
