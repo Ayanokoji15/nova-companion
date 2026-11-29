@@ -46,7 +46,7 @@ public partial class MainWindow {
             jarvisSource=PresentationSource.FromVisual(this) as HwndSource;
             if(jarvisSource==null)return;jarvisSource.AddHook(JarvisWindowProc);
             bool ok=RegisterHotKey(jarvisSource.Handle,StopHotkey,0x4003,0x7B);
-            JarvisState.Text=ok?"Desativado • parada global Ctrl+Alt+F12":"Desativado • use o botão Parada de emergência";
+            JarvisState.Text=(JarvisAllowed?"Automação pronta":"Desativado")+(ok?" • parada global Ctrl+Alt+F12":" • use o botão Parada de emergência");
         };
         RefreshJarvisWindows(this,new RoutedEventArgs());
         try{using var k=Registry.CurrentUser.OpenSubKey(RunKey);JarvisStartupStatus.Text=k?.GetValue(RunName)!=null?"Inicialização automática ativa":"Inicialização automática desativada";}catch{JarvisStartupStatus.Text="Não foi possível consultar inicialização";}
@@ -112,12 +112,14 @@ public partial class MainWindow {
         var m=Regex.Match(t,@"^(?:abrir|abra)\s+(?:o |a )?(.+)$",RegexOptions.IgnoreCase);
         if(m.Success&&JarvisApps.ContainsKey(m.Groups[1].Value))return new("open",m.Groups[1].Value);
         m=Regex.Match(t,@"^(?:abrir site|navegar para)\s+(https://\S+)$",RegexOptions.IgnoreCase);if(m.Success)return new("web",m.Groups[1].Value);
-        m=Regex.Match(t,@"^(?:criar pasta)\s+(.+)$",RegexOptions.IgnoreCase);if(m.Success)return new("folder",m.Groups[1].Value);
+        m=Regex.Match(t,@"^(?:criar|crie)\s+(?:uma )?pasta\s+(?:chamada |com nome )?(.+)$",RegexOptions.IgnoreCase);if(m.Success)return new("folder",m.Groups[1].Value);
         m=Regex.Match(t,@"^criar arquivo\s+([^:]+):\s*(.*)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);if(m.Success)return new("file",m.Groups[1].Value.Trim(),m.Groups[2].Value);
         m=Regex.Match(t,@"^ler arquivo\s+(.+)$",RegexOptions.IgnoreCase);if(m.Success)return new("read",m.Groups[1].Value);
         m=Regex.Match(t,@"^mover arquivo\s+(.+?)\s+para\s+(.+)$",RegexOptions.IgnoreCase);if(m.Success)return new("move",m.Groups[1].Value,m.Groups[2].Value);
-        m=Regex.Match(t,@"^digitar texto:\s*(.+)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);if(m.Success)return new("type",m.Groups[1].Value);
+        m=Regex.Match(t,@"^(?:digitar texto|digite|escreva no bloco de notas):?\s+(.+)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);if(m.Success)return new("type",m.Groups[1].Value);
         m=Regex.Match(t,@"^(clicar|mover mouse)\s+(\d{1,5})[ ,]+(\d{1,5})$",RegexOptions.IgnoreCase);if(m.Success)return new(m.Groups[1].Value.Equals("clicar",StringComparison.OrdinalIgnoreCase)?"click":"cursor",m.Groups[2].Value,m.Groups[3].Value);
+        m=Regex.Match(t,@"^(?:fechar|feche)\s+(?:o |a )?([\p{L}\p{N} ._-]{1,60})$",RegexOptions.IgnoreCase);if(m.Success)return new("close_named",m.Groups[1].Value.Trim());
+        m=Regex.Match(t,@"^(?:abrir|abra)\s+(?:o |a )?([\p{L}\p{N} ._-]{1,60})$",RegexOptions.IgnoreCase);if(m.Success&&AppLabel(m.Groups[1].Value) is not ("documentos" or "downloads" or "configuracoes" or "nova vision" or "nova jarvis" or "chat" or "conversas" or "acoes rapidas"))return new("open_installed",m.Groups[1].Value.Trim());
         return null;
     }
     private bool IsJarvisRequest(string text){
@@ -127,14 +129,15 @@ public partial class MainWindow {
         var step=ParseJarvisStep(t);return step!=null&&!(step.Kind=="open"&&(step.Arg.Equals("calculadora",StringComparison.OrdinalIgnoreCase)||step.Arg.Equals("bloco de notas",StringComparison.OrdinalIgnoreCase)));
     }
     private async Task<string> RunJarvisCommand(string text){
-        if(!JarvisAllowed)return "Ative a autorização JARVIS em Ações rápidas. Nenhuma ação executada.";
+        if(!JarvisAllowed)return "Ative Manter todas as automações locais habilitadas no painel Nova JARVIS. Nenhuma ação executada.";
         if(jarvisJob!=null)return "Já existe uma tarefa em andamento.";
         var t=CleanCommand(text);var multi=NormalizeWake(t).StartsWith("executar tarefa:");
         var parts=multi?t[(t.IndexOf(':')+1)..].Split(';',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries):new[]{t};
         if(parts.Length==0||parts.Length>6)return "Use de uma a seis etapas separadas por ponto e vírgula.";
         var plan=parts.Select(ParseJarvisStep).ToArray();if(plan.Any(x=>x==null))return "O plano contém ação não reconhecida. Nenhuma etapa executada.";
         var target=JarvisTarget.SelectedItem as JarvisWindow;
-        if(plan.Any(x=>x!.Kind is "type" or "click" or "cursor" or "focus" or "close")&&target==null)return "Selecione a janela alvo em Ações rápidas > Nova JARVIS.";
+        if(plan.Any(x=>x!.Kind is "click" or "cursor" or "focus" or "close")&&target==null)return "Selecione a janela alvo em Ações rápidas > Nova JARVIS.";
+        if(plan.Any(x=>x!.Kind is "folder" or "file" or "read" or "move" or "list")&&!EnsureWorkspace())return "Seleção de pasta cancelada. Nenhuma ação executada.";
         var confirmation=string.Join("\n",parts.Select((x,i)=>(i+1)+". "+x));
         if(MessageBox.Show("Executar as etapas abaixo?\n"+confirmation+(target==null?"":"\nJanela selecionada: "+target.Label)+(jarvisRoot==null?"":"\nPasta: "+jarvisRoot)+"\n\nNão haverá execução de scripts. Ctrl+Alt+F12 para parar.","Nova JARVIS • revisar ações",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Tarefa cancelada.";
         using var cts=new CancellationTokenSource(TimeSpan.FromSeconds(60));jarvisJob=cts;var result=new List<string>();
@@ -143,7 +146,7 @@ public partial class MainWindow {
             var step=plan[i]!;JarvisState.Text="Executando etapa "+(i+1)+"/"+plan.Length;
             try{var answer=await ExecuteJarvisStep(step,target,cts.Token);result.Add((i+1)+". "+answer);LogJarvis("Etapa "+(i+1)+" • "+step.Kind+" concluída");}
             catch(OperationCanceledException){throw;}
-            catch(Exception ex){result.Add((i+1)+". Falhou: "+(ex is InvalidOperationException?ex.Message:"não foi possível completar a ação."));LogJarvis("Etapa "+(i+1)+" falhou");break;}
+            catch(Exception ex){result.Add((i+1)+". Falhou: "+(ex is InvalidOperationException?ex.Message:ex is UnauthorizedAccessException?"Acesso negado à pasta ou janela.":ex is IO.IOException?"Erro de arquivo ou pasta (0x"+ex.HResult.ToString("X8")+").":ex is System.ComponentModel.Win32Exception?"Windows recusou a ação (código "+((System.ComponentModel.Win32Exception)ex).NativeErrorCode+").":"não foi possível completar a ação."));LogJarvis("Etapa "+(i+1)+" falhou");break;}
         }}catch(OperationCanceledException){result.Add("Tarefa interrompida.");}
         finally{jarvisJob=null;if(JarvisAllowed)JarvisState.Text="Autorizado nesta sessão";}
         return result.Count==0?"Nenhuma etapa executada.":string.Join("\n",result);
@@ -156,12 +159,15 @@ public partial class MainWindow {
     }
     private async Task ActivateTarget(JarvisWindow target,bool input,CancellationToken token){
         if(!ValidateTarget(target,input))throw new InvalidOperationException(input?"Entrada de mouse e texto limitada ao Bloco de notas nesta versão.":"A janela selecionada não está mais disponível.");
-        ShowWindowAsync(target.Handle,9);SetForegroundWindow(target.Handle);await Task.Delay(250,token);
+        ShowWindowAsync(target.Handle,9);SetForegroundWindow(target.Handle);await Task.Delay(350,token);
+        if(GetForegroundWindow()!=target.Handle){Status.Text="Clique na janela autorizada para continuar (até 10 s).";for(int i=0;i<40&&GetForegroundWindow()!=target.Handle;i++){token.ThrowIfCancellationRequested();if(!JarvisAllowed)throw new OperationCanceledException();await Task.Delay(250,token);}}
         if(!JarvisAllowed||!ValidateTarget(target,input)||GetForegroundWindow()!=target.Handle)throw new InvalidOperationException("Não consegui confirmar o foco da janela. Nenhuma entrada enviada.");
     }
     private async Task<string> ExecuteJarvisStep(JarvisStep s,JarvisWindow? target,CancellationToken token){
         token.ThrowIfCancellationRequested();if(!JarvisAllowed)throw new OperationCanceledException();
         switch(s.Kind){
+            case "open_installed":return LaunchInstalledApp(s.Arg);
+            case "close_named":return CloseNamedApp(s.Arg);
             case "monitor":return await ReadJarvisSystem(token);
             case "open":
                 var app=JarvisApps[s.Arg];if(app=="ms-settings:")Process.Start(new ProcessStartInfo(app){UseShellExecute=true});
@@ -174,7 +180,7 @@ public partial class MainWindow {
             case "list":
                 if(jarvisRoot==null||!IO.Directory.Exists(jarvisRoot)||HasReparseAncestor(jarvisRoot))throw new InvalidOperationException("Selecione uma pasta de trabalho.");
                 var entries=IO.Directory.EnumerateFileSystemEntries(jarvisRoot).Take(31).Select(x=>IO.Path.GetFileName(x)).ToArray();return entries.Length==0?"Pasta vazia.":"Arquivos e pastas:\n"+string.Join("\n",entries.Take(30))+(entries.Length>30?"\n(mais itens omitidos)":"");
-            case "folder":{var path=SafeJarvisPath(s.Arg);IO.Directory.CreateDirectory(path);return "Pasta criada: "+s.Arg;}
+            case "folder":{var path=SafeJarvisPath(s.Arg);bool exists=IO.Directory.Exists(path);IO.Directory.CreateDirectory(path);return (exists?"Pasta já existente: ":"Pasta criada: ")+path;}
             case "file":{
                 var path=SafeJarvisPath(s.Arg);if(!new[]{".txt",".md",".cs",".py",".js",".html",".css",".json",".sql",".kt",".java"}.Contains(IO.Path.GetExtension(path).ToLowerInvariant()))throw new InvalidOperationException("Somente arquivos de texto e código-fonte permitidos.");
                 if(s.Extra.Length>16000)throw new InvalidOperationException("Texto excede 16 mil caracteres.");
@@ -193,7 +199,8 @@ public partial class MainWindow {
                 return "Fechamento normal solicitado. O aplicativo pode pedir para salvar.";
             case "type":
                 if(s.Arg.Length>500||s.Arg.Any(char.IsControl))throw new InvalidOperationException("Digite até 500 caracteres sem atalhos ou quebras de linha.");
-                await ActivateTarget(target!,true,token);
+                target=target!=null&&ValidateTarget(target,true)?target:await ResolveNotepad(token);
+                await ActivateTarget(target,true,token);
                 foreach(char c in s.Arg){token.ThrowIfCancellationRequested();if(!JarvisAllowed||GetForegroundWindow()!=target!.Handle)throw new InvalidOperationException("Foco mudou; digitação interrompida.");var input=new[]{new JInput{Type=1,Value=new JUnion{Key=new JKey{Scan=c,Flags=4}}},new JInput{Type=1,Value=new JUnion{Key=new JKey{Scan=c,Flags=6}}}};if(SendInput(2,input,Marshal.SizeOf<JInput>())!=2)throw new InvalidOperationException("Windows bloqueou a entrada.");await Task.Delay(12,token);}
                 return "Texto enviado ao Bloco de notas.";
             case "cursor":case "click":
