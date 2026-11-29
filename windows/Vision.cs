@@ -13,19 +13,19 @@ public partial class MainWindow {
     private bool visionBusy;
     private System.Threading.CancellationTokenSource? visionCancel;
     private sealed record MonitorChoice(string Name,string Device){public override string ToString()=>Name;}
-    private void InitVision(){RefreshMonitors(this,new RoutedEventArgs());}
+    private void InitVision(){RefreshMonitors(this,new RoutedEventArgs());InitLiveVision();}
     private void RefreshMonitors(object sender,RoutedEventArgs e){
-        if(visionBusy)return;
+        if(visionBusy||liveVision)return;
         var old=(VisionMonitor.SelectedItem as MonitorChoice)?.Device;
         VisionMonitor.Items.Clear();
         foreach(var screen in Forms.Screen.AllScreens)VisionMonitor.Items.Add(new MonitorChoice(screen.DeviceName+" • "+screen.Bounds.Width+" × "+screen.Bounds.Height+(screen.Primary?" (principal)":""),screen.DeviceName));
         VisionMonitor.SelectedItem=VisionMonitor.Items.Cast<MonitorChoice>().FirstOrDefault(x=>x.Device==old)??VisionMonitor.Items.Cast<MonitorChoice>().FirstOrDefault();
     }
     private void ShowVision(object sender,RoutedEventArgs e){ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Visible;}
-    private void ClearVision(object sender,RoutedEventArgs e){visionCancel?.Cancel();EraseVision();VisionState.Text="Captura descartada.";}
+    private void ClearVision(object sender,RoutedEventArgs e){StopLiveVisionCore();VisionState.Text="Captura descartada.";}
     private void EraseVision(){if(visionImage!=null)Array.Clear(visionImage);visionImage=null;VisionPreview.Source=null;}
     private async void CaptureVision(object sender,RoutedEventArgs e){
-        if(visionBusy||busy||listening||awaitingSpeech||conversation){VisionState.Text="Encerre a conversa por voz ou aguarde a resposta antes de capturar.";return;}
+        if(liveVision||visionBusy||busy||listening||awaitingSpeech||conversation){VisionState.Text="Encerre a conversa por voz ou aguarde a resposta antes de capturar.";return;}
         if(VisionMonitor.SelectedItem is not MonitorChoice monitor){VisionState.Text="Selecione um monitor.";return;}
         if(System.Windows.MessageBox.Show("Capturar uma imagem deste monitor? A Nova será minimizada por um instante. A imagem ficará somente na memória até você autorizar o envio ou descartá-la.","Nova Vision • captura local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         visionBusy=true;VisionCapture.IsEnabled=false;VisionAnalyze.IsEnabled=false;EraseVision();
@@ -44,10 +44,10 @@ public partial class MainWindow {
             var preview=new BitmapImage();preview.BeginInit();preview.CacheOption=BitmapCacheOption.OnLoad;preview.StreamSource=new System.IO.MemoryStream(visionImage,false);preview.EndInit();preview.Freeze();VisionPreview.Source=preview;
             VisionState.Text="Captura local pronta. Revise a imagem antes de enviar.";
         }catch{EraseVision();if(!closed)VisionState.Text="Não foi possível capturar este monitor.";}
-        finally{if(!closed){WindowState=previous;Activate();VisionCapture.IsEnabled=true;VisionAnalyze.IsEnabled=true;}visionBusy=false;}
+        finally{if(!closed){WindowState=previous;Activate();VisionCapture.IsEnabled=!liveVision;VisionAnalyze.IsEnabled=true;}visionBusy=false;}
     }
     private async void AnalyzeVision(object sender,RoutedEventArgs e){
-        if(visionBusy||busy||listening||awaitingSpeech||conversation)return;
+        if(visionBusy||busy||listening||awaitingSpeech||conversation){VisionState.Text="Aguarde ou encerre a conversa por voz antes de analisar.";return;}
         if(visionImage==null){VisionState.Text="Capture a tela primeiro.";return;}
         if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){VisionState.Text="Ative a IA online e informe a chave Groq.";return;}
         if(VisionFree.IsChecked!=true){VisionState.Text="Confirme que sua conta Groq permanece no plano gratuito.";return;}
@@ -72,5 +72,5 @@ public partial class MainWindow {
         catch{if(!closed)VisionState.Text="Não foi possível analisar a captura.";}
         finally{visionCancel=null;visionBusy=false;busy=false;EraseVision();if(!closed){VisionCapture.IsEnabled=true;VisionAnalyze.IsEnabled=true;}}
     }
-    private void CloseVision(){visionCancel?.Cancel();EraseVision();}
+    private void CloseVision(){StopLiveVisionCore();}
 }
