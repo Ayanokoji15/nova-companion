@@ -5,8 +5,8 @@ const host=window.chrome?.webview;
 const status=document.querySelector('#status');
 const send=(type,detail='')=>host?.postMessage({type,detail});
 let renderer,vrm=null,head=null,paused=false,state={mood:'idle',level:0,motion:true,quality:1,framing:0};
-let loadId=0,frame=0,last=0,elapsed=0;let bounds=null,mouth=0;
-const scene=new THREE.Scene();
+let loadId=0,frame=0,last=0,elapsed=0;let bounds=null,mouth=0,materials=[],lastTint='';const gaze=new THREE.Object3D();
+const scene=new THREE.Scene();scene.add(gaze);
 scene.background=new THREE.Color('#28243b');
 const camera=new THREE.PerspectiveCamera(33,1,.03,30);
 camera.position.set(0,1.45,2);
@@ -36,7 +36,9 @@ async function loadModel(){
   const center=box.getCenter(new THREE.Vector3());const height=box.getSize(new THREE.Vector3()).y;
   bounds={center,height,hp:head?.getWorldPosition(new THREE.Vector3())};frameCamera();
   for(const side of ['left','right']){const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');if(arm)arm.rotation.z=(side==='left'?-1:1)*1.12;}
-  vrm.update(0);
+  materials=[];lastTint='';const found=new Set();vrm.scene.traverse(obj=>{for(const mat of (Array.isArray(obj.material)?obj.material:[obj.material])){if(mat?.color?.isColor&&!found.has(mat)){found.add(mat);materials.push({mat,original:mat.color.clone(),name:mat.name||'Material '+(materials.length+1)});}}});
+  if(vrm.lookAt)vrm.lookAt.target=gaze;
+  vrm.update(0);host?.postMessage({type:'materials',names:materials.map(x=>x.name.slice(0,80))});
   status.textContent='';send('loaded');
  }catch(e){if(id===loadId){status.textContent='Modelo indisponível. Selecione um VRM em Configurações.';send('error',String(e).slice(0,180));}}
 }
@@ -57,6 +59,9 @@ function tick(now){
  const targetMouth=speaking?Math.min(.85,Math.max(0,state.level*5.5)):0;mouth=THREE.MathUtils.lerp(mouth,targetMouth,1-Math.exp(-delta*16));expression('aa',mouth);
  expression('oh',mouth*.12*(.5+.5*Math.sin(elapsed*8)));
  if(head){head.rotation.x=motion?(state.mood==='thinking'?.035:Math.sin(elapsed*.9)*.012):0;head.rotation.y=motion?Math.sin(elapsed*.55)*.035:0;head.rotation.z=motion?Math.sin(elapsed*.7)*.018:0;}
+ const chest=vrm.humanoid.getNormalizedBoneNode('chest');if(chest)chest.rotation.x=motion?Math.sin(elapsed*1.55)*.009:0;
+ gaze.position.copy(camera.position);if(motion){gaze.position.x+=Math.sin(elapsed*.31)*.035;gaze.position.y+=Math.sin(elapsed*.43)*.018;}
+ const tintKey=state.material+':'+state.tint;if(tintKey!==lastTint){lastTint=tintKey;for(const m of materials)m.mat.color.copy(m.original);const m=materials[state.material];const colors=['','#e8a4c3','#c4b2ff','#87d9e1','#c69b80'];if(m&&colors[state.tint])m.mat.color.multiply(new THREE.Color(colors[state.tint]));}
  vrm.update(delta);
  }
  renderer.render(scene,camera);
