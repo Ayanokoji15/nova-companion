@@ -21,7 +21,7 @@ public partial class MainWindow {
     private static string ExperiencePath=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"experience-v099.json");
     private void InitExperience(){
         try{if(IO.File.Exists(ExperiencePath)){var p=JsonSerializer.Deserialize<ExperiencePrefs>(IO.File.ReadAllText(ExperiencePath));if(p!=null){AvatarPalette.SelectedIndex=Math.Clamp(p.Palette,0,3);AvatarMotion.IsChecked=p.Motion;FloatingAvatarEnabled.IsChecked=p.Floating;}}}catch{}
-        experienceReady=true;
+        experienceReady=true;InitAvatar3D();
         avatarTimer.Tick+=(_,_)=>UpdateAvatar();
         companionTimer.Tick+=(_,_)=>CompanionIdleTick();
         avatarTimer.Start();companionTimer.Start();
@@ -38,7 +38,7 @@ public partial class MainWindow {
         string state=awaitingSpeech&&voiceOutput!=null?"speaking":listening||localAwake?"listening":busy?"thinking":DateTimeOffset.UtcNow-lastInteraction<TimeSpan.FromSeconds(6)?"happy":"idle";
         string label=state switch{"speaking"=>"Falando","listening"=>"Ouvindo","thinking"=>"Pensando","happy"=>"Disponível",_=>"Em espera"};
         void Update(CompanionAvatar a){a.Palette=AvatarPalette.SelectedIndex;a.Motion=AvatarMotion.IsChecked==true;a.Mood=state;a.Level=avatarSmooth;a.Phase=Environment.TickCount64/1000d;a.InvalidateVisual();}
-        Update(CompanionAvatarView);if(floatingAvatar!=null)Update(floatingAvatar);
+        Update(CompanionAvatarView);UpdateAvatar3D(state);if(floatingAvatar!=null)Update(floatingAvatar);
         if(floatingState!=null)floatingState.Text=AssistantName+" • "+label;
     }
     private void AvatarSettingsChanged(object sender,RoutedEventArgs e){if(!experienceReady)return;SaveExperience();UpdateAvatar();}
@@ -74,5 +74,5 @@ public partial class MainWindow {
         var text=prompts[spontaneousCount++];lastSpontaneous=now;Add(AssistantName,text);
         if(SpontaneousVoice.IsChecked==true&&Voice.IsChecked==true)_=SpeakVoice(text);
     }
-    private void CloseExperience(){avatarTimer.Stop();companionTimer.Stop();SaveExperience();floatingCompanion?.Close();}
+    private void CloseExperience(){CloseAvatar3D();avatarTimer.Stop();companionTimer.Stop();SaveExperience();floatingCompanion?.Close();}
 }
