@@ -26,7 +26,7 @@ public partial class MainWindow {
     private void LoadVoiceOptions(){try{if(!System.IO.File.Exists(VoiceOptionsPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<VoiceOptions>(System.IO.File.ReadAllText(VoiceOptionsPath));if(p==null)return;VoiceEngineChoice.SelectedIndex=Math.Clamp(p.Engine,0,1);VoiceStyle.SelectedIndex=Math.Clamp(p.Style,0,2);VoiceSilence.SelectedIndex=Math.Clamp(p.Silence,0,2);AudioOutput.SelectedItem=AudioOutput.Items.Cast<OutputDevice>().FirstOrDefault(x=>x.Name==p.Output)??AudioOutput.Items[0];}catch{}}
     private void SaveVoiceOptions(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(VoiceOptionsPath)!);System.IO.File.WriteAllText(VoiceOptionsPath,System.Text.Json.JsonSerializer.Serialize(new VoiceOptions(VoiceEngineChoice.SelectedIndex,(AudioOutput.SelectedItem as OutputDevice)?.Name,VoiceStyle.SelectedIndex,VoiceSilence.SelectedIndex)));}catch{}}
     private void StopVoiceEngine(){
-        voiceGeneration++;voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
+        voiceGeneration++;StopVoiceInterrupt();voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
         awaitingSpeech=false;activePrompt=null;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;
         mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;
     }
@@ -35,7 +35,7 @@ public partial class MainWindow {
         if(closed||(!force&&Voice.IsChecked!=true))return;
         text=SpokenText(text);if(text.Length>1800)text=text[..1800]+"... A resposta completa está no chat.";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
-        awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
+        awaitingSpeech=true;proactiveSpeaking=proactive;StartVoiceInterrupt();Status.Text=AssistantName+" • preparando voz";
         var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var selected=VoiceChoice.SelectedItem as string;
         var rate=(int)VoiceRate.Value;var volume=(float)(VoiceVolume.Value/100);var output=(AudioOutput.SelectedItem as OutputDevice)?.Number??-1;
         var style=VoiceStyle.SelectedIndex;var pack=VoicePack;
@@ -59,7 +59,7 @@ public partial class MainWindow {
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
         catch{if(!closed&&generation==voiceGeneration)Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");}
-        finally{if(generation==voiceGeneration){voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":Online.IsChecked==true?"IA online habilitada":"Offline • pronta";if(conversation)resumeTimer.Start();}}}
+        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":Online.IsChecked==true?"IA online habilitada":"Offline • pronta";if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){
         using var synth=new SpeechSynthesizer();using var stream=new System.IO.MemoryStream();
