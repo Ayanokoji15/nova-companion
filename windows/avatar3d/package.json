@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "three": "0.169.0",
+    "@pixiv/three-vrm": "3.2.0"
+  },
+  "devDependencies": {
+    "vite": "5.4.21"
+  }
+}
