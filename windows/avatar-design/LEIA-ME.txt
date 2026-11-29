@@ -1,0 +1,9 @@
+NOVA FEMININA — candidata 0.1
+Referência: personagem original feminina adulta, cabelo bob rosa/lilás, rosto semirrealista, roupa escura e brincos.
+Gerador: Ara 3D Gen 0.20.0 (MIT), https://github.com/olatunde85/3d-gen
+Dados de personagem: MakeHuman (CC0), https://www.makehumancommunity.org/
+Licença dos dados: https://creativecommons.org/publicdomain/zero/1.0/
+Exportação sem clips de movimento capturado.
+Conversão de GLB para VRM feita pela Nova Companion, com associação de ossos humanoides e expressões.
+IMPORTANTE: esta é uma candidata gerada a partir de parâmetros, não a imagem fotorealista transformada em malha. A cor depende da textura original, e a aparência deve ser aprovada após a renderização.
+Para testar na v0.9.17: Configurações > Companion > Importar modelo VRM > escolha Nova-Feminina.vrm. Não é necessário reinstalar a Nova nem baixar a voz.
