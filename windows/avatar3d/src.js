@@ -23,7 +23,7 @@ async function loadModel(){
  const loader=new GLTFLoader();
  loader.register(parser=>new VRMLoaderPlugin(parser));
  try{
-  const gltf=await loader.loadAsync('./model.vrm');
+  const gltf=await loader.loadAsync('https://nova-model.local/model.vrm?revision='+id);
   const next=gltf.userData.vrm;
   if(!next){VRMUtils.deepDispose(gltf.scene);throw Error('O arquivo não contém um avatar VRM válido.');}
   if(id!==loadId){cleanup(next);return;}
