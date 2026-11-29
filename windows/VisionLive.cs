@@ -11,7 +11,7 @@ public partial class MainWindow {
     private int liveGeneration;
     private string? liveDevice;
     private DateTimeOffset liveFrameTime;
-    private void InitLiveVision(){liveTimer.Tick+=async (_,_)=>await UpdateLiveFrame();}
+    private void InitLiveVision(){liveTimer.Tick+=async (_,_)=>{UpdateAppContext();await UpdateLiveFrame();};}
     private async void StartLiveVision(object sender,RoutedEventArgs e){
         if(liveVision||visionBusy||closed)return;
         if(VisionMonitor.SelectedItem is not MonitorChoice monitor){VisionState.Text="Selecione um monitor.";return;}
@@ -21,7 +21,7 @@ public partial class MainWindow {
         LiveIndicator.Visibility=Visibility.Visible;LiveStop.IsEnabled=true;LiveStart.IsEnabled=false;VisionMonitor.IsEnabled=false;VisionCapture.IsEnabled=false;
         liveTimer.Interval=TimeSpan.FromSeconds(LiveInterval.SelectedIndex switch{0=>1,2=>5,3=>10,_=>3});
         VisionState.Text="Visão ativa • prévia local, sem envio automático.";
-        liveTimer.Start();await UpdateLiveFrame();
+        liveTimer.Start();UpdateAppContext();await UpdateLiveFrame();
     }
     private async Task UpdateLiveFrame(){
         if(!liveVision||closed||liveCapturing||visionBusy||liveDevice==null)return;
@@ -48,7 +48,7 @@ public partial class MainWindow {
     }
     private void StopLiveVision(object sender,RoutedEventArgs e){StopLiveVisionCore();VisionState.Text="Compartilhamento encerrado. Captura descartada.";}
     private void StopLiveVisionCore(){
-        chatVisionAllowed=false;VisionChatPermission.IsChecked=false;liveGeneration++;liveVision=false;liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
+        chatVisionAllowed=false;VisionChatPermission.IsChecked=false;liveGeneration++;liveVision=false;ResetAppContext();liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
         LiveIndicator.Visibility=Visibility.Collapsed;LiveStop.IsEnabled=false;LiveStart.IsEnabled=true;VisionMonitor.IsEnabled=true;VisionCapture.IsEnabled=!visionBusy;
     }
 }
