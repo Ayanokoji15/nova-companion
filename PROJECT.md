@@ -3,3 +3,6 @@ Windows: página de configurações com abas Geral, Inteligência, Voz e Privaci
 
 ## v0.5.2
 Whisper Large V3 Turbo via Groq, gravações autorizadas de até 30 segundos, transcrição revisável, idioma selecionado ou automático. Windows grava WAV em memória com NAudio; Android grava AAC em cache e exclui após envio/cancelamento. Reconhecimento nativo alternativo; síntese de voz continua dependente do dispositivo. Cota gratuita depende do provedor e da conta. Sem fallback pago. Compilação e testes pendentes.
+
+## v0.5.8 (Windows)
+Reconhecimento de variações explícitas de comandos locais em português, mantendo confirmação. Consulta pública PTAX USD/BRL do Banco Central, com data e fonte, somente quando online autorizado; não representa cotação de mercado ao vivo. Pesquisa geral e integração ampla de ferramentas ainda pendentes. Compilação e testes pendentes.
