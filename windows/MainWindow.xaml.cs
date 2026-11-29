@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":Online.IsChecked==true?"Online":"Offline • pronta";if(conversation)resumeTimer.Start();})); } catch { }
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
-        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();InitVoiceEngine();InitLocalWake();
+        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();InitVoiceEngine();InitLocalWake();InitJarvis();
         Add(AssistantName, "Olá! Como posso ajudar hoje? Escreva uma mensagem ou use o microfone.");
         if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":AssistantName,m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
     }
@@ -149,16 +149,16 @@ public partial class MainWindow : Window
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(){
         var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
-        StopVoiceEngine();busy=true;Input.Clear();Add("Você",text);if(!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
+        var jarvisRequest=IsJarvisRequest(text);StopVoiceEngine();busy=true;Input.Clear();Add("Você",text);if(!jarvisRequest&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
         try{
-            var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var weather=WeatherPlace(text);var search=DirectSearchQuery(text);var navigation=NavigateCommand(text);var answer=navigation??(memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):weather!=null?await WeatherAnswer(weather):search!=null?await SearchPublic(search):IsDollarQuery(text)?await DollarQuote():LocalDialogue(text)??Respond(CleanCommand(text)));if(closed)return;
+            var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var weather=WeatherPlace(text);var search=DirectSearchQuery(text);var navigation=NavigateCommand(text);var answer=jarvisRequest?await RunJarvisCommand(text):navigation??(memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):weather!=null?await WeatherAnswer(weather):search!=null?await SearchPublic(search):IsDollarQuery(text)?await DollarQuote():LocalDialogue(text)??Respond(CleanCommand(text)));if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
                 Status.Text="Consultando IA...";
                 try{if(chatBlockedUntil>DateTimeOffset.UtcNow){answer=ChatFailure();Status.Text="Offline • limite da API atingido";}else{chatError="";answer=await AskWithTools(ApiKey.Password);if(closed)return;Status.Text="Online";}}
                 catch(Exception){conversation=false;Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":"Offline • IA indisponível";if(string.IsNullOrEmpty(chatError))chatError="Falha de rede ou resposta inválida da IA.";answer=ChatFailure();}
             }else if(weather!=null||search!=null)Status.Text="Pesquisa pública • consulta direta";else if(visual)Status.Text="Nova Vision • resposta";else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
-            if(closed)return;Add(AssistantName,answer);if(!visual&&!memoryQuestion&&!appQuestion)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
-            if(Voice.IsChecked==true&&!discardAudio)_=SpeakVoice(answer);
+            if(closed)return;Add(AssistantName,answer);if(!jarvisRequest&&!visual&&!memoryQuestion&&!appQuestion)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
+            if(Voice.IsChecked==true&&!discardAudio&&!jarvisRequest)_=SpeakVoice(answer);
         }finally{busy=false;if(conversation&&!awaitingSpeech&&!closed)resumeTimer.Start();}
     }
     private async Task<string> AskOnline(string key){
@@ -206,13 +206,13 @@ public partial class MainWindow : Window
         cmd=NormalizeAction(cmd);
         if(cmd is "oi" or "ola" or "olá" or "bom dia" or "boa noite" or "boa tarde")return "Olá! Que bom conversar com você. Como posso ajudar?";
         if(cmd is "tudo bem" or "como vai")return "Estou pronta para ajudar! E você?";
-        if(cmd=="ajuda")return "Comandos: qual é seu nome, mudar seu nome para Jarvis, temperatura em cidade, estado, hora, data, calc 2+3, abrir calculadora, abrir bloco de notas, abrir documentos, abrir downloads, informações do sistema.";
+        if(cmd=="ajuda")return "Nova JARVIS: abra o menu lateral para autorizar ações, escolher pasta e janela. Comandos: monitorar computador, listar arquivos, criar pasta projeto, abrir site https://www.wikipedia.org, executar tarefa: abrir calculadora; monitorar computador. Comandos básicos: qual é seu nome, mudar seu nome para Jarvis, temperatura em cidade, estado, hora, data, calc 2+3, abrir calculadora, abrir bloco de notas, abrir documentos, abrir downloads, informações do sistema.";
         if(cmd is "hora" or "que horas são" or "que hora é" or "qual é a hora" or "horário")return "Agora são "+DateTime.Now.ToString("HH:mm");
         if(cmd is "data" or "que dia é hoje" or "que dia é esse" or "qual é a data" or "que dia é")return "Hoje é "+DateTime.Now.ToString("dd/MM/yyyy");
         if(cmd.StartsWith("calc "))return Calculate(cmd[5..]);
         if(cmd=="informações do sistema")return $"Windows: {Environment.OSVersion.Version}; arquitetura: {System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}; processadores lógicos: {Environment.ProcessorCount}.";
         var target=cmd switch{"abrir calculadora" or "abra a calculadora"=>"calc.exe","abrir bloco de notas" or "abra o bloco de notas"=>"notepad.exe","abrir documentos" or "abra documentos"=>Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"abrir downloads" or "abra downloads"=>System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"),_=>null};
-        if(target!=null){if(AllowActions.IsChecked!=true){if(MessageBox.Show("Permitir que a Nova abra aplicativos e pastas da lista segura nesta sessão? Cada abertura ainda exigirá confirmação.","Nova • permissões",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Permissão recusada. Nenhum aplicativo foi aberto.";AllowActions.IsChecked=true;}if(MessageBox.Show("Autorizar: "+cmd+"?","Nova • ação local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Ação cancelada.";try{Process.Start(new ProcessStartInfo(target){UseShellExecute=true});return "Ação executada.";}catch{return "Não consegui abrir o aplicativo ou pasta.";}}
+        if(target!=null){if(jarvisStopped)return "Ações bloqueadas pela parada de emergência. Reautorize em Nova JARVIS.";if(AllowActions.IsChecked!=true){if(MessageBox.Show("Permitir que a Nova abra aplicativos e pastas da lista segura nesta sessão? Cada abertura ainda exigirá confirmação.","Nova • permissões",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Permissão recusada. Nenhum aplicativo foi aberto.";AllowActions.IsChecked=true;}if(MessageBox.Show("Autorizar: "+cmd+"?","Nova • ação local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Ação cancelada.";try{Process.Start(new ProcessStartInfo(target){UseShellExecute=true});return "Ação executada.";}catch{return "Não consegui abrir o aplicativo ou pasta.";}}
         return "Comando não reconhecido no modo offline. Digite ajuda.";
     }
     private static string Calculate(string s)
@@ -223,5 +223,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){closed=true;StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){closed=true;CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }
