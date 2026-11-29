@@ -61,7 +61,7 @@ new string[] {"Documentos","Documents","문서","文档","Documentos","ドキュ
 new string[] {"Downloads","Downloads","다운로드","下载","Descargas","ダウンロード","Téléchargements","Downloads","Загрузки","Download"},
 new string[] {"Informações do computador","Computer information","컴퓨터 정보","电脑信息","Información del equipo","コンピューター情報","Informations système","Computerinformationen","Сведения о компьютере","Informazioni computer"},
 new string[] {"Offline • pronta","Offline • ready","오프라인 • 준비됨","离线 • 就绪","Sin conexión • lista","オフライン • 準備完了","Hors ligne • prête","Offline • bereit","Офлайн • готова","Offline • pronta"},
-new string[] {"v0.5.9  •  Modo gratuito","v0.5.9  •  Free mode","v0.5.9  •  무료 모드","v0.5.9  •  免费模式","v0.5.9  •  Modo gratuito","v0.5.9  •  無料モード","v0.5.9  •  Mode gratuit","v0.5.9  •  Kostenlos","v0.5.9  •  Бесплатный режим","v0.5.9  •  Modalità gratuita"}};
+new string[] {"v0.6  •  Modo gratuito","v0.6  •  Free mode","v0.6  •  무료 모드","v0.6  •  免费模式","v0.6  •  Modo gratuito","v0.6  •  無料モード","v0.6  •  Mode gratuit","v0.6  •  Kostenlos","v0.6  •  Бесплатный режим","v0.6  •  Modalità gratuita"}};
 private static readonly string[][] AudioLabels = new string[][] {
 new string[]{"Iniciar conversa por voz","Start voice conversation","음성 대화 시작","开始语音对话","Iniciar conversación por voz","音声会話を開始","Démarrer la conversation vocale","Sprachgespräch starten","Начать голосовой разговор","Avvia conversazione vocale"},
 new string[]{"Dispositivo de entrada","Input device","입력 장치","输入设备","Dispositivo de entrada","入力デバイス","Périphérique d’entrée","Eingabegerät","Устройство ввода","Dispositivo di ingresso"},
@@ -74,7 +74,7 @@ new string[]{"Dispositivo padrão do Windows","Windows default device","Windows 
 private string T(string value){var row=Labels.Concat(AudioLabels).FirstOrDefault(r=>r[0]==value);return row==null?value:row[Math.Clamp(uiLanguage,0,9)];}
 private void InterfaceChanged(object sender,SelectionChangedEventArgs e){if(!uiReady)return;uiLanguage=UiLanguage.SelectedIndex;ApplyInterface(this);}
 private void ApplyInterface(DependencyObject node){
-if(node is TextBlock t && t!=Status && t!=AudioInfo){if(!originals.ContainsKey(node))originals[node]=t.Text;t.Text=T(originals[node]);}
+if(node is TextBlock t && t!=Status && t!=AudioInfo && t!=VisionState && t!=VisionResult){if(!originals.ContainsKey(node))originals[node]=t.Text;t.Text=T(originals[node]);}
 else if(node is TabItem tab && tab.Header is string header){if(!originals.ContainsKey(node))originals[node]=header;tab.Header=T(originals[node]);}
 else if(node is ContentControl c && c.Content is string value && c!=Mic && c!=MicTestButton){if(!originals.ContainsKey(node))originals[node]=value;c.Content=T(originals[node]);}
 foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())ApplyInterface(child);
