@@ -1,0 +1,76 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
+const host=window.chrome?.webview;
+const status=document.querySelector('#status');
+const send=(type,detail='')=>host?.postMessage({type,detail});
+let renderer,vrm=null,head=null,paused=false,state={mood:'idle',level:0,motion:true,quality:1};
+let loadId=0,frame=0,last=0,elapsed=0;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#28243b');
+const camera=new THREE.PerspectiveCamera(33,1,.03,30);
+camera.position.set(0,1.45,2);
+const clock=new THREE.Clock();
+scene.add(new THREE.HemisphereLight(0xf9e8ff,0x6b6478,2.2));
+const key=new THREE.DirectionalLight(0xffeadb,3.0);key.position.set(2,3,3);scene.add(key);
+const fill=new THREE.DirectionalLight(0xc6caff,1.4);fill.position.set(-2,1,2);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xf1bbff,2);rim.position.set(0,3,-2);scene.add(rim);
+function size(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio,state.quality===0?1:state.quality===2?2:1.35));renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/Math.max(1,innerHeight);camera.updateProjectionMatrix();}
+function cleanup(model){if(!model)return;scene.remove(model.scene);VRMUtils.deepDispose(model.scene);}
+async function loadModel(){
+ const id=++loadId;
+ status.textContent='Carregando modelo VRM...';
+ const loader=new GLTFLoader();
+ loader.register(parser=>new VRMLoaderPlugin(parser));
+ try{
+  const gltf=await loader.loadAsync('./model.vrm');
+  const next=gltf.userData.vrm;
+  if(!next){VRMUtils.deepDispose(gltf.scene);throw Error('O arquivo não contém um avatar VRM válido.');}
+  if(id!==loadId){cleanup(next);return;}
+  cleanup(vrm);vrm=next;
+  VRMUtils.rotateVRM0(vrm);
+  scene.add(vrm.scene);
+  vrm.scene.updateMatrixWorld(true);
+  head=vrm.humanoid.getNormalizedBoneNode('head');
+  const box=new THREE.Box3().setFromObject(vrm.scene);
+  const center=box.getCenter(new THREE.Vector3());const height=box.getSize(new THREE.Vector3()).y;
+  const hp=head?.getWorldPosition(new THREE.Vector3());
+  const target=hp?hp.clone().add(new THREE.Vector3(0,-height*.08,0)):center;
+  camera.position.copy(target).add(new THREE.Vector3(0,height*.025,Math.max(.65,height*.65)));
+  camera.lookAt(target);camera.near=.01;camera.far=Math.max(20,height*10);camera.updateProjectionMatrix();
+  status.textContent='';send('loaded');
+ }catch(e){if(id===loadId){status.textContent='Modelo indisponível. Selecione um VRM em Configurações.';send('error',String(e).slice(0,180));}}
+}
+function expression(name,value){const em=vrm?.expressionManager;if(em?.getExpression(name))em.setValue(name,THREE.MathUtils.clamp(value,0,1));}
+function tick(now){
+ frame=requestAnimationFrame(tick);
+ if(paused||!renderer||document.hidden){clock.getDelta();return;}
+ const interval=state.quality===0?33.3:16.7;if(now-last<interval-1)return;last=now;
+ const delta=Math.min(.06,clock.getDelta());elapsed+=delta;
+ if(vrm){
+ const motion=state.motion!==false;
+ const speaking=state.mood==='speaking';
+ const blink=motion?Math.max(0,1-Math.abs(elapsed%4.6-4.37)/.13):0;
+ expression('blink',blink);
+ expression('happy',state.mood==='happy'?.28:state.mood==='idle'?.08:0);
+ expression('relaxed',state.mood==='idle'?.18:0);
+ expression('aa',speaking?Math.min(1,Math.max(0,state.level*5.5)):0);
+ if(head){head.rotation.x=motion?(state.mood==='thinking'?.035:Math.sin(elapsed*.9)*.012):0;head.rotation.y=motion?Math.sin(elapsed*.55)*.035:0;head.rotation.z=motion?Math.sin(elapsed*.7)*.018:0;}
+ vrm.update(delta);
+ }
+ renderer.render(scene,camera);
+}
+try{
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
+ document.body.prepend(renderer.domElement);size();
+ addEventListener('resize',size);
+ host?.addEventListener('message',e=>{
+ const m=e.data;if(!m||typeof m!=='object')return;
+ if(m.type==='state'){const q=state.quality;state={...state,...m};paused=!!m.paused;if(q!==state.quality)size();}
+ else if(m.type==='load')loadModel();
+ });
+ frame=requestAnimationFrame(tick);status.textContent='Importe um modelo VRM para começar.';send('ready');
+}catch(e){status.textContent='Aceleração 3D indisponível.';send('error',String(e).slice(0,180));}
+addEventListener('pagehide',()=>{cancelAnimationFrame(frame);cleanup(vrm);renderer?.dispose();});
