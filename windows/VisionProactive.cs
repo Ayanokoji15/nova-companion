@@ -19,7 +19,7 @@ public partial class MainWindow {
         proactiveAllowed=true;ProactiveStatus.Text="Comentários ativos • "+proactiveCount+"/5 consultas nesta sessão.";
     }
     private void StopProactive(){
-        proactiveAllowed=false;proactiveCancel?.Cancel();
+        proactiveAllowed=false;proactiveCancel?.Cancel();if(proactiveSpeaking)StopVoiceEngine();
         if(proactivePrompt!=null&&ReferenceEquals(activePrompt,proactivePrompt)){
             activePrompt=null;awaitingSpeech=false;try{speech?.SpeakAsyncCancelAll();}catch{}mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;
         }
@@ -28,7 +28,7 @@ public partial class MainWindow {
         if(ProactiveStatus!=null)ProactiveStatus.Text="Comentários espontâneos desativados.";
     }
     private void ResetProactiveSession(){StopProactive();proactiveCount=0;proactiveLast=DateTimeOffset.MinValue;lastProactiveText="";}
-    private bool CanComment()=>!closed&&liveVision&&chatVisionAllowed&&proactiveAllowed&&ProactiveEnabled.IsChecked==true&&DetectChanges.IsChecked==true&&Online.IsChecked==true&&VisionFree.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)&&!busy&&!listening&&!conversation&&!awaitingSpeech&&!visionBusy&&testCapture==null&&speech?.State!=System.Speech.Synthesis.SynthesizerState.Speaking&&proactiveCount<5&&VisionBudgetError()==null;
+    private bool CanComment()=>!closed&&liveVision&&chatVisionAllowed&&proactiveAllowed&&ProactiveEnabled.IsChecked==true&&DetectChanges.IsChecked==true&&Online.IsChecked==true&&VisionFree.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)&&!busy&&!listening&&!conversation&&localWakeCapture==null&&!awaitingSpeech&&!visionBusy&&testCapture==null&&speech?.State!=System.Speech.Synthesis.SynthesizerState.Speaking&&proactiveCount<5&&VisionBudgetError()==null;
     private async Task CommentOnEvent(byte[] image,string description){
         var seconds=ProactiveFrequency.SelectedIndex switch{0=>60,2=>300,_=>120};
         if(!CanComment()||DateTimeOffset.UtcNow-proactiveLast<TimeSpan.FromSeconds(seconds)||DateTimeOffset.UtcNow-lastChatVisionRequest<TimeSpan.FromSeconds(15))return;
@@ -48,11 +48,7 @@ public partial class MainWindow {
             // Do not interrupt a user who began speaking or chatting during the request.
             if(!closed&&!cts.IsCancellationRequested&&generation==liveGeneration&&CanCommentForDelivery()&&!string.IsNullOrWhiteSpace(answer)&&!answer.StartsWith("SILENCIO",StringComparison.OrdinalIgnoreCase)&&!answer.StartsWith("SILÊNCIO",StringComparison.OrdinalIgnoreCase)&&!string.Equals(answer,lastProactiveText,StringComparison.OrdinalIgnoreCase)){
                 answer=answer.Length>500?answer[..500]:answer;lastProactiveText=answer;RememberVisual(answer,memoryGeneration);Add("Nova Vision",answer);ProactiveLast.Text=answer;
-                if(ProactiveSpeak.IsChecked==true&&Voice.IsChecked==true&&speech!=null)try{
-                    var culture=System.Globalization.CultureInfo.GetCultureInfo(SpeechLanguage);
-                    var v=speech.GetInstalledVoices().FirstOrDefault(x=>x.Enabled&&x.VoiceInfo.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);
-                    if(v!=null){speech.SelectVoice(v.VoiceInfo.Name);speech.Rate=(int)VoiceRate.Value;speech.Volume=(int)VoiceVolume.Value;activePrompt=proactivePrompt=new System.Speech.Synthesis.Prompt(answer.Replace("**",""));awaitingSpeech=true;speech.SpeakAsync(activePrompt);}
-                }catch{awaitingSpeech=false;activePrompt=null;proactivePrompt=null;}
+                if(ProactiveSpeak.IsChecked==true&&Voice.IsChecked==true)_=SpeakVoice(answer,true);
             }
             if(proactiveAllowed){ProactiveStatus.Text=proactiveCount+"/5 consultas nesta sessão.";if(proactiveCount>=5){proactiveAllowed=false;ProactiveStatus.Text="Limite da sessão atingido (5/5).";}}
         }catch(OperationCanceledException){if(!closed&&proactiveAllowed){StopProactive();ProactiveStatus.Text="Comentários pausados após cancelamento ou tempo excedido.";}}
