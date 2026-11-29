@@ -47,6 +47,7 @@ public partial class MainWindow {
             return new{type="function",function=new{name,description,parameters=new{type="object",properties=new Dictionary<string,object>{{arg,property}},required=new[]{arg},additionalProperties=false}}};
         }
         definitions.Add(Tool("open_local","Solicitar abertura de um aplicativo ou pasta quando o usuário pedir explicitamente.","target",new[]{"calculadora","bloco de notas","documentos","downloads"}));
+        if(liveVision&&chatVisionAllowed&&VisionChatPermission.IsChecked==true)definitions.Add(Tool("analyze_screen","Analise uma captura atual APENAS se o usuário pedir explicitamente para interpretar o que está vendo na tela.","question"));
         if(WebSearch.IsChecked==true)definitions.Add(Tool("search_public","Pesquisar informações públicas, manchetes e referências atuais.","query"));
         for(int round=0;round<3;round++){
             using var req=new HttpRequestMessage(HttpMethod.Post,"https://api.groq.com/openai/v1/chat/completions");
@@ -61,6 +62,7 @@ public partial class MainWindow {
                 var f=call.GetProperty("function");var name=f.GetProperty("name").GetString();string result="Ferramenta não autorizada.";
                 try{using var args=JsonDocument.Parse(f.GetProperty("arguments").GetString()??"{}");
                 if(name=="search_public"&&WebSearch.IsChecked==true)result=await SearchPublic(args.RootElement.GetProperty("query").GetString()??"");
+                else if(name=="analyze_screen"&&chatVisionAllowed&&IsVisualQuestion(messages.LastOrDefault(x=>x.role=="user")?.content??""))result=await AskVisionFromChat(args.RootElement.GetProperty("question").GetString()??"Descreva a tela.");
                 else if(name=="open_local"&&!closed&&!discardAudio){var target=args.RootElement.GetProperty("target").GetString();if(target is "calculadora" or "bloco de notas" or "documentos" or "downloads")result=Respond("abrir "+target);}
                 }catch{result="Falha na ferramenta.";}
                 history.Add(new{role="tool",tool_call_id=call.GetProperty("id").GetString(),content=result});
