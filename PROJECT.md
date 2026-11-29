@@ -6,3 +6,6 @@ Whisper Large V3 Turbo via Groq, gravações autorizadas de até 30 segundos, tr
 
 ## v0.5.8 (Windows)
 Reconhecimento de variações explícitas de comandos locais em português, mantendo confirmação. Consulta pública PTAX USD/BRL do Banco Central, com data e fonte, somente quando online autorizado; não representa cotação de mercado ao vivo. Pesquisa geral e integração ampla de ferramentas ainda pendentes. Compilação e testes pendentes.
+
+## v0.6 Nova Vision (Windows)
+Captura manual de monitor selecionado, minimização temporária, prévia local em memória e confirmação de envio por imagem. Qwen 3.8 27B via chave Groq existente, apenas conta gratuita confirmada pelo usuário; sem fallback pago. Imagem descartada após análise. Sem captura contínua ou Android Vision nesta etapa. Compilação e testes pendentes.
