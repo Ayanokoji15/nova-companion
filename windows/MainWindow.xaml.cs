@@ -151,7 +151,7 @@ public partial class MainWindow : Window
         var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
         busy=true;Input.Clear();Add("Você",text);messages.Add(new("user",text));
         try{
-            var visual=IsVisualQuestion(text);var answer=visual?await AskVisionFromChat(text):IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
+            var appQuestion=IsAppQuestion(text);var visual=!appQuestion&&IsVisualQuestion(text);var answer=appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
                 Status.Text="Consultando IA...";
                 try{answer=await AskWithTools(ApiKey.Password);if(closed)return;Status.Text="Online";}
