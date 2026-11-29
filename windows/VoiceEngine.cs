@@ -59,7 +59,7 @@ public partial class MainWindow {
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
         catch{if(!closed&&generation==voiceGeneration)Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");}
-        finally{if(generation==voiceGeneration){voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){Status.Text=Online.IsChecked==true?"Online":"Offline • pronta";if(conversation)resumeTimer.Start();}}}
+        finally{if(generation==voiceGeneration){voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":Online.IsChecked==true?"IA online habilitada":"Offline • pronta";if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){
         using var synth=new SpeechSynthesizer();using var stream=new System.IO.MemoryStream();
@@ -117,7 +117,7 @@ public partial class MainWindow {
         var model=System.IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx");
         var neural=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"piper","piper.exe"))&&System.IO.File.Exists(model)&&System.IO.File.Exists(model+".json");
         var wake=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3","am","final.mdl"));
-        VoicePackStatus.Text="Piper: "+(neural?"arquivos encontrados":"ausente")+" • Vosk: "+(wake?"modelo encontrado":"ausente")+". Teste a voz para confirmar o funcionamento.";
+        VoicePackStatus.Text="Piper: "+(neural?"arquivos encontrados":"ausente")+" • Vosk: "+(wake?"modelo encontrado":"ausente")+". "+(neural&&wake?"Teste a voz para confirmar.":"Baixe o artefato Windows COMPLETO e extraia todo o ZIP.")+"\nPasta verificada: "+VoicePack;
     }
     private async void TestUnifiedVoice(object sender,RoutedEventArgs e){
         if(busy||listening)return;
