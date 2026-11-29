@@ -11,6 +11,7 @@ public partial class MainWindow {
     private readonly DispatcherTimer companionTimer=new(){Interval=TimeSpan.FromSeconds(30)};
     private Window? floatingCompanion;
     private CompanionAvatar? floatingAvatar;
+    private Border? floatingFallback;
     private TextBlock? floatingState;
     private double avatarLevel,avatarSmooth;
     private long avatarLevelAt;
@@ -38,7 +39,7 @@ public partial class MainWindow {
         string state=awaitingSpeech&&voiceOutput!=null?"speaking":listening||localAwake?"listening":busy?"thinking":DateTimeOffset.UtcNow-lastInteraction<TimeSpan.FromSeconds(6)?"happy":"idle";
         string label=state switch{"speaking"=>"Falando","listening"=>"Ouvindo","thinking"=>"Pensando","happy"=>"Disponível",_=>"Em espera"};
         void Update(CompanionAvatar a){a.Palette=AvatarPalette.SelectedIndex;a.Motion=AvatarMotion.IsChecked==true;a.Mood=state;a.Level=avatarSmooth;a.Phase=Environment.TickCount64/1000d;a.InvalidateVisual();}
-        Update(CompanionAvatarView);UpdateAvatar3D(state);if(floatingAvatar!=null)Update(floatingAvatar);
+        UpdateAvatar3D(state);
         if(floatingState!=null)floatingState.Text=AssistantName+" • "+label;
     }
     private void AvatarSettingsChanged(object sender,RoutedEventArgs e){if(!experienceReady)return;SaveExperience();UpdateAvatar();}
@@ -46,7 +47,8 @@ public partial class MainWindow {
     private void OpenFloatingAvatar(){
         if(closed||floatingCompanion!=null)return;
         var panel=new StackPanel{Background=new SolidColorBrush(Color.FromRgb(21,26,38)),Margin=new Thickness(0)};
-        floatingAvatar=new CompanionAvatar{Width=150,Height=176,Margin=new Thickness(8)};
+        floating3DHost=new Border{Width=232,Height=300,Background=new SolidColorBrush(Color.FromRgb(40,36,59)),Visibility=Visibility.Collapsed};
+        floatingFallback=new Border{Height=300,Background=new SolidColorBrush(Color.FromRgb(40,36,59)),Child=new TextBlock{Text="✦",FontSize=60,Foreground=Brushes.Lavender,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
         floatingState=new TextBlock{Text=AssistantName,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(4)};
         var buttons=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
         var open=new Button{Content="Chat",Margin=new Thickness(4),Padding=new Thickness(10,4,10,4)};
@@ -56,11 +58,11 @@ public partial class MainWindow {
         var close=new Button{Content="×",Margin=new Thickness(4),Padding=new Thickness(10,4,10,4)};
         close.Click+=(_,_)=>floatingCompanion?.Close();
         buttons.Children.Add(open);buttons.Children.Add(stop);buttons.Children.Add(close);
-        panel.Children.Add(floatingAvatar);panel.Children.Add(floatingState);panel.Children.Add(buttons);
-        var w=new Window{Title="Nova Companion • Avatar",Width=205,Height=258,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Topmost=true,ShowInTaskbar=false,Background=panel.Background,Content=panel,Left=SystemParameters.WorkArea.Right-220,Top=SystemParameters.WorkArea.Bottom-280};
-        floatingAvatar.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)try{w.DragMove();}catch{}};
-        w.Closed+=(_,_)=>{floatingCompanion=null;floatingAvatar=null;floatingState=null;if(!closed){FloatingAvatarEnabled.IsChecked=false;SaveExperience();}};
-        floatingCompanion=w;w.Show();
+        var drag=new TextBlock{Text="NOVA  •  arraste aqui",Foreground=Brushes.Lavender,Background=new SolidColorBrush(Color.FromRgb(40,36,59)),Padding=new Thickness(8),TextAlignment=TextAlignment.Center};panel.Children.Add(drag);panel.Children.Add(floatingFallback);panel.Children.Add(floating3DHost);panel.Children.Add(floatingState);panel.Children.Add(buttons);
+        var w=new Window{Title="Nova Companion • Avatar",Width=250,Height=400,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Topmost=true,ShowInTaskbar=false,Background=panel.Background,Content=panel,Left=SystemParameters.WorkArea.Right-265,Top=SystemParameters.WorkArea.Bottom-415};
+        drag.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)try{w.DragMove();}catch{}};
+        w.Closed+=(_,_)=>{StopAvatar3D();floatingCompanion=null;floatingAvatar=null;floatingState=null;floating3DHost=null;floatingFallback=null;if(!closed){FloatingAvatarEnabled.IsChecked=false;SaveExperience();RefreshAvatar3D();}};
+        floatingCompanion=w;w.Show();RefreshAvatar3D();
     }
     private void SpontaneousChanged(object sender,RoutedEventArgs e){
         if(!experienceReady||SpontaneousEnabled.IsChecked!=true)return;
