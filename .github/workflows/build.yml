@@ -29,7 +29,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.complete
     uses: ./.github/workflows/voice-pack.yml
   avatar-pack:
-    if: github.event_name == 'workflow_dispatch' && (inputs.avatar_pack || inputs.complete)
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.avatar_pack || inputs.complete))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
