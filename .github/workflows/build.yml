@@ -25,6 +25,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build local avatar renderer
+        working-directory: windows/avatar3d
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm run build
+          if (!(Test-Path dist/index.html)) { throw 'Avatar renderer missing' }
       - run: dotnet publish windows/NovaCompanion.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/windows
       - uses: actions/upload-artifact@v4
         with:
@@ -48,6 +57,7 @@ jobs:
           path: complete
       - run: |
           test -f complete/NovaCompanion.exe
+          test -f complete/avatar3d/index.html
           test -f complete/voice-pack/piper/piper.exe
           test -s complete/voice-pack/pt_BR-faber-medium.onnx
           test -f complete/voice-pack/vosk-model-small-pt-0.3/am/final.mdl
