@@ -24,3 +24,6 @@ Comparação de amostras de tela em tons de cinza (64 × 36), percentual de pixe
 
 ## v0.6.5 (Windows)
 Comentários espontâneos opcionais, autorização separada para envio automático de imagens, limitação de cinco consultas por sessão e intervalo de 1/2/5 minutos. Respostas silenciosas quando não há observação útil; comentários falados opcionais, pausados durante conversa por voz e consultas do usuário. Sem fallback pago. Parar visão revoga autorização. Compilação e testes pendentes.
+
+## v0.6.6 (Windows)
+Memória visual opcional em RAM: oito observações textuais, quatro últimas como contexto em análises autorizadas pelo chat e comentários proativos, consulta local do histórico e limpeza manual ou ao parar visão. Capturas não persistidas. Perguntas visuais e respostas correspondentes excluídas do histórico persistente do chat. Compilação e validação pendentes.
