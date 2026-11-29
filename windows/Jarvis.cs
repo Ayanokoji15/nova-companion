@@ -105,6 +105,8 @@ public partial class MainWindow {
     private static readonly Dictionary<string,string> JarvisApps=new(StringComparer.OrdinalIgnoreCase){{"calculadora","calc.exe"},{"bloco de notas","notepad.exe"},{"explorador","explorer.exe"},{"configurações do windows","ms-settings:"},{"gerenciador de tarefas","taskmgr.exe"},{"paint","mspaint.exe"}};
     private JarvisStep? ParseJarvisStep(string raw){
         var t=raw.Trim();var low=NormalizeWake(t);
+        var note=Regex.Match(t,@"^(?:(?:crie|criar|abra|abrir)\s+(?:um |o )?bloco de notas\s+(?:escrito|com (?:o )?texto|e escreva)|escreva no bloco de notas)\s*:?\s+(.+)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);
+        if(note.Success)return new("new_note",note.Groups[1].Value.Trim());
         if(low is "monitorar computador" or "desempenho do computador" or "status do computador")return new("monitor","");
         if(low=="listar arquivos")return new("list","");
         if(low is "alternar aplicativo" or "focar aplicativo")return new("focus","");
@@ -129,7 +131,7 @@ public partial class MainWindow {
         var step=ParseJarvisStep(t);return step!=null&&!(step.Kind=="open"&&(step.Arg.Equals("calculadora",StringComparison.OrdinalIgnoreCase)||step.Arg.Equals("bloco de notas",StringComparison.OrdinalIgnoreCase)));
     }
     private async Task<string> RunJarvisCommand(string text){
-        if(!JarvisAllowed)return "Ative Manter todas as automações locais habilitadas no painel Nova JARVIS. Nenhuma ação executada.";
+        if(!JarvisAllowed)return "Ative Manter todas as automações locais habilitadas uma vez no painel Nova JARVIS. Depois poderá usar comandos diretamente no chat ou pela voz. Nenhuma ação executada.";
         if(jarvisJob!=null)return "Já existe uma tarefa em andamento.";
         var t=CleanCommand(text);var multi=NormalizeWake(t).StartsWith("executar tarefa:");
         var parts=multi?t[(t.IndexOf(':')+1)..].Split(';',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries):new[]{t};
@@ -197,9 +199,10 @@ public partial class MainWindow {
                 if(!ValidateTarget(target!,false))throw new InvalidOperationException("Janela indisponível.");
                 if(!PostMessage(target!.Handle,0x0010,IntPtr.Zero,IntPtr.Zero))throw new InvalidOperationException("Não foi possível solicitar fechamento.");
                 return "Fechamento normal solicitado. O aplicativo pode pedir para salvar.";
+            case "new_note":
             case "type":
                 if(s.Arg.Length>500||s.Arg.Any(char.IsControl))throw new InvalidOperationException("Digite até 500 caracteres sem atalhos ou quebras de linha.");
-                target=target!=null&&ValidateTarget(target,true)?target:await ResolveNotepad(token);
+                target=s.Kind=="new_note"?await OpenNewNotepad(token):target!=null&&ValidateTarget(target,true)?target:await ResolveNotepad(token);
                 await ActivateTarget(target,true,token);
                 foreach(char c in s.Arg){token.ThrowIfCancellationRequested();if(!JarvisAllowed||GetForegroundWindow()!=target!.Handle)throw new InvalidOperationException("Foco mudou; digitação interrompida.");var input=new[]{new JInput{Type=1,Value=new JUnion{Key=new JKey{Scan=c,Flags=4}}},new JInput{Type=1,Value=new JUnion{Key=new JKey{Scan=c,Flags=6}}}};if(SendInput(2,input,Marshal.SizeOf<JInput>())!=2)throw new InvalidOperationException("Windows bloqueou a entrada.");await Task.Delay(12,token);}
                 return "Texto enviado ao Bloco de notas.";
