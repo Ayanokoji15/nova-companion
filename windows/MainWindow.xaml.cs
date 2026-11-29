@@ -7,6 +7,8 @@ namespace NovaCompanion;
 public partial class MainWindow : Window
 {
     private SpeechSynthesizer? speech;
+    private bool busy;
+    private static readonly System.Net.Http.HttpClient http = new(){Timeout=TimeSpan.FromSeconds(25)};
     public MainWindow()
     {
         InitializeComponent();
@@ -16,7 +18,15 @@ public partial class MainWindow : Window
     private void Add(string name,string text){Chat.AppendText(name+": "+text+Environment.NewLine+Environment.NewLine);Chat.ScrollToEnd();}
     private void Send(object sender,RoutedEventArgs e)=>Submit();
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;Submit();}}
-    private void Submit(){var text=Input.Text.Trim();if(text.Length==0)return;Input.Clear();Add("Você",text);var answer=Respond(text);Add("Nova",answer);if(Voice.IsChecked==true)try{speech?.SpeakAsyncCancelAll();speech?.SpeakAsync(answer);}catch{Add("Sistema","Voz indisponível neste dispositivo.");}}
+    private async void Submit(){var text=Input.Text.Trim();if(text.Length==0||busy)return;busy=true;Input.Clear();Add("Você",text);try{var answer=Respond(text);if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){Status.Text="Consultando IA...";try{answer=await AskOnline(text,ApiKey.Password);Status.Text="Online";}catch{Status.Text="Offline • IA indisponível";}}else Status.Text="Offline • comando local";Add("Nova",answer);if(Voice.IsChecked==true)try{speech?.SpeakAsyncCancelAll();speech?.SpeakAsync(answer);}catch{Add("Sistema","Voz indisponível neste dispositivo.");}}finally{busy=false;}}
+    private static async Task<string> AskOnline(string text,string key){
+        using var req=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post,"https://api.groq.com/openai/v1/chat/completions");
+        req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key.Trim());
+        req.Content=System.Net.Http.Json.JsonContent.Create(new {model="openai/gpt-oss-120b",messages=new[]{new{role="system",content="Você é Nova, uma assistente amigável. Responda em português, de forma breve. Não alegue executar ações no dispositivo."},new{role="user",content=text}},max_completion_tokens=1024});
+        using var response=await http.SendAsync(req);response.EnsureSuccessStatusCode();
+        using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()??"Sem resposta.";
+    }
     private static string Respond(string text)
     {
         var cmd=text.Trim().ToLowerInvariant();
