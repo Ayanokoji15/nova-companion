@@ -105,9 +105,9 @@ public partial class MainWindow : Window
         resumeTimer.Tick+=(_,_)=>ResumeConversation();
         recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>(VoiceSilence.SelectedIndex==0?1000:VoiceSilence.SelectedIndex==1?1600:2500)&&(conversation||AutoSendVoice.IsChecked==true))StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>30000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;UpdateConnectionStatus();if(conversation)resumeTimer.Start();})); } catch { }
-        mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+        mouthTimer.Tick+=(_,_)=>{};
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
-        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();InitVoiceEngine();InitLocalWake();InitJarvis();LoadConnectionPreferences();LoadAutomationPreferences();InitCompanion();
+        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();InitVoiceEngine();InitLocalWake();InitJarvis();LoadConnectionPreferences();LoadAutomationPreferences();InitCompanion();InitExperience();
         Add(AssistantName, "Olá! Como posso ajudar hoje? Escreva uma mensagem ou use o microfone.");
         if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":AssistantName,m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
     }
@@ -148,7 +148,7 @@ public partial class MainWindow : Window
     private void Send(object sender,RoutedEventArgs e){discardAudio=false;Submit();}
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(){
-        var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
+        var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;lastInteraction=DateTimeOffset.UtcNow;
         var companionRequest=IsCompanionCommand(text);var jarvisRequest=IsJarvisRequest(text);StopVoiceEngine();busy=true;Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
         try{
             var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var weather=WeatherPlace(text);var search=DirectSearchQuery(text);var navigation=NavigateCommand(text);var answer=companionRequest?CompanionCommand(text):navigation??(jarvisRequest?await RunJarvisCommand(text):memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):weather!=null?await WeatherAnswer(weather):search!=null?await SearchPublic(search):IsDollarQuery(text)?await DollarQuote():LocalDialogue(text)??Respond(CleanCommand(text)));if(closed)return;
@@ -223,5 +223,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){closed=true;CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){closed=true;CloseExperience();CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }
