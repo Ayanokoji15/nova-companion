@@ -32,11 +32,11 @@ public partial class MainWindow : Window
     private long startedAt;
     private bool finishing;
     private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
-    private void EndConversation(object sender,RoutedEventArgs e){visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";}
+    private void EndConversation(object sender,RoutedEventArgs e){StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";}
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;return;}if(busy||listening||awaitingSpeech){resumeTimer.Start();return;}StartWhisper(true);}
     private void BeginContinuous(object sender,RoutedEventArgs e){if(busy||listening||closed)return;HandsFree.IsChecked=true;CloudSpeech.IsChecked=true;AutoSendVoice.IsChecked=true;StartWhisper();}
 
-    private void StartWhisper(bool resume=false){
+    private void StartWhisper(bool resume=false){StopLocalWake();StopVoiceEngine();
         if(testCapture!=null)StopMicTest();
         if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){MessageBox.Show("Ative a IA online e informe a chave Groq para usar Whisper.");return;}
         if(!resume){if(MessageBox.Show("Gravar até 120 segundos por turno e enviar áudio à Groq, inclusive antes da ativação por nome se habilitada? Se conversa contínua estiver marcada, o microfone será reativado após cada resposta até você encerrar.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;conversation=HandsFree.IsChecked==true;wakePending=conversation&&WakeOnly.IsChecked==true;wakeWord=string.IsNullOrWhiteSpace(WakeName.Text)?"Nova":WakeName.Text.Trim();}
@@ -80,7 +80,7 @@ public partial class MainWindow : Window
                 var remainder=result[match.Length..].Trim(' ','.',',','!','?',':',';');
                 if(remainder.Length==0){
                     Add("Nova","Sim, pode falar.");busy=false;submitted=true;
-                    try{if(Voice.IsChecked==true&&speech!=null){activePrompt=new System.Speech.Synthesis.Prompt("Sim, pode falar.");awaitingSpeech=true;speech.SpeakAsync(activePrompt);}else resumeTimer.Start();}
+                    try{if(Voice.IsChecked==true)_=SpeakVoice("Sim, pode falar.");else resumeTimer.Start();}
                     catch{awaitingSpeech=false;activePrompt=null;resumeTimer.Start();}return;
                 }
                 result=remainder;
@@ -103,11 +103,11 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         resumeTimer.Tick+=(_,_)=>ResumeConversation();
-        recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>2500&&(conversation||AutoSendVoice.IsChecked==true))StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>30000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
+        recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>(VoiceSilence.SelectedIndex==0?1000:VoiceSilence.SelectedIndex==1?1600:2500)&&(conversation||AutoSendVoice.IsChecked==true))StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>30000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":Online.IsChecked==true?"Online":"Offline • pronta";if(conversation)resumeTimer.Start();})); } catch { }
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
-        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();
+        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();InitVoiceEngine();InitLocalWake();
         Add("Nova", "Olá! Sou a Nova. Como posso ajudar? Use as ações rápidas ou envie uma mensagem.");
         if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":"Nova",m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
     }
@@ -122,7 +122,7 @@ public partial class MainWindow : Window
     private string LanguageCode => (Language.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()??"pt-BR";
     private string SpeechLanguage => LanguageCode=="auto"?CultureInfo.CurrentUICulture.Name:LanguageCode;
     private string Effort => (Intelligence.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()??"medium";
-    private void Listen(object sender,RoutedEventArgs e){
+    private void Listen(object sender,RoutedEventArgs e){StopLocalWake();StopVoiceEngine();
         if(testCapture!=null)StopMicTest();
         if(busy)return;
         if(recorder!=null){StopRecording();return;}
@@ -138,7 +138,7 @@ public partial class MainWindow : Window
     }
     private void ShowDictationHelp(){Status.Text="Microfone local indisponível";ShowChat(this,new RoutedEventArgs());Input.Focus();MessageBox.Show("O Windows não oferece reconhecimento local para "+SpeechLanguage+". Para ditar, selecione o campo de mensagem e pressione Windows + H. O ditado do Windows pode usar internet. Para instalar idiomas, acesse Configurações > Voz > Idiomas do Windows.","Nova • ajuda de voz",MessageBoxButton.OK,MessageBoxImage.Information);Input.Focus();}
     private void SpeechSettings(object sender,RoutedEventArgs e){try{Process.Start(new ProcessStartInfo("ms-settings:regionlanguage"){UseShellExecute=true});}catch{MessageBox.Show("Abra Configurações do Windows > Hora e idioma > Idioma e região.");}}
-    private void StopVoice(object sender,RoutedEventArgs e){try{speech?.SpeakAsyncCancelAll();}catch{}mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;}
+    private void StopVoice(object sender,RoutedEventArgs e){StopVoiceEngine();try{speech?.SpeakAsyncCancelAll();}catch{}mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;}
     private void HelpClick(object sender,RoutedEventArgs e){ShowChat(sender,e);Input.Text="ajuda";Submit();}
     private void TranslateClick(object sender,RoutedEventArgs e){Input.Text="Traduza para [idioma]: ";Input.Focus();Input.CaretIndex=Input.Text.Length;}
     private void TestVoice(object sender,RoutedEventArgs e){try{if(speech==null)throw new InvalidOperationException();var culture=CultureInfo.GetCultureInfo(SpeechLanguage);var voices=speech.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName).ToList();var v=voices.FirstOrDefault(x=>x.VoiceInfo.Name==(VoiceChoice.SelectedItem as string))??voices.FirstOrDefault();if(v==null){MessageBox.Show("Nenhuma voz instalada para "+SpeechLanguage);return;}speech.SpeakAsyncCancelAll();speech.SelectVoice(v.VoiceInfo.Name);speech.Rate=(int)VoiceRate.Value;speech.Volume=(int)VoiceVolume.Value;speech.SpeakAsync(culture.TwoLetterISOLanguageName switch{"pt"=>"Olá! Sou a Nova.","en"=>"Hello! I am Nova.","ko"=>"안녕하세요! 저는 노바입니다.","zh"=>"你好！我是 Nova。","es"=>"¡Hola! Soy Nova.","ja"=>"こんにちは、ノヴァです。","fr"=>"Bonjour ! Je suis Nova.","de"=>"Hallo! Ich bin Nova.","ru"=>"Привет! Я Нова.","it"=>"Ciao! Sono Nova.",_=>"Nova"});Status.Text="Testando voz";}catch{Status.Text="Voz indisponível";}}
@@ -149,7 +149,7 @@ public partial class MainWindow : Window
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(){
         var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
-        busy=true;Input.Clear();Add("Você",text);if(!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
+        StopVoiceEngine();busy=true;Input.Clear();Add("Você",text);if(!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
         try{
             var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var weather=WeatherPlace(text);var search=DirectSearchQuery(text);var navigation=NavigateCommand(text);var answer=navigation??(memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):weather!=null?await WeatherAnswer(weather):search!=null?await SearchPublic(search):IsDollarQuery(text)?await DollarQuote():LocalDialogue(text)??Respond(CleanCommand(text)));if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
@@ -158,16 +158,7 @@ public partial class MainWindow : Window
                 catch(Exception){conversation=false;Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":"Offline • IA indisponível";if(string.IsNullOrEmpty(chatError))chatError="Falha de rede ou resposta inválida da IA.";answer=ChatFailure();}
             }else if(weather!=null||search!=null)Status.Text="Pesquisa pública • consulta direta";else if(visual)Status.Text="Nova Vision • resposta";else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
             if(closed)return;Add(AssistantName,answer);if(!visual&&!memoryQuestion&&!appQuestion)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
-            if(Voice.IsChecked==true&&speech!=null&&!discardAudio){
-                try{
-                    activePrompt=null;awaitingSpeech=false;speech.SpeakAsyncCancelAll();
-                    var culture=CultureInfo.GetCultureInfo(SpeechLanguage);
-                    var voices=speech.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName).ToList();
-                    var selected=voices.FirstOrDefault(v=>v.VoiceInfo.Name==(VoiceChoice.SelectedItem as string))??voices.FirstOrDefault();
-                    if(selected!=null){speech.SelectVoice(selected.VoiceInfo.Name);speech.Rate=(int)VoiceRate.Value;speech.Volume=(int)VoiceVolume.Value;activePrompt=new System.Speech.Synthesis.Prompt(SpokenText(answer));awaitingSpeech=true;Status.Text=AssistantName+" • falando";speech.SpeakAsync(activePrompt);}
-                    else Add("Sistema","Voz indisponível para "+SpeechLanguage+". A conversa pode continuar por texto.");
-                }catch{activePrompt=null;awaitingSpeech=false;Add("Sistema","Voz indisponível neste dispositivo.");}
-            }
+            if(Voice.IsChecked==true&&!discardAudio)_=SpeakVoice(answer);
         }finally{busy=false;if(conversation&&!awaitingSpeech&&!closed)resumeTimer.Start();}
     }
     private async Task<string> AskOnline(string key){
@@ -232,5 +223,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){CloseVision();SaveName();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){closed=true;StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }
