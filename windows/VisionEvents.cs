@@ -34,6 +34,7 @@ public partial class MainWindow {
         visionEvents.Enqueue(DateTime.Now.ToString("HH:mm:ss")+" • "+description);
         while(visionEvents.Count>12)visionEvents.Dequeue();
         EventLog.Text=string.Join("\n",visionEvents.Reverse());
+        if(visionImage!=null)_=CommentOnEvent(visionImage,description);
     }
     private void ResetVisionEvents(){
         if(previousSample!=null)Array.Clear(previousSample);previousSample=null;previousApp=null;
