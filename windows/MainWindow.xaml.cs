@@ -104,10 +104,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         resumeTimer.Tick+=(_,_)=>ResumeConversation();
         recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>2500&&(conversation||AutoSendVoice.IsChecked==true))StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>30000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
-        try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;Status.Text=Online.IsChecked==true?"Online":"Offline • pronta";if(conversation)resumeTimer.Start();})); } catch { }
+        try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":Online.IsChecked==true?"Online":"Offline • pronta";if(conversation)resumeTimer.Start();})); } catch { }
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
-        LoadPreferences();LoadUiLanguage();InitAudioDevices();InitVision();
+        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();
         Add("Nova", "Olá! Sou a Nova. Como posso ajudar? Use as ações rápidas ou envie uma mensagem.");
         if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":"Nova",m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
     }
@@ -151,13 +151,13 @@ public partial class MainWindow : Window
         var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
         busy=true;Input.Clear();Add("Você",text);if(!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
         try{
-            var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var answer=memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
+            var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var weather=WeatherPlace(text);var answer=memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):weather!=null?await WeatherAnswer(weather):IsDollarQuery(text)?await DollarQuote():LocalDialogue(text)??Respond(text);if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
                 Status.Text="Consultando IA...";
-                try{answer=await AskWithTools(ApiKey.Password);if(closed)return;Status.Text="Online";}
-                catch(Exception ex){conversation=false;Status.Text=ex.Message=="Cota ou limite atingido"?"Offline • limite da API atingido":"Offline • IA indisponível";answer="Não consegui consultar a IA. Os comandos locais continuam disponíveis; digite ajuda.";}
-            }else if(visual)Status.Text="Nova Vision • resposta";else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
-            if(closed)return;Add("Nova",answer);if(!visual&&!memoryQuestion&&!appQuestion)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
+                try{if(chatBlockedUntil>DateTimeOffset.UtcNow){answer=ChatFailure();Status.Text="Offline • limite da API atingido";}else{chatError="";answer=await AskWithTools(ApiKey.Password);if(closed)return;Status.Text="Online";}}
+                catch(Exception){conversation=false;Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":"Offline • IA indisponível";if(string.IsNullOrEmpty(chatError))chatError="Falha de rede ou resposta inválida da IA.";answer=ChatFailure();}
+            }else if(weather!=null)Status.Text="Meteorologia • consulta direta";else if(visual)Status.Text="Nova Vision • resposta";else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
+            if(closed)return;Add(AssistantName,answer);if(!visual&&!memoryQuestion&&!appQuestion)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
             if(Voice.IsChecked==true&&speech!=null&&!discardAudio){
                 try{
                     activePrompt=null;awaitingSpeech=false;speech.SpeakAsyncCancelAll();
@@ -215,7 +215,7 @@ public partial class MainWindow : Window
         cmd=NormalizeAction(cmd);
         if(cmd is "oi" or "ola" or "olá" or "bom dia" or "boa noite" or "boa tarde")return "Olá! Que bom conversar com você. Como posso ajudar?";
         if(cmd is "tudo bem" or "como vai")return "Estou pronta para ajudar! E você?";
-        if(cmd=="ajuda")return "Comandos: hora, data, calc 2+3, abrir calculadora, abrir bloco de notas, abrir documentos, abrir downloads, informações do sistema.";
+        if(cmd=="ajuda")return "Comandos: qual é seu nome, mudar seu nome para Jarvis, temperatura em cidade, estado, hora, data, calc 2+3, abrir calculadora, abrir bloco de notas, abrir documentos, abrir downloads, informações do sistema.";
         if(cmd is "hora" or "que horas são" or "que hora é" or "qual é a hora" or "horário")return "Agora são "+DateTime.Now.ToString("HH:mm");
         if(cmd is "data" or "que dia é hoje" or "que dia é esse" or "qual é a data" or "que dia é")return "Hoje é "+DateTime.Now.ToString("dd/MM/yyyy");
         if(cmd.StartsWith("calc "))return Calculate(cmd[5..]);
@@ -232,5 +232,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){CloseVision();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){CloseVision();SaveName();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }
