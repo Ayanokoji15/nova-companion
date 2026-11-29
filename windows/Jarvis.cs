@@ -139,7 +139,7 @@ public partial class MainWindow {
         var plan=parts.Select(ParseJarvisStep).ToArray();if(plan.Any(x=>x==null))return "O plano contém ação não reconhecida. Nenhuma etapa executada.";
         var target=JarvisTarget.SelectedItem as JarvisWindow;
         if(plan.Any(x=>x!.Kind is "click" or "cursor" or "focus" or "close")&&target==null)return "Selecione a janela alvo em Ações rápidas > Nova JARVIS.";
-        if(plan.Any(x=>x!.Kind is "folder" or "open_folder" or "file" or "read" or "move" or "list")&&!EnsureWorkspace())return "Seleção de pasta cancelada. Nenhuma ação executada.";
+        if(plan.Any(x=>(x!.Kind is "folder" or "file" or "read" or "move" or "list")||(x.Kind=="open_folder"&&!IsRecentCreatedFolder(x.Arg)))&&!EnsureWorkspace())return "Seleção de pasta cancelada. Nenhuma ação executada.";
         var confirmation=string.Join("\n",parts.Select((x,i)=>(i+1)+". "+x));
         if(MessageBox.Show("Executar as etapas abaixo?\n"+confirmation+(target==null?"":"\nJanela selecionada: "+target.Label)+(jarvisRoot==null?"":"\nPasta: "+jarvisRoot)+"\n\nNão haverá execução de scripts. Ctrl+Alt+F12 para parar.","Nova JARVIS • revisar ações",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Tarefa cancelada.";
         using var cts=new CancellationTokenSource(TimeSpan.FromSeconds(60));jarvisJob=cts;var result=new List<string>();
