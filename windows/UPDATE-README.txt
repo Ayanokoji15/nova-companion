@@ -1,0 +1,10 @@
+NOVA COMPANION v0.9.17 — ATUALIZAÇÃO
+1. Feche a Nova completamente.
+2. Faça uma cópia de segurança da pasta da versão anterior.
+3. Extraia Nova-Update-Windows-x64 por cima da pasta que já contém NovaCompanion.exe, preservando as subpastas voice-pack e avatar-pack. Substitua arquivos do aplicativo quando solicitado. Não exclua a pasta antiga.
+4. Se ainda não tiver avatar-pack/model.vrm, extraia Nova-Avatar-Pack na mesma pasta. O arquivo de licença deve ficar junto ao modelo.
+5. Abra NovaCompanion.exe. Em Configurações > Companion, habilite Usar avatar 3D, caso necessário.
+6. Se já tiver o voice-pack da v0.8.12 ou posterior, não precisa baixar o pacote de voz novamente. Para instalação nova, use Nova-Companion-Windows-COMPLETO.
+O pacote padrão contém o runtime .NET; o opcional Lite exige .NET 10 Desktop Runtime x64 previamente instalado. O WebView2 Runtime do Windows é necessário para 3D. Não há instalação automática de runtime, cobrança ou download do modelo durante a execução.
+A atualização é modular, não um patch binário diferencial. O tamanho final é mostrado no GitHub Actions.
+Modelo padrão: Nova por VTubeMe (https://vtubeme.com), CC BY 4.0. Aparência e movimentos dependem do modelo.
