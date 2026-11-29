@@ -113,7 +113,7 @@ public partial class MainWindow : Window
     }
     private void Add(string name,string text){
         var p=new Paragraph{Margin=name=="Você"?new Thickness(70,0,0,14):new Thickness(0,0,70,14),Padding=new Thickness(14),Background=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(name=="Você"?"#332B50":"#24283B"))};p.Inlines.Add(new Bold(new Run(name+": ")));
-        foreach(var part in System.Text.RegularExpressions.Regex.Split(text,@"(\*\*[^*\r\n]+\*\*)")){if(part.StartsWith("**")&&part.EndsWith("**")&&part.Length>4)p.Inlines.Add(new Bold(new Run(part[2..^2])));else p.Inlines.Add(new Run(part));}
+        AddReadableText(p,text,name!="Você");
         Chat.Document.Blocks.Add(p);Chat.ScrollToEnd();
     }
     private void StoreKey(object sender,RoutedEventArgs e){try{if(string.IsNullOrWhiteSpace(ApiKey.Password))return;System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(KeyPath)!);System.IO.File.WriteAllBytes(KeyPath,ProtectedData.Protect(Encoding.UTF8.GetBytes(ApiKey.Password.Trim()),null,DataProtectionScope.CurrentUser));Status.Text="Chave protegida no Windows";}catch{Status.Text="Não foi possível guardar a chave";}}
@@ -164,7 +164,7 @@ public partial class MainWindow : Window
                     var culture=CultureInfo.GetCultureInfo(SpeechLanguage);
                     var voices=speech.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName).ToList();
                     var selected=voices.FirstOrDefault(v=>v.VoiceInfo.Name==(VoiceChoice.SelectedItem as string))??voices.FirstOrDefault();
-                    if(selected!=null){speech.SelectVoice(selected.VoiceInfo.Name);speech.Rate=(int)VoiceRate.Value;speech.Volume=(int)VoiceVolume.Value;activePrompt=new System.Speech.Synthesis.Prompt(answer.Replace("**",""));awaitingSpeech=true;Status.Text=AssistantName+" • falando";speech.SpeakAsync(activePrompt);}
+                    if(selected!=null){speech.SelectVoice(selected.VoiceInfo.Name);speech.Rate=(int)VoiceRate.Value;speech.Volume=(int)VoiceVolume.Value;activePrompt=new System.Speech.Synthesis.Prompt(SpokenText(answer));awaitingSpeech=true;Status.Text=AssistantName+" • falando";speech.SpeakAsync(activePrompt);}
                     else Add("Sistema","Voz indisponível para "+SpeechLanguage+". A conversa pode continuar por texto.");
                 }catch{activePrompt=null;awaitingSpeech=false;Add("Sistema","Voz indisponível neste dispositivo.");}
             }
