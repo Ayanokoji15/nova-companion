@@ -9,3 +9,6 @@ Reconhecimento de variações explícitas de comandos locais em português, mant
 
 ## v0.6 Nova Vision (Windows)
 Captura manual de monitor selecionado, minimização temporária, prévia local em memória e confirmação de envio por imagem. Qwen 3.8 27B via chave Groq existente, apenas conta gratuita confirmada pelo usuário; sem fallback pago. Imagem descartada após análise. Sem captura contínua ou Android Vision nesta etapa. Compilação e testes pendentes.
+
+## v0.6.1 (Windows)
+Prévia contínua local opcional (1, 3, 5 ou 10 segundos), um quadro em memória, captura em thread de trabalho, resolução máxima 1280 px no lado maior, indicador e parada no menu lateral. Sem envio automático à IA; análise manual continua exigindo confirmação por imagem. Pode capturar a própria janela da Nova. Compilação e validação no Windows pendentes.
