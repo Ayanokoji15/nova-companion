@@ -138,7 +138,7 @@ public partial class MainWindow {
         if(MessageBox.Show("Executar as etapas abaixo?\n"+confirmation+(target==null?"":"\nJanela selecionada: "+target.Label)+(jarvisRoot==null?"":"\nPasta: "+jarvisRoot)+"\n\nNão haverá execução de scripts. Ctrl+Alt+F12 para parar.","Nova JARVIS • revisar ações",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Tarefa cancelada.";
         using var cts=new CancellationTokenSource(TimeSpan.FromSeconds(60));jarvisJob=cts;var result=new List<string>();
         try{for(int i=0;i<plan.Length;i++){
-            if(!JarvisAllowed||cts.IsCancellationRequested)break;
+            if(!JarvisAllowed||cts.IsCancellationRequested)throw new OperationCanceledException();
             var step=plan[i]!;JarvisState.Text="Executando etapa "+(i+1)+"/"+plan.Length;
             try{var answer=await ExecuteJarvisStep(step,target,cts.Token);result.Add((i+1)+". "+answer);LogJarvis("Etapa "+(i+1)+" • "+step.Kind+" concluída");}
             catch(OperationCanceledException){throw;}
@@ -221,6 +221,7 @@ public partial class MainWindow {
         busy=true;try{JarvisResult.Text=await RunJarvisCommand(command);}finally{busy=false;if(conversation&&!awaitingSpeech)resumeTimer.Start();}
     }
     private void ToggleJarvisStartup(object sender,RoutedEventArgs e){
+        if(jarvisJob!=null)return;
         if(!JarvisAllowed){JarvisStartupStatus.Text="Autorize JARVIS antes de alterar.";return;}
         try{
             using var k=Registry.CurrentUser.CreateSubKey(RunKey);var enabled=k.GetValue(RunName)!=null;
