@@ -55,7 +55,7 @@ public partial class MainWindow {
             using var stream=new System.IO.MemoryStream(wav,false);using var reader=new WaveFileReader(stream);using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
             var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             player.PlaybackStopped+=(_,e)=>{if(e.Exception!=null)finished.TrySetException(e.Exception);else finished.TrySetResult(true);};
-            player.Init(reader);player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";mouthTimer.Start();player.Play();
+            player.Init(new AvatarMeterProvider(reader,level=>SetAvatarAudio(level,generation)));player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";mouthTimer.Start();player.Play();
             using var registration=cts.Token.Register(()=>finished.TrySetCanceled(cts.Token));
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
@@ -85,7 +85,7 @@ public partial class MainWindow {
         using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
         bool started=false;var clock=Stopwatch.StartNew();
         try{
-            player.Init(provider);player.Volume=volume;
+            player.Init(new AvatarMeterProvider(provider,level=>SetAvatarAudio(level,generation)));player.Volume=volume;
             await process.StandardInput.WriteLineAsync(text.Replace("\r"," ").Replace("\n"," "));process.StandardInput.Close();
             var bytes=new byte[8194];int carry=0;
             void StartPlayback(){
