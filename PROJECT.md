@@ -33,3 +33,9 @@ Qualidade ajustável de captura (800/1280/1600 px), prévia atualizada somente q
 
 ## v0.6.8 Windows
 Diálogo local e nome persistente compartilhado com ativação, clima direto via Open-Meteo para uso educacional não comercial (consentimento de pesquisa online), diagnóstico do catálogo visual, tratamento de HTTP e Retry-After, histórico enviado reduzido a 12 mensagens e limite de saída reduzido. Sem fallback automático pago ou alternativo. Testes pendentes.
+
+## v0.6.9 (Windows)
+Comandos naturais, pesquisa direta, seleção manual GPT-OSS 20B/120B, diagnóstico e pausa após limite de API. O usuário aprovou os oito testes finais.
+
+## v0.6.10 (Windows)
+Resultados de busca com título, fonte, data e hiperlinks HTTPS com rótulos curtos; confirmação antes de abrir navegador. URLs removidas da leitura por voz no chat. Pesquisa de notícias prioriza RSS, com ordenação dos resultados retornados por data. Nenhum encurtador externo ou custo adicional. Compilação e teste pendentes.
