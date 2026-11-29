@@ -1,0 +1,58 @@
+using System.Windows;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Globalization;
+namespace NovaCompanion;
+public partial class MainWindow {
+    private string AssistantName=>string.IsNullOrWhiteSpace(WakeName.Text)?"Nova":WakeName.Text.Trim();
+    private string NamePath=>System.IO.Path.Combine(System.IO.Path.GetDirectoryName(PreferencesPath)!,"assistant-name.txt");
+    private void LoadName(){try{if(System.IO.File.Exists(NamePath)){var n=System.IO.File.ReadAllText(NamePath).Trim();if(ValidName(n))WakeName.Text=n;}}catch{}}
+    private static bool ValidName(string n)=>Regex.IsMatch(n,@"^[\p{L}\p{N}][\p{L}\p{N} -]{0,29}$");
+    private void SaveName(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(NamePath)!);System.IO.File.WriteAllText(NamePath,ValidName(AssistantName)?AssistantName:"Nova");}catch{}}
+    private string? LocalDialogue(string text){
+        var t=Regex.Replace(text.Trim(),@"^(?:"+Regex.Escape(AssistantName)+@"|Nova)[, ]+","",RegexOptions.IgnoreCase).TrimEnd('?','.','!').Trim();
+        var rename=Regex.Match(t,@"^(?:(?:voc[eê] )?(?:pode|poderia) )?(?:mudar|alterar|trocar) (?:o |seu |o seu )?nome para (.+)$|^(?:seu nome (?:agora )?[ée]|vou te chamar de|chame-se) (.+)$",RegexOptions.IgnoreCase);
+        if(rename.Success){var n=(rename.Groups[1].Success?rename.Groups[1].Value:rename.Groups[2].Value).Trim();if(!ValidName(n))return "Escolha um nome de até 30 caracteres, com letras, números, espaços ou hífen.";WakeName.Text=n;wakeWord=n;SaveName();return "Claro! Agora meu nome é "+n+". Também vou usar esse nome para ativação por voz.";}
+        var cmd=t.ToLowerInvariant();
+        return cmd switch{
+            "qual é o seu nome" or "qual seu nome" or "qual é seu nome" or "como você se chama" or "quem é você" or "what is your name"=> "Meu nome é "+AssistantName+". Sou sua assistente virtual.",
+            "obrigado" or "obrigada" or "valeu"=>"De nada! Estou aqui para ajudar.",
+            "você está me ouvindo" or "está me ouvindo" or "está aí"=>"Sim, recebi sua mensagem.",
+            "vamos conversar" or "vamos conversar um pouco"=>"Claro! Sobre o que você gostaria de conversar? No modo offline consigo responder a assuntos básicos.",
+            "o que você sabe fazer" or "o que você pode fazer"=>"Posso executar comandos locais, consultar hora e data, fazer cálculos e, com internet autorizada, consultar clima e usar inteligência artificial.",
+            _=>null};
+    }
+    private DateTimeOffset chatBlockedUntil=DateTimeOffset.MinValue;
+    private string chatError="";
+    private void RecordChatError(HttpResponseMessage res){
+        int code=(int)res.StatusCode;
+        chatError=code switch{401=>"Chave Groq inválida.",403=>"Acesso ao modelo negado.",429=>"Limite da Groq atingido.",400=>"Solicitação rejeitada pelo modelo (HTTP 400).",_=>"Groq indisponível (HTTP "+code+")."};
+        if(code==429){var delay=res.Headers.RetryAfter?.Delta??(res.Headers.RetryAfter?.Date is DateTimeOffset dt?dt-DateTimeOffset.UtcNow:TimeSpan.FromMinutes(2));chatBlockedUntil=DateTimeOffset.UtcNow+(delay>TimeSpan.Zero?delay:TimeSpan.FromSeconds(60));}
+    }
+    private string ChatFailure()=>chatError+(chatBlockedUntil>DateTimeOffset.UtcNow?" Nova tentativa manual disponível após "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".":"")+" Os comandos locais continuam disponíveis.";
+    private string? WeatherPlace(string text){
+        var m=Regex.Match(text,@"^(?:Nova[, ]+)?(?:quantos graus(?: est[áa]| faz)?|qual (?:é )?a temperatura|temperatura|clima|previs[aã]o do tempo|como est[áa] o tempo)\s+(?:em|no|na|de)\s+(.+?)\s*[?!\.]?$",RegexOptions.IgnoreCase);
+        return m.Success?m.Groups[1].Value.Trim():null;
+    }
+    private async Task<string> WeatherAnswer(string place){
+        if(Online.IsChecked!=true||WebSearch.IsChecked!=true)return "Ative IA online e pesquisa pública nas configurações para consultar o clima.";
+        if(place.Length>120)return "Informe apenas a cidade e o estado.";
+        try{
+            using var cts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var parts=place.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+            if(parts.Length==0)return "Informe a cidade.";
+            using var geo=await http.GetAsync("https://geocoding-api.open-meteo.com/v1/search?count=20&language=pt&format=json&name="+Uri.EscapeDataString(parts[0]),cts.Token);geo.EnsureSuccessStatusCode();
+            using var gd=JsonDocument.Parse(await geo.Content.ReadAsStringAsync(cts.Token));
+            if(!gd.RootElement.TryGetProperty("results",out var results))return "Cidade não encontrada. Informe cidade e estado.";
+            string Field(JsonElement x,string k)=>x.TryGetProperty(k,out var v)?v.GetString()??"":"";
+            string Norm(string x)=>string.Concat(x.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
+            var matches=results.EnumerateArray().Where(x=>Norm(Field(x,"name"))==Norm(parts[0])&&(parts.Length<2||Norm(Field(x,"admin1"))==Norm(parts[1])||Norm(Field(x,"country"))==Norm(parts[1])||(parts[1].Equals("SP",StringComparison.OrdinalIgnoreCase)&&Norm(Field(x,"admin1"))=="sao paulo"))).ToArray();
+            if(matches.Length!=1)return "Não consegui identificar uma cidade única. Informe cidade e estado por extenso.";
+            var city=matches[0];var lat=city.GetProperty("latitude").GetDouble().ToString(CultureInfo.InvariantCulture);var lon=city.GetProperty("longitude").GetDouble().ToString(CultureInfo.InvariantCulture);
+            using var res=await http.GetAsync("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,apparent_temperature&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",cts.Token);res.EnsureSuccessStatusCode();
+            using var d=JsonDocument.Parse(await res.Content.ReadAsStringAsync(cts.Token));var c=d.RootElement.GetProperty("current");var daily=d.RootElement.GetProperty("daily");var pt=CultureInfo.GetCultureInfo("pt-BR");string Temp(JsonElement v)=>v.GetDouble().ToString("F1",pt)+" °C";
+            return Field(city,"name")+", "+Field(city,"admin1")+", "+Field(city,"country")+": temperatura "+Temp(c.GetProperty("temperature_2m"))+", sensação "+Temp(c.GetProperty("apparent_temperature"))+". Hoje: mínima "+Temp(daily.GetProperty("temperature_2m_min")[0])+", máxima "+Temp(daily.GetProperty("temperature_2m_max")[0])+". Horário local dos dados: "+Field(c,"time")+". Fonte: Open-Meteo (estimativa meteorológica), https://open-meteo.com/";
+        }catch{return "Não consegui consultar a meteorologia agora. Nenhuma temperatura foi inventada.";}
+    }
+}
