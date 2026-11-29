@@ -35,11 +35,12 @@ public partial class MainWindow {
         if(closed||(!force&&Voice.IsChecked!=true))return;
         text=SpokenText(text);if(text.Length>1800)text=text[..1800]+"... A resposta completa está no chat.";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
-        awaitingSpeech=true;proactiveSpeaking=proactive;StartVoiceInterrupt();Status.Text=AssistantName+" • preparando voz";
+        awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
         var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var selected=VoiceChoice.SelectedItem as string;
         var rate=(int)VoiceRate.Value;var volume=(float)(VoiceVolume.Value/100);var output=(AudioOutput.SelectedItem as OutputDevice)?.Number??-1;
         var style=VoiceStyle.SelectedIndex;var pack=VoicePack;
         try{
+            await StartVoiceInterrupt();if(cts.IsCancellationRequested||generation!=voiceGeneration||closed)return;
             byte[] wav;
             if(neural&&culture.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
                 try{await PlayPiper(text,pack,rate,style,output,volume,generation,cts.Token);return;}
