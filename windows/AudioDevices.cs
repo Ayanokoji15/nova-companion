@@ -16,7 +16,7 @@ public partial class MainWindow {
         RefreshAudioDevices(this,new RoutedEventArgs());
     }
     private void RefreshAudioDevices(object sender,RoutedEventArgs e){
-        if(listening||busy||testCapture!=null)return;
+        if(listening||busy||testCapture!=null||localWakeCapture!=null)return;
         var previous=(AudioInput.SelectedItem as AudioDevice)?.Name??savedMic;
         AudioInput.Items.Clear();
         AudioInput.Items.Add(new AudioDevice(-1,T("Dispositivo padrão do Windows")));
@@ -30,7 +30,7 @@ public partial class MainWindow {
         int peak=0;for(int i=0;i+1<count;i+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(buffer,i)));
         int old;do{old=System.Threading.Volatile.Read(ref testPeak);if(old>=peak)break;}while(System.Threading.Interlocked.CompareExchange(ref testPeak,peak,old)!=old);
     }
-    private void TestMicrophone(object sender,RoutedEventArgs e){
+    private void TestMicrophone(object sender,RoutedEventArgs e){StopLocalWake();
         if(testCapture!=null){StopMicTest();return;}
         if(busy||listening)return;
         try{
