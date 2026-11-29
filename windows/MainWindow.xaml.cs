@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private string audioLanguage="auto";
     private bool discardAudio;
     private bool conversation;
+    private bool wakePending;
+    private string wakeWord="Nova";
     private bool awaitingSpeech;
     private System.Speech.Synthesis.Prompt? activePrompt;
     private readonly System.Windows.Threading.DispatcherTimer resumeTimer=new(){Interval=TimeSpan.FromMilliseconds(650)};
@@ -30,14 +32,14 @@ public partial class MainWindow : Window
     private long startedAt;
     private bool finishing;
     private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
-    private void EndConversation(object sender,RoutedEventArgs e){conversation=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";}
+    private void EndConversation(object sender,RoutedEventArgs e){conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";}
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;return;}if(busy||listening||awaitingSpeech){resumeTimer.Start();return;}StartWhisper(true);}
     private void BeginContinuous(object sender,RoutedEventArgs e){if(busy||listening||closed)return;HandsFree.IsChecked=true;CloudSpeech.IsChecked=true;AutoSendVoice.IsChecked=true;StartWhisper();}
 
     private void StartWhisper(bool resume=false){
         if(testCapture!=null)StopMicTest();
         if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){MessageBox.Show("Ative a IA online e informe a chave Groq para usar Whisper.");return;}
-        if(!resume){if(MessageBox.Show("Gravar até 120 segundos por turno e enviar áudio à Groq? Se conversa contínua estiver marcada, o microfone será reativado após cada resposta até você encerrar.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;conversation=HandsFree.IsChecked==true;}
+        if(!resume){if(MessageBox.Show("Gravar até 120 segundos por turno e enviar áudio à Groq, inclusive antes da ativação por nome se habilitada? Se conversa contínua estiver marcada, o microfone será reativado após cada resposta até você encerrar.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;conversation=HandsFree.IsChecked==true;wakePending=conversation&&WakeOnly.IsChecked==true;wakeWord=string.IsNullOrWhiteSpace(WakeName.Text)?"Nova":WakeName.Text.Trim();}
         audioKey=ApiKey.Password.Trim();audioLanguage=LanguageCode;discardAudio=false;finishing=false;heardSpeech=false;startedAt=lastSound=Environment.TickCount64;
         try{
             activePrompt=null;awaitingSpeech=false;speech?.SpeakAsyncCancelAll();
@@ -46,7 +48,7 @@ public partial class MainWindow : Window
             audioWriter=new NAudio.Wave.WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(audioStream),recorder.WaveFormat);
             recorder.DataAvailable+=(_,ev)=>{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);for(int i=0;i+1<ev.BytesRecorded;i+=2){if(Math.Abs((int)BitConverter.ToInt16(ev.Buffer,i))>220){System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);System.Threading.Volatile.Write(ref heardSpeech,true);break;}}};
             recorder.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>await FinishWhisper(ev.Exception)));
-            recorder.StartRecording();listening=true;Mic.Content=T("Finalizar");Status.Text=conversation?"Conversa contínua • ouvindo":"Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();
+            recorder.StartRecording();listening=true;Mic.Content=T("Finalizar");Status.Text=wakePending?"Aguardando nome: "+wakeWord:conversation?"Conversa contínua • ouvindo":"Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();
         }catch{conversation=false;discardAudio=true;CleanupAudio();Status.Text="Não consegui acessar o microfone. Confira as permissões do Windows.";}
     }
     private void StopRecording(){if(finishing)return;finishing=true;silenceTimer.Stop();recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;CleanupAudio();}}
@@ -55,7 +57,7 @@ public partial class MainWindow : Window
         if(recorder==null)return;
         recordTimer.Stop();byte[] bytes=Array.Empty<byte>();var key=audioKey;var lang=audioLanguage;var cancel=discardAudio||closed||error!=null;
         try{audioWriter?.Dispose();audioWriter=null;if(audioStream!=null)bytes=audioStream.ToArray();}catch{cancel=true;}
-        CleanupAudio();if(closed)return;if(cancel||bytes.Length<3200||!heardSpeech){conversation=false;Status.Text="Gravação cancelada ou sem fala";return;}
+        CleanupAudio();if(closed)return;if(cancel||bytes.Length<3200||!heardSpeech){conversation=false;wakePending=false;Status.Text="Gravação cancelada ou sem fala";return;}
         if(Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;Status.Text="Envio de áudio cancelado";return;}
         busy=true;bool submitted=false;Status.Text="Transcrevendo com Whisper...";
         try{
@@ -71,6 +73,18 @@ public partial class MainWindow : Window
             using var json=System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
             var result=json.RootElement.GetProperty("text").GetString()?.Trim();if(closed||discardAudio)return;
             if(string.IsNullOrWhiteSpace(result)){Status.Text="Nenhuma fala reconhecida";return;}
+            if(wakePending){
+                var match=System.Text.RegularExpressions.Regex.Match(result,@"^\s*(?:ei[ ,]+|olá[ ,]+)?"+System.Text.RegularExpressions.Regex.Escape(wakeWord)+@"(?=$|[\s,.!?;:])",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if(!match.Success){busy=false;submitted=true;resumeTimer.Start();return;}
+                wakePending=false;
+                var remainder=result[match.Length..].Trim(' ','.',',','!','?',':',';');
+                if(remainder.Length==0){
+                    Add("Nova","Sim, pode falar.");busy=false;submitted=true;
+                    try{if(Voice.IsChecked==true&&speech!=null){activePrompt=new System.Speech.Synthesis.Prompt("Sim, pode falar.");awaitingSpeech=true;speech.SpeakAsync(activePrompt);}else resumeTimer.Start();}
+                    catch{awaitingSpeech=false;activePrompt=null;resumeTimer.Start();}return;
+                }
+                result=remainder;
+            }
             ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();Status.Text="Revise a transcrição e envie";if(AutoSendVoice.IsChecked==true||conversation){busy=false;submitted=true;Submit();}
         }catch{if(!closed)Status.Text="Falha na transcrição • use o modo local ou texto";}finally{if(!submitted){busy=false;conversation=false;}Array.Clear(bytes);}
     }
@@ -140,7 +154,7 @@ public partial class MainWindow : Window
             var answer=IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
                 Status.Text="Consultando IA...";
-                try{answer=await AskOnline(ApiKey.Password);if(closed)return;Status.Text="Online";}
+                try{answer=await AskWithTools(ApiKey.Password);if(closed)return;Status.Text="Online";}
                 catch(Exception ex){conversation=false;Status.Text=ex.Message=="Cota ou limite atingido"?"Offline • limite da API atingido":"Offline • IA indisponível";answer="Não consegui consultar a IA. Os comandos locais continuam disponíveis; digite ajuda.";}
             }else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
             if(closed)return;Add("Nova",answer);messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
