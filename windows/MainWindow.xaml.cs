@@ -108,11 +108,11 @@ public partial class MainWindow : Window
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
         LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();InitVoiceEngine();InitLocalWake();
-        Add("Nova", "Olá! Sou a Nova. Como posso ajudar? Use as ações rápidas ou envie uma mensagem.");
-        if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":"Nova",m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
+        Add(AssistantName, "Olá! Como posso ajudar hoje? Escreva uma mensagem ou use o microfone.");
+        if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":AssistantName,m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
     }
     private void Add(string name,string text){
-        var p=new Paragraph{Margin=name=="Você"?new Thickness(70,0,0,14):new Thickness(0,0,70,14),Padding=new Thickness(14),Background=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(name=="Você"?"#332B50":"#24283B"))};p.Inlines.Add(new Bold(new Run(name+": ")));
+        var user=name=="Você";var p=new Paragraph{Margin=user?new Thickness(54,0,0,18):new Thickness(0,0,30,18),Padding=new Thickness(16,12,16,12),LineHeight=23,Background=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(user?"#302C49":"#1B2230"))};p.Inlines.Add(new Run(name){FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(user?"#C4B5FD":"#A6B0C4"))});p.Inlines.Add(new LineBreak());
         AddReadableText(p,text,name!="Você");
         Chat.Document.Blocks.Add(p);Chat.ScrollToEnd();
     }
