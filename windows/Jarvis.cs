@@ -78,10 +78,10 @@ public partial class MainWindow {
         JarvisTarget.SelectedItem=JarvisTarget.Items.Cast<JarvisWindow>().FirstOrDefault(x=>x.Handle==previous);
     }
     private void ChooseJarvisFolder(object sender,RoutedEventArgs e){if(jarvisJob!=null)return;
-        using var dialog=new System.Windows.Forms.FolderBrowserDialog{Description="Escolha uma pasta de trabalho da Nova. Não selecione pastas do sistema.",UseDescriptionForTitle=true,ShowNewFolderButton=true};
-        if(dialog.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+        var dialog=new Microsoft.Win32.OpenFolderDialog{Title="Escolha uma pasta de trabalho da Nova"};
+        if(dialog.ShowDialog(this)!=true)return;
         try{
-            var root=IO.Path.GetFullPath(dialog.SelectedPath);
+            var root=IO.Path.GetFullPath(dialog.FolderName);
             if(root.TrimEnd(IO.Path.DirectorySeparatorChar)==IO.Path.GetPathRoot(root)!.TrimEnd(IO.Path.DirectorySeparatorChar)||HasReparseAncestor(root))throw new InvalidOperationException();
             var windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             var program=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
