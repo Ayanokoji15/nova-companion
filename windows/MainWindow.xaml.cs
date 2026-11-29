@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(conversation)resumeTimer.Start();})); } catch { }
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
-        LoadPreferences();LoadUiLanguage();InitAudioDevices();
+        LoadPreferences();LoadUiLanguage();InitAudioDevices();InitVision();
         Add("Nova", "Olá! Sou a Nova. Como posso ajudar? Use as ações rápidas ou envie uma mensagem.");
         if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":"Nova",m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
     }
@@ -178,9 +178,9 @@ public partial class MainWindow : Window
         using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var choice=json.RootElement.GetProperty("choices")[0];var answer=choice.GetProperty("message").GetProperty("content").GetString();if(string.IsNullOrWhiteSpace(answer))throw new InvalidOperationException("Resposta vazia");return choice.TryGetProperty("finish_reason",out var finish)&&finish.GetString()=="length"?answer+"\n[Resposta interrompida pelo limite de tokens.]":answer;
     }
-    private void ShowChat(object sender,RoutedEventArgs e){ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Visible;}
-    private void ShowSettings(object sender,RoutedEventArgs e){ActionsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Visible;}
-    private void ShowActions(object sender,RoutedEventArgs e){ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Visible;}
+    private void ShowChat(object sender,RoutedEventArgs e){VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Visible;}
+    private void ShowSettings(object sender,RoutedEventArgs e){VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Visible;}
+    private void ShowActions(object sender,RoutedEventArgs e){VisionPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Visible;}
     private void QuickAction(object sender,RoutedEventArgs e){if(busy)return;ShowChat(sender,e);Input.Text=(sender as System.Windows.Controls.Button)?.Tag?.ToString()??"";Submit();}
     private static bool IsDollarQuery(string text){
         var t=text.ToLowerInvariant();
@@ -232,5 +232,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){CloseVision();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }
