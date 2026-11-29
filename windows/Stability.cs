@@ -33,26 +33,33 @@ public partial class MainWindow {
     private string ChatFailure()=>chatError+(chatBlockedUntil>DateTimeOffset.UtcNow?" Nova tentativa manual disponível após "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".":"")+" Os comandos locais continuam disponíveis.";
     private async void TestVisualModel(object sender,RoutedEventArgs e){if(busy||visionBusy)return;if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){VisionState.Text="Ative IA online e informe a chave.";return;}busy=true;try{using var req=new HttpRequestMessage(HttpMethod.Get,"https://api.groq.com/openai/v1/models");req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",ApiKey.Password.Trim());using var res=await http.SendAsync(req);if(!res.IsSuccessStatusCode){VisionState.Text="Falha de diagnóstico: HTTP "+(int)res.StatusCode;return;}using var doc=JsonDocument.Parse(await res.Content.ReadAsStringAsync());VisionState.Text=doc.RootElement.GetProperty("data").EnumerateArray().Any(x=>x.GetProperty("id").GetString()==VisionModel)?"Modelo visual listado. Isso não confirma cota ou análise de imagens.":"Modelo visual não listado nesta conta.";}catch{VisionState.Text="Diagnóstico indisponível.";}finally{busy=false;}}
     private string? WeatherPlace(string text){
-        var m=Regex.Match(CleanCommand(text),@"^(?:quantos graus(?: est[áa]| faz| est[aã]o fazendo)?|qual (?:é )?a temperatura|temperatura|clima|previs[aã]o do tempo|como est[áa] o tempo)\s+(?:em|no|na|de)\s+(?:(?:cidade|munic[íi]pio) de\s+)?(.+?)(?:\s+hoje|\s+agora)?$",RegexOptions.IgnoreCase);
+        var t=CleanCommand(text);
+        t=Regex.Replace(t,@"^(?:perguntar|consulte|consultar|compare|comparar|verifique|verificar)\s+(?:a |o )?","",RegexOptions.IgnoreCase);
+        var m=Regex.Match(t,@"^(?:(?:qual (?:é )?|me mostre )?(?:a )?temperatura|quantos graus(?: est[áa]| faz| est[aã]o fazendo)?|clima|previs[aã]o do tempo|como est[áa] o tempo)\s+(?:em|no|na|de|entre)\s+(?:(?:cidade|munic[íi]pio) de\s+)?(.+?)(?:\s+hoje|\s+agora)?$",RegexOptions.IgnoreCase);
         return m.Success?m.Groups[1].Value.Trim():null;
     }
     private static readonly Dictionary<string,string> States=new(StringComparer.OrdinalIgnoreCase){{"AC","Acre"},{"AL","Alagoas"},{"AP","Amapá"},{"AM","Amazonas"},{"BA","Bahia"},{"CE","Ceará"},{"DF","Distrito Federal"},{"ES","Espírito Santo"},{"GO","Goiás"},{"MA","Maranhão"},{"MT","Mato Grosso"},{"MS","Mato Grosso do Sul"},{"MG","Minas Gerais"},{"PA","Pará"},{"PB","Paraíba"},{"PR","Paraná"},{"PE","Pernambuco"},{"PI","Piauí"},{"RJ","Rio de Janeiro"},{"RN","Rio Grande do Norte"},{"RS","Rio Grande do Sul"},{"RO","Rondônia"},{"RR","Roraima"},{"SC","Santa Catarina"},{"SP","São Paulo"},{"SE","Sergipe"},{"TO","Tocantins"}};
+    private static string WeatherNorm(string x)=>string.Concat(x.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant().Trim();
     private static (string city,string? state) ParseWeatherCity(string value){
-        value=Regex.Replace(value.Trim(),@"^(?:em|no|na)\s+","",RegexOptions.IgnoreCase);
-        var m=Regex.Match(value,@"^(.*?)\s*[, ]\s*([a-z]{2})$",RegexOptions.IgnoreCase);
-        if(m.Success&&States.TryGetValue(m.Groups[2].Value,out var state))return (m.Groups[1].Value.Trim().TrimEnd(','),state);
+        value=Regex.Replace(value.Trim().TrimEnd('.',',','?','!'),@"^(?:em|no|na|de)\s+","",RegexOptions.IgnoreCase);
         var parts=value.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
-        return (parts[0],parts.Length>1?parts[1]:null);
+        if(parts.Length==0)return ("",null);
+        if(parts.Length>1)return (parts[0],States.TryGetValue(parts[1],out var uf)?uf:parts[1]);
+        foreach(var state in States.Values.OrderByDescending(x=>x.Length)){
+            if(WeatherNorm(value).EndsWith(" "+WeatherNorm(state),StringComparison.Ordinal)&&value.Length>state.Length+1)return (value[..^(state.Length+1)].Trim(),state);
+        }
+        var m=Regex.Match(value,@"^(.*?)\s+([a-z]{2})$",RegexOptions.IgnoreCase);
+        if(m.Success&&States.TryGetValue(m.Groups[2].Value,out var full))return (m.Groups[1].Value.Trim(),full);
+        return (value,null);
     }
     private async Task<string> WeatherAnswer(string place){
-        if(WebSearch.IsChecked!=true)return "Ative a pesquisa pública nas configurações.";
+        if(WebSearch.IsChecked!=true)return "Ative a pesquisa pública nas configurações. Não é necessário usar a Groq.";
         if(place.Length>180)return "Informe até quatro cidades.";
         var pieces=Regex.Split(place,@"\s+e\s+|\s*;\s*",RegexOptions.IgnoreCase).Where(x=>!string.IsNullOrWhiteSpace(x)).ToArray();
-        if(pieces.Length==0||pieces.Length>4)return "Informe de uma a quatro cidades.";
+        if(pieces.Length==0||pieces.Length>4)return "Informe de uma a quatro cidades, separadas por e ou ponto e vírgula.";
         var cities=pieces.Select(ParseWeatherCity).ToArray();
-        var common=cities.Last().state;
-        var answers=new List<string>();
-        foreach(var city in cities){if(closed||WebSearch.IsChecked!=true)break;var state=city.state??common;answers.Add(await WeatherSingle(city.city+(state==null?"":", "+state))); }
+        var shared=cities.Last().state;
+        var answers=await Task.WhenAll(cities.Select(city=>WeatherSingle(city.city+((city.state??shared) is string state?", "+state:""))));
         return string.Join("\n\n",answers);
     }
     private async Task<string> WeatherSingle(string place){
@@ -62,17 +69,27 @@ public partial class MainWindow {
             using var cts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
             var parts=place.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
             if(parts.Length==0)return "Informe a cidade.";
-            using var geo=await http.GetAsync("https://geocoding-api.open-meteo.com/v1/search?count=20&language=pt&format=json&name="+Uri.EscapeDataString(parts[0]),cts.Token);geo.EnsureSuccessStatusCode();
+            using var geo=await http.GetAsync("https://geocoding-api.open-meteo.com/v1/search?count=100&language=pt&format=json"+(parts.Length>1&&States.Values.Any(x=>WeatherNorm(x)==WeatherNorm(parts[1]))?"&countryCode=BR":"")+"&name="+Uri.EscapeDataString(parts[0]),cts.Token);geo.EnsureSuccessStatusCode();
             using var gd=JsonDocument.Parse(await geo.Content.ReadAsStringAsync(cts.Token));
             if(!gd.RootElement.TryGetProperty("results",out var results))return place+": cidade não encontrada. Informe cidade e estado.";
             string Field(JsonElement x,string k)=>x.TryGetProperty(k,out var v)?v.GetString()??"":"";
             string Norm(string x)=>string.Concat(x.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
             var matches=results.EnumerateArray().Where(x=>Norm(Field(x,"name"))==Norm(parts[0])&&(parts.Length<2||Norm(Field(x,"admin1"))==Norm(parts[1])||Norm(Field(x,"country"))==Norm(parts[1])||(parts[1].Equals("SP",StringComparison.OrdinalIgnoreCase)&&Norm(Field(x,"admin1"))=="sao paulo"))).ToArray();
-            if(matches.Length!=1)return place+": localização ambígua. Informe cidade e estado.";
-            var city=matches[0];var lat=city.GetProperty("latitude").GetDouble().ToString(CultureInfo.InvariantCulture);var lon=city.GetProperty("longitude").GetDouble().ToString(CultureInfo.InvariantCulture);
+            if(matches.Length==0)return place+": não encontrei uma cidade correspondente ao estado informado.";
+            // GeoNames pode fornecer cidade, distrito e município com o mesmo nome.
+            var populated=matches.Where(x=>Field(x,"feature_code").StartsWith("PPL",StringComparison.Ordinal)).ToArray();
+            if(populated.Length>0)matches=populated;
+            var municipal=matches.Where(x=>Norm(Field(x,"admin2"))==Norm(parts[0])).ToArray();
+            if(municipal.Length>0)matches=municipal;
+            if(matches.Select(x=>Norm(Field(x,"admin1"))+"|"+Norm(Field(x,"country"))).Distinct().Count()>1)return place+": localização ambígua. Informe cidade e estado.";
+            long Population(JsonElement x)=>x.TryGetProperty("population",out var n)&&n.TryGetInt64(out var v)?v:0;
+            var ranked=matches.OrderByDescending(Population).ToArray();
+            if(ranked.Length>1&&Population(ranked[0])==Population(ranked[1])&&
+               (Math.Abs(ranked[0].GetProperty("latitude").GetDouble()-ranked[1].GetProperty("latitude").GetDouble())>.1||Math.Abs(ranked[0].GetProperty("longitude").GetDouble()-ranked[1].GetProperty("longitude").GetDouble())>.1))return place+": existem localidades homônimas. Especifique a região.";
+            var city=ranked[0];var lat=city.GetProperty("latitude").GetDouble().ToString(CultureInfo.InvariantCulture);var lon=city.GetProperty("longitude").GetDouble().ToString(CultureInfo.InvariantCulture);
             using var res=await http.GetAsync("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,apparent_temperature&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",cts.Token);res.EnsureSuccessStatusCode();
             using var d=JsonDocument.Parse(await res.Content.ReadAsStringAsync(cts.Token));var c=d.RootElement.GetProperty("current");var daily=d.RootElement.GetProperty("daily");var pt=CultureInfo.GetCultureInfo("pt-BR");string Temp(JsonElement v)=>v.GetDouble().ToString("F1",pt)+" °C";
             return Field(city,"name")+", "+Field(city,"admin1")+", "+Field(city,"country")+": temperatura "+Temp(c.GetProperty("temperature_2m"))+", sensação "+Temp(c.GetProperty("apparent_temperature"))+". Hoje: mínima "+Temp(daily.GetProperty("temperature_2m_min")[0])+", máxima "+Temp(daily.GetProperty("temperature_2m_max")[0])+". Horário local dos dados: "+Field(c,"time")+". Fonte: Open-Meteo (estimativa meteorológica), https://open-meteo.com/";
-        }catch{return "Não consegui consultar a meteorologia agora. Nenhuma temperatura foi inventada.";}
+        }catch(HttpRequestException ex){return place+": serviço meteorológico indisponível"+(ex.StatusCode is System.Net.HttpStatusCode code?" (HTTP "+(int)code+")":"")+".";}catch(OperationCanceledException){return place+": consulta excedeu o tempo limite.";}catch{return place+": não consegui interpretar os dados meteorológicos.";}
     }
 }
