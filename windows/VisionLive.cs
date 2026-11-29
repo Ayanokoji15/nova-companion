@@ -16,7 +16,7 @@ public partial class MainWindow {
         if(liveVision||visionBusy||closed)return;
         if(VisionMonitor.SelectedItem is not MonitorChoice monitor){VisionState.Text="Selecione um monitor.";return;}
         if(MessageBox.Show("Iniciar captura periódica deste monitor? A prévia permanece no dispositivo, sem envio automático à internet. A captura continua enquanto a Nova estiver minimizada. Você pode parar pelo botão Parar visão.","Nova Vision • compartilhamento local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        EraseVision();
+        EraseVision();ResetVisionEvents();
         liveGeneration++;liveDevice=monitor.Device;liveVision=true;
         LiveIndicator.Visibility=Visibility.Visible;LiveStop.IsEnabled=true;LiveStart.IsEnabled=false;VisionMonitor.IsEnabled=false;VisionCapture.IsEnabled=false;
         liveTimer.Interval=TimeSpan.FromSeconds(LiveInterval.SelectedIndex switch{0=>1,2=>5,3=>10,_=>3});
@@ -32,7 +32,7 @@ public partial class MainWindow {
             if(closed||!liveVision||generation!=liveGeneration)return;
             using var stream=new System.IO.MemoryStream(frame,false);
             var preview=new BitmapImage();preview.BeginInit();preview.CacheOption=BitmapCacheOption.OnLoad;preview.StreamSource=stream;preview.EndInit();preview.Freeze();
-            EraseVision();visionImage=frame;frame=null;VisionPreview.Source=preview;liveFrameTime=DateTimeOffset.Now;
+            EraseVision();visionImage=frame;frame=null;VisionPreview.Source=preview;TrackVisionEvent(preview);liveFrameTime=DateTimeOffset.Now;
             VisionState.Text="Visão ativa • última captura "+liveFrameTime.ToString("HH:mm:ss")+" • somente local";
         }catch{if(!closed&&liveVision&&generation==liveGeneration){StopLiveVisionCore();VisionState.Text="Captura interrompida: monitor indisponível ou erro de captura.";}}
         finally{if(frame!=null)Array.Clear(frame);liveCapturing=false;}
@@ -48,7 +48,7 @@ public partial class MainWindow {
     }
     private void StopLiveVision(object sender,RoutedEventArgs e){StopLiveVisionCore();VisionState.Text="Compartilhamento encerrado. Captura descartada.";}
     private void StopLiveVisionCore(){
-        chatVisionAllowed=false;VisionChatPermission.IsChecked=false;liveGeneration++;liveVision=false;ResetAppContext();liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
+        chatVisionAllowed=false;VisionChatPermission.IsChecked=false;liveGeneration++;liveVision=false;ResetAppContext();ResetVisionEvents();liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
         LiveIndicator.Visibility=Visibility.Collapsed;LiveStop.IsEnabled=false;LiveStart.IsEnabled=true;VisionMonitor.IsEnabled=true;VisionCapture.IsEnabled=!visionBusy;
     }
 }
