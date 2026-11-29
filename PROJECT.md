@@ -56,3 +56,6 @@ Planejador opcional com Groq: objetivo enviado com consentimento, proposta JSON 
 
 ## v0.8.10 — Online prioritário
 IA e pesquisa ativadas por padrão conforme preferência do usuário, preferências e modelo persistidos localmente ao alterar e ao fechar. Chave permanece protegida por DPAPI quando salva pelo usuário. Status diferencia falta de chave, ausência de conexão, falha da IA e cota. Comandos locais e pesquisas diretas permanecem disponíveis independentemente da IA. Nenhuma consulta automática na abertura. Permissões de visão, microfone e JARVIS permanecem por sessão. Compilação pendente.
+
+## v0.8.11
+Permissão geral persistente para automações locais supervisionadas, incluindo JARVIS e ações rápidas. Uma autorização inicial; confirmação individual das ações mantida. Parada de emergência revoga também a preferência persistente. Captura e microfone não são iniciados automaticamente. Compilação pendente.
