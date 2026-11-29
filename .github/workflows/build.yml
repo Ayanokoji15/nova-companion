@@ -12,6 +12,9 @@ concurrency:
   group: nova-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  voice-pack:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v0.7.7'
+    uses: ./.github/workflows/voice-pack.yml
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
