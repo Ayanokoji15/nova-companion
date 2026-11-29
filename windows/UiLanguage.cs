@@ -61,13 +61,21 @@ new string[] {"Documentos","Documents","문서","文档","Documentos","ドキュ
 new string[] {"Downloads","Downloads","다운로드","下载","Descargas","ダウンロード","Téléchargements","Downloads","Загрузки","Download"},
 new string[] {"Informações do computador","Computer information","컴퓨터 정보","电脑信息","Información del equipo","コンピューター情報","Informations système","Computerinformationen","Сведения о компьютере","Informazioni computer"},
 new string[] {"Offline • pronta","Offline • ready","오프라인 • 준비됨","离线 • 就绪","Sin conexión • lista","オフライン • 準備完了","Hors ligne • prête","Offline • bereit","Офлайн • готова","Offline • pronta"},
-new string[] {"v0.5.4  •  Modo gratuito","v0.5.4  •  Free mode","v0.5.4  •  무료 모드","v0.5.4  •  免费模式","v0.5.4  •  Modo gratuito","v0.5.4  •  無料モード","v0.5.4  •  Mode gratuit","v0.5.4  •  Kostenlos","v0.5.4  •  Бесплатный режим","v0.5.4  •  Modalità gratuita"}};
-private string T(string value){var row=Labels.FirstOrDefault(r=>r[0]==value);return row==null?value:row[Math.Clamp(uiLanguage,0,9)];}
+new string[] {"v0.5.5  •  Modo gratuito","v0.5.5  •  Free mode","v0.5.5  •  무료 모드","v0.5.5  •  免费模式","v0.5.5  •  Modo gratuito","v0.5.5  •  無料モード","v0.5.5  •  Mode gratuit","v0.5.5  •  Kostenlos","v0.5.5  •  Бесплатный режим","v0.5.5  •  Modalità gratuita"}};
+private static readonly string[][] AudioLabels = new string[][] {
+new string[]{"Dispositivo de entrada","Input device","입력 장치","输入设备","Dispositivo de entrada","入力デバイス","Périphérique d’entrée","Eingabegerät","Устройство ввода","Dispositivo di ingresso"},
+new string[]{"Atualizar dispositivos","Refresh devices","장치 새로 고침","刷新设备","Actualizar dispositivos","デバイス更新","Actualiser les appareils","Geräte aktualisieren","Обновить устройства","Aggiorna dispositivi"},
+new string[]{"Testar microfone","Test microphone","마이크 테스트","测试麦克风","Probar micrófono","マイクテスト","Tester le microphone","Mikrofon testen","Проверить микрофон","Prova microfono"},
+new string[]{"Parar teste","Stop test","테스트 중지","停止测试","Detener prueba","テスト停止","Arrêter le test","Test stoppen","Остановить тест","Interrompi test"},
+new string[]{"Configurações de som","Sound settings","소리 설정","声音设置","Configuración de sonido","サウンド設定","Paramètres audio","Soundeinstellungen","Настройки звука","Impostazioni audio"},
+new string[]{"Dispositivo padrão do Windows","Windows default device","Windows 기본 장치","Windows 默认设备","Dispositivo predeterminado de Windows","Windows の既定デバイス","Périphérique Windows par défaut","Windows-Standardgerät","Устройство Windows по умолчанию","Dispositivo Windows predefinito"}
+};
+private string T(string value){var row=Labels.Concat(AudioLabels).FirstOrDefault(r=>r[0]==value);return row==null?value:row[Math.Clamp(uiLanguage,0,9)];}
 private void InterfaceChanged(object sender,SelectionChangedEventArgs e){if(!uiReady)return;uiLanguage=UiLanguage.SelectedIndex;ApplyInterface(this);}
 private void ApplyInterface(DependencyObject node){
-if(node is TextBlock t && t!=Status){if(!originals.ContainsKey(node))originals[node]=t.Text;t.Text=T(originals[node]);}
+if(node is TextBlock t && t!=Status && t!=AudioInfo){if(!originals.ContainsKey(node))originals[node]=t.Text;t.Text=T(originals[node]);}
 else if(node is TabItem tab && tab.Header is string header){if(!originals.ContainsKey(node))originals[node]=header;tab.Header=T(originals[node]);}
-else if(node is ContentControl c && c.Content is string value && c!=Mic){if(!originals.ContainsKey(node))originals[node]=value;c.Content=T(originals[node]);}
+else if(node is ContentControl c && c.Content is string value && c!=Mic && c!=MicTestButton){if(!originals.ContainsKey(node))originals[node]=value;c.Content=T(originals[node]);}
 foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())ApplyInterface(child);
 }
 private void LoadUiLanguage(){try{var file=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(PreferencesPath)!,"ui-language.txt");if(System.IO.File.Exists(file)&&int.TryParse(System.IO.File.ReadAllText(file),out var n))uiLanguage=Math.Clamp(n,0,9);}catch{}UiLanguage.SelectedIndex=uiLanguage;uiReady=true;ApplyInterface(this);Status.Text=T("Offline • pronta");}
