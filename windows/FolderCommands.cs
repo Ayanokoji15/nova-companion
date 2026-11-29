@@ -4,10 +4,13 @@ using System.Text.RegularExpressions;
 using IO=System.IO;
 namespace NovaCompanion;
 public partial class MainWindow {
+    private string? lastCreatedFolder;
+    private bool IsRecentCreatedFolder(string name)=>lastCreatedFolder!=null&&IO.Path.GetFileName(lastCreatedFolder).Equals(name,StringComparison.OrdinalIgnoreCase)&&IO.Directory.Exists(lastCreatedFolder)&&!HasReparseAncestor(lastCreatedFolder);
     private JarvisStep? ParseFolderCommand(string text){
         var m=Regex.Match(text,@"^(?:crie|criar|fa[çc]a)\s+(?:uma )?pasta(?:\s+(?:chamada|com nome))?\s+(.+)$",RegexOptions.IgnoreCase);
         if(m.Success){
             var name=m.Groups[1].Value.Trim();
+            if(Regex.IsMatch(name,@"^(?:no disco\s+[A-Za-z]:?|na [aá]rea de trabalho|em documentos)$",RegexOptions.IgnoreCase))return new("folder_at","",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
             var dest=Regex.Match(name,@"^(.*?)\s+(?:no disco\s+([A-Za-z]):?|na [aá]rea de trabalho|em documentos)$",RegexOptions.IgnoreCase);
             if(dest.Success){
                 string root=dest.Groups[2].Success?dest.Groups[2].Value.ToUpperInvariant()+@":\":NormalizeWake(name).EndsWith("em documentos")?Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments):Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -35,11 +38,11 @@ public partial class MainWindow {
         if(!JarvisAllowed)throw new OperationCanceledException();
         path=SafeNewFolder(root,name);
         var existed=IO.Directory.Exists(path);
-        IO.Directory.CreateDirectory(path);
+        IO.Directory.CreateDirectory(path);lastCreatedFolder=path;
         return (existed?"Pasta já existente: ":"Pasta criada: ")+path;
     }
     private string OpenConfirmedFolder(string name){
-        var path=SafeJarvisPath(name);
+        var path=IsRecentCreatedFolder(name)?lastCreatedFolder!:SafeJarvisPath(name);
         if(!IO.Directory.Exists(path))return "Pasta não encontrada: "+path;
         Process.Start(new ProcessStartInfo(path){UseShellExecute=true});return "Pasta aberta: "+path;
     }
