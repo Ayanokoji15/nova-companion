@@ -11,7 +11,7 @@ public partial class MainWindow {
     private static bool ValidName(string n)=>Regex.IsMatch(n,@"^[\p{L}\p{N}][\p{L}\p{N} -]{0,29}$");
     private void SaveName(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(NamePath)!);System.IO.File.WriteAllText(NamePath,ValidName(AssistantName)?AssistantName:"Nova");}catch{}}
     private string? LocalDialogue(string text){
-        var t=Regex.Replace(text.Trim(),@"^(?:"+Regex.Escape(AssistantName)+@"|Nova)[, ]+","",RegexOptions.IgnoreCase).TrimEnd('?','.','!').Trim();
+        var t=CleanCommand(text);
         var rename=Regex.Match(t,@"^(?:(?:voc[eê] )?(?:pode|poderia) )?(?:mudar|alterar|trocar) (?:o |seu |o seu )?nome para (.+)$|^(?:seu nome (?:agora )?[ée]|vou te chamar de|chame-se) (.+)$",RegexOptions.IgnoreCase);
         if(rename.Success){var n=(rename.Groups[1].Success?rename.Groups[1].Value:rename.Groups[2].Value).Trim();if(!ValidName(n))return "Escolha um nome de até 30 caracteres, com letras, números, espaços ou hífen.";WakeName.Text=n;wakeWord=n;SaveName();return "Claro! Agora meu nome é "+n+". Também vou usar esse nome para ativação por voz.";}
         var cmd=t.ToLowerInvariant();
@@ -33,11 +33,11 @@ public partial class MainWindow {
     private string ChatFailure()=>chatError+(chatBlockedUntil>DateTimeOffset.UtcNow?" Nova tentativa manual disponível após "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".":"")+" Os comandos locais continuam disponíveis.";
     private async void TestVisualModel(object sender,RoutedEventArgs e){if(busy||visionBusy)return;if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){VisionState.Text="Ative IA online e informe a chave.";return;}busy=true;try{using var req=new HttpRequestMessage(HttpMethod.Get,"https://api.groq.com/openai/v1/models");req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",ApiKey.Password.Trim());using var res=await http.SendAsync(req);if(!res.IsSuccessStatusCode){VisionState.Text="Falha de diagnóstico: HTTP "+(int)res.StatusCode;return;}using var doc=JsonDocument.Parse(await res.Content.ReadAsStringAsync());VisionState.Text=doc.RootElement.GetProperty("data").EnumerateArray().Any(x=>x.GetProperty("id").GetString()==VisionModel)?"Modelo visual listado. Isso não confirma cota ou análise de imagens.":"Modelo visual não listado nesta conta.";}catch{VisionState.Text="Diagnóstico indisponível.";}finally{busy=false;}}
     private string? WeatherPlace(string text){
-        var m=Regex.Match(text,@"^(?:Nova[, ]+)?(?:quantos graus(?: est[áa]| faz)?|qual (?:é )?a temperatura|temperatura|clima|previs[aã]o do tempo|como est[áa] o tempo)\s+(?:em|no|na|de)\s+(.+?)\s*[?!\.]?$",RegexOptions.IgnoreCase);
+        var m=Regex.Match(CleanCommand(text),@"^(?:quantos graus(?: est[áa]| faz| est[aã]o fazendo)?|qual (?:é )?a temperatura|temperatura|clima|previs[aã]o do tempo|como est[áa] o tempo)\s+(?:em|no|na|de)\s+(?:(?:cidade|munic[íi]pio) de\s+)?(.+?)(?:\s+hoje|\s+agora)?$",RegexOptions.IgnoreCase);
         return m.Success?m.Groups[1].Value.Trim():null;
     }
     private async Task<string> WeatherAnswer(string place){
-        if(Online.IsChecked!=true||WebSearch.IsChecked!=true)return "Ative IA online e pesquisa pública nas configurações para consultar o clima.";
+        if(WebSearch.IsChecked!=true)return "Ative a pesquisa pública nas configurações para consultar o clima. Não é necessário ativar a IA Groq.";
         if(place.Length>120)return "Informe apenas a cidade e o estado.";
         try{
             using var cts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
