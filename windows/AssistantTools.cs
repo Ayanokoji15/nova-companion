@@ -14,7 +14,8 @@ public partial class MainWindow {
             using var cts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(18));
             var results=new List<string>();
             var escaped=Uri.EscapeDataString(query);
-            try{
+            bool newsOnly=System.Text.RegularExpressions.Regex.IsMatch(query,@"\b(not[ií]cias|manchetes|news|atualiza[çc][õo]es recentes)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if(!newsOnly)try{
                 using var req=new HttpRequestMessage(HttpMethod.Get,"https://"+lang+".wikipedia.org/w/api.php?action=query&list=search&srlimit=4&format=json&srsearch="+escaped);
                 req.Headers.UserAgent.ParseAdd("NovaCompanion/0.5.9 (educational desktop assistant)");
                 using var res=await http.SendAsync(req,cts.Token);res.EnsureSuccessStatusCode();
@@ -22,7 +23,7 @@ public partial class MainWindow {
                 foreach(var item in json.RootElement.GetProperty("query").GetProperty("search").EnumerateArray()){
                     var title=item.GetProperty("title").GetString()??"";
                     var snippet=System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(item.GetProperty("snippet").GetString()??"","<[^>]+>",""));
-                    results.Add(title+" — "+snippet+" — https://"+lang+".wikipedia.org/?curid="+item.GetProperty("pageid").GetInt64());
+                    results.Add("**"+title+"**\n"+snippet+"\nFonte: Wikipedia · https://"+lang+".wikipedia.org/?curid="+item.GetProperty("pageid").GetInt64());
                 }
             }catch{}
             try{
@@ -30,12 +31,14 @@ public partial class MainWindow {
                 using var stream=await res.Content.ReadAsStreamAsync(cts.Token);
                 using var reader=System.Xml.XmlReader.Create(stream,new System.Xml.XmlReaderSettings{DtdProcessing=System.Xml.DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=1000000});
                 var doc=System.Xml.Linq.XDocument.Load(reader);
-                foreach(var item in doc.Descendants("item").Take(5)){
+                foreach(var item in doc.Descendants("item").OrderByDescending(x=>DateTimeOffset.TryParse((string?)x.Element("pubDate"),System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var published)?published:DateTimeOffset.MinValue).Take(5)){
                     var title=(string?)item.Element("title");var link=(string?)item.Element("link");var date=(string?)item.Element("pubDate");
-                    if(Uri.TryCreate(link,UriKind.Absolute,out var uri)&&uri.Scheme=="https")results.Add(title+" — "+date+" — "+link);
+                    var source=(string?)item.Element("source")??"Google News";
+                    if(DateTimeOffset.TryParse(date,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var published))date=published.ToString("dd/MM/yyyy");
+                    if(Uri.TryCreate(link,UriKind.Absolute,out var uri)&&uri.Scheme=="https")results.Add("**"+title+"**\n"+source+" · "+date+"\n"+link);
                 }
             }catch{}
-            return results.Count==0?"Nenhum resultado público disponível; não invente informações.":string.Join("\n",results);
+            return results.Count==0?"Nenhum resultado público disponível; não invente informações.":"Encontrei "+results.Count+" referências públicas:\n\n"+string.Join("\n\n",results);
         }catch{return "Pesquisa indisponível.";}
     }
     private async Task<string> AskWithTools(string key){
