@@ -1,0 +1,51 @@
+name: Nova Feminina - Avatar 3D
+on:
+  workflow_dispatch:
+  push:
+    branches: [v0.9.18]
+    paths:
+      - 'windows/avatar-design/**'
+      - '.github/workflows/avatar-feminina.yml'
+permissions:
+  contents: read
+concurrency:
+  group: nova-feminina-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  avatar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ARA3D_CACHE: ${{ github.workspace }}/.ara3d-cache
+      ARA3D_VERSION: '0.20.0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: .ara3d-cache
+          key: ara3d-data-${{ env.ARA3D_VERSION }}
+      - name: Generate clothed female character with face morphs
+        run: |
+          npx -y "ara3d@$ARA3D_VERSION" export --params windows/avatar-design/nova-feminina.json --detail medium --formats glb --no-animations --out generated
+          find generated -type f
+      - name: Convert and validate candidate VRM
+        run: |
+          mkdir -p candidate
+          mapfile -t models < <(find generated -type f -iname '*.glb')
+          test "${#models[@]}" = 1
+          python3 windows/avatar-design/convert_vrm.py "${models[0]}" candidate/Nova-Feminina.vrm
+          python3 windows/avatar3d/validate_model.py candidate/Nova-Feminina.vrm
+          cp windows/avatar-design/LEIA-ME.txt candidate/LEIA-ME.txt
+          cp windows/avatar-design/nova-feminina.json candidate/appearance.json
+          (cd candidate && sha256sum Nova-Feminina.vrm > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-Feminina-Experimental
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
