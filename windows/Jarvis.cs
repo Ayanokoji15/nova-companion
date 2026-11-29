@@ -54,12 +54,13 @@ public partial class MainWindow {
     private IntPtr JarvisWindowProc(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){if(msg==0x0312&&w.ToInt32()==StopHotkey){handled=true;EmergencyStop(this,new RoutedEventArgs());}return IntPtr.Zero;}
     private void CloseJarvis(){jarvisJob?.Cancel();if(jarvisSource!=null){try{UnregisterHotKey(jarvisSource.Handle,StopHotkey);jarvisSource.RemoveHook(JarvisWindowProc);}catch{}jarvisSource=null;}}
     private void EmergencyStop(object sender,RoutedEventArgs e){
-        jarvisStopped=true;jarvisJob?.Cancel();JarvisPermission.IsChecked=false;AllowActions.IsChecked=false;
+        jarvisStopped=true;jarvisJob?.Cancel();RevokeAutomation();
         EndConversation(this,new RoutedEventArgs());StopLiveVisionCore();StopVoiceEngine();
         JarvisState.Text="PARADO • permissões revogadas";Status.Text="Parada de emergência";LogJarvis("Parada de emergência");
     }
     private void JarvisPermissionChanged(object sender,RoutedEventArgs e){
-        if(JarvisState==null||JarvisPermission==null)return;
+        if(JarvisState==null||JarvisPermission==null||applyingAutomation)return;
+        if(automationReady){AutomationMaster.IsChecked=JarvisPermission.IsChecked==true;return;}
         if(JarvisPermission.IsChecked==true){
             if(MessageBox.Show("Autorizar ações locais supervisionadas nesta sessão? Cada ação ou plano será exibido e confirmado. Ctrl+Alt+F12 interrompe a automação. Não há execução de scripts nem ações ocultas.","Nova JARVIS",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes){JarvisPermission.IsChecked=false;return;}
             jarvisStopped=false;JarvisState.Text="Autorizado nesta sessão • confirmação por ação";
