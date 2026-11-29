@@ -12,3 +12,6 @@ Captura manual de monitor selecionado, minimização temporária, prévia local 
 
 ## v0.6.1 (Windows)
 Prévia contínua local opcional (1, 3, 5 ou 10 segundos), um quadro em memória, captura em thread de trabalho, resolução máxima 1280 px no lado maior, indicador e parada no menu lateral. Sem envio automático à IA; análise manual continua exigindo confirmação por imagem. Pode capturar a própria janela da Nova. Compilação e validação no Windows pendentes.
+
+## v0.6.2 (Windows)
+Perguntas sobre tela pelo chat ou transcrição de voz com visão contínua ativa e autorização explícita de sessão. Captura nova a cada solicitação, intervalo mínimo de 15 segundos, modelo visual existente, sem envio periódico. Parar visão revoga autorização e cancela análise pendente. Resposta utiliza fluxo de chat e voz já existente. Compilação e validação pendentes.
