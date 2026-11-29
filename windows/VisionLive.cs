@@ -48,7 +48,7 @@ public partial class MainWindow {
     }
     private void StopLiveVision(object sender,RoutedEventArgs e){StopLiveVisionCore();VisionState.Text="Compartilhamento encerrado. Captura descartada.";}
     private void StopLiveVisionCore(){
-        liveGeneration++;liveVision=false;liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
+        chatVisionAllowed=false;VisionChatPermission.IsChecked=false;liveGeneration++;liveVision=false;liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
         LiveIndicator.Visibility=Visibility.Collapsed;LiveStop.IsEnabled=false;LiveStart.IsEnabled=true;VisionMonitor.IsEnabled=true;VisionCapture.IsEnabled=!visionBusy;
     }
 }
