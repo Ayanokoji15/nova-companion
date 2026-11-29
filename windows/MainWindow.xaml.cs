@@ -149,15 +149,15 @@ public partial class MainWindow : Window
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(){
         var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
-        busy=true;Input.Clear();Add("Você",text);messages.Add(new("user",text));
+        busy=true;Input.Clear();Add("Você",text);if(!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text))messages.Add(new("user",text));
         try{
-            var appQuestion=IsAppQuestion(text);var visual=!appQuestion&&IsVisualQuestion(text);var answer=appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
+            var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var answer=memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
                 Status.Text="Consultando IA...";
                 try{answer=await AskWithTools(ApiKey.Password);if(closed)return;Status.Text="Online";}
                 catch(Exception ex){conversation=false;Status.Text=ex.Message=="Cota ou limite atingido"?"Offline • limite da API atingido":"Offline • IA indisponível";answer="Não consegui consultar a IA. Os comandos locais continuam disponíveis; digite ajuda.";}
             }else if(visual)Status.Text="Nova Vision • resposta";else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
-            if(closed)return;Add("Nova",answer);messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
+            if(closed)return;Add("Nova",answer);if(!visual&&!memoryQuestion)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
             if(Voice.IsChecked==true&&speech!=null&&!discardAudio){
                 try{
                     activePrompt=null;awaitingSpeech=false;speech.SpeakAsyncCancelAll();
