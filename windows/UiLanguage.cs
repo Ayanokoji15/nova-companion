@@ -1,0 +1,75 @@
+using System.Windows;
+using System.Windows.Controls;
+namespace NovaCompanion;
+public partial class MainWindow {
+private int uiLanguage;
+private bool uiReady;
+private readonly Dictionary<DependencyObject,string> originals=new();
+private static readonly string[][] Labels = new string[][] {new string[] {"Conversas","Chats","대화","对话","Conversaciones","会話","Conversations","Unterhaltungen","Беседы","Conversazioni"},
+new string[] {"Ações rápidas","Quick actions","빠른 작업","快捷操作","Acciones rápidas","クイック操作","Actions rapides","Schnellaktionen","Быстрые действия","Azioni rapide"},
+new string[] {"Configurações","Settings","설정","设置","Configuración","設定","Paramètres","Einstellungen","Настройки","Impostazioni"},
+new string[] {"Ajuda","Help","도움말","帮助","Ayuda","ヘルプ","Aide","Hilfe","Помощь","Aiuto"},
+new string[] {"Nova conversa","New chat","새 대화","新对话","Nueva conversación","新しい会話","Nouvelle conversation","Neuer Chat","Новый чат","Nuova chat"},
+new string[] {"Sua assistente pessoal, online ou offline.","Your personal assistant, online or offline.","온라인과 오프라인에서 함께하는 개인 비서.","在线或离线的个人助手。","Tu asistente personal, en línea o sin conexión.","オンラインでもオフラインでも使えるアシスタント。","Votre assistante personnelle, en ligne ou hors ligne.","Deine persönliche Assistentin, online oder offline.","Ваш личный помощник, онлайн или офлайн.","La tua assistente personale, online o offline."},
+new string[] {"Hora atual","Current time","현재 시간","当前时间","Hora actual","現在時刻","Heure actuelle","Aktuelle Uhrzeit","Текущее время","Ora attuale"},
+new string[] {"Calculadora","Calculator","계산기","计算器","Calculadora","電卓","Calculatrice","Rechner","Калькулятор","Calcolatrice"},
+new string[] {"Traduzir texto","Translate text","텍스트 번역","翻译文本","Traducir texto","テキスト翻訳","Traduire le texte","Text übersetzen","Перевести текст","Traduci testo"},
+new string[] {"Encerrar voz","End voice","음성 대화 종료","结束语音","Finalizar voz","音声終了","Terminer la voix","Sprachmodus beenden","Завершить голос","Termina voce"},
+new string[] {"Microfone","Microphone","마이크","麦克风","Micrófono","マイク","Microphone","Mikrofon","Микрофон","Microfono"},
+new string[] {"Enviar","Send","보내기","发送","Enviar","送信","Envoyer","Senden","Отправить","Invia"},
+new string[] {"Voltar à conversa","Back to chat","대화로 돌아가기","返回对话","Volver al chat","会話に戻る","Retour au chat","Zurück zum Chat","Вернуться к чату","Torna alla chat"},
+new string[] {"Personalize a Nova do seu jeito.","Make Nova your own.","Nova를 원하는 대로 설정하세요.","按你的喜好设置 Nova。","Personaliza Nova a tu gusto.","Novaを自分好みに設定。","Personnalisez Nova.","Passe Nova an deine Wünsche an.","Настройте Nova под себя.","Personalizza Nova."},
+new string[] {"Geral","General","일반","常规","General","一般","Général","Allgemein","Общие","Generale"},
+new string[] {"Personalidade e idioma","Personality and language","성격 및 언어","性格和语言","Personalidad e idioma","性格と言語","Personnalité et langue","Persönlichkeit und Sprache","Характер и язык","Personalità e lingua"},
+new string[] {"Personalidade","Personality","성격","性格","Personalidad","性格","Personnalité","Persönlichkeit","Характер","Personalità"},
+new string[] {"Amigável","Friendly","친근함","友好","Amigable","親しみやすい","Amicale","Freundlich","Дружелюбная","Amichevole"},
+new string[] {"Profissional","Professional","전문적","专业","Profesional","プロフェッショナル","Professionnelle","Professionell","Профессиональная","Professionale"},
+new string[] {"Descontraída","Casual","편안함","轻松","Relajada","カジュアル","Décontractée","Locker","Непринуждённая","Informale"},
+new string[] {"Idioma da conversa e voz","Chat and voice language","대화 및 음성 언어","对话和语音语言","Idioma de conversación y voz","会話と音声の言語","Langue du chat et de la voix","Chat- und Sprachsprache","Язык чата и голоса","Lingua di chat e voce"},
+new string[] {"Idioma da interface","Interface language","인터페이스 언어","界面语言","Idioma de la interfaz","表示言語","Langue de l’interface","Oberflächensprache","Язык интерфейса","Lingua dell’interfaccia"},
+new string[] {"Automático","Automatic","자동","自动","Automático","自動","Automatique","Automatisch","Автоматически","Automatico"},
+new string[] {"Manter janela sempre visível","Keep window on top","항상 위에 표시","窗口始终置顶","Mantener ventana visible","常に最前面","Toujours au premier plan","Immer im Vordergrund","Поверх всех окон","Sempre in primo piano"},
+new string[] {"Inteligência","Intelligence","지능","智能","Inteligencia","知能","Intelligence","Intelligenz","Интеллект","Intelligenza"},
+new string[] {"Inteligência artificial","Artificial intelligence","인공지능","人工智能","Inteligencia artificial","人工知能","Intelligence artificielle","Künstliche Intelligenz","Искусственный интеллект","Intelligenza artificiale"},
+new string[] {"Permitir IA online","Allow online AI","온라인 AI 허용","允许在线 AI","Permitir IA en línea","オンラインAIを許可","Autoriser l’IA en ligne","Online-KI erlauben","Разрешить онлайн-ИИ","Consenti IA online"},
+new string[] {"Nível de raciocínio","Reasoning level","추론 수준","推理级别","Nivel de razonamiento","推論レベル","Niveau de raisonnement","Denkstufe","Уровень рассуждения","Livello di ragionamento"},
+new string[] {"Rápido","Fast","빠름","快速","Rápido","高速","Rapide","Schnell","Быстрый","Rapido"},
+new string[] {"Equilibrado","Balanced","균형","均衡","Equilibrado","バランス","Équilibré","Ausgewogen","Сбалансированный","Bilanciato"},
+new string[] {"Avançado","Advanced","고급","高级","Avanzado","高度","Avancé","Erweitert","Продвинутый","Avanzato"},
+new string[] {"Chave pessoal Groq","Personal Groq key","개인 Groq 키","个人 Groq 密钥","Clave personal Groq","個人 Groq キー","Clé Groq personnelle","Persönlicher Groq-Schlüssel","Личный ключ Groq","Chiave Groq personale"},
+new string[] {"Guardar chave","Save key","키 저장","保存密钥","Guardar clave","キーを保存","Enregistrer la clé","Schlüssel speichern","Сохранить ключ","Salva chiave"},
+new string[] {"Esquecer chave","Forget key","키 삭제","删除密钥","Eliminar clave","キーを削除","Supprimer la clé","Schlüssel löschen","Удалить ключ","Elimina chiave"},
+new string[] {"Testar conexão","Test connection","연결 테스트","测试连接","Probar conexión","接続テスト","Tester la connexion","Verbindung testen","Проверить соединение","Testa connessione"},
+new string[] {"Voz","Voice","음성","语音","Voz","音声","Voix","Stimme","Голос","Voce"},
+new string[] {"Voz e microfone","Voice and microphone","음성 및 마이크","语音和麦克风","Voz y micrófono","音声とマイク","Voix et microphone","Stimme und Mikrofon","Голос и микрофон","Voce e microfono"},
+new string[] {"Reconhecimento multilíngue Whisper (online)","Multilingual Whisper recognition (online)","Whisper 다국어 음성 인식 (온라인)","Whisper 多语言识别（在线）","Reconocimiento Whisper multilingüe (en línea)","Whisper 多言語認識（オンライン）","Reconnaissance Whisper multilingue (en ligne)","Mehrsprachige Whisper-Erkennung (online)","Многоязычное распознавание Whisper (онлайн)","Riconoscimento Whisper multilingue (online)"},
+new string[] {"Enviar transcrição automaticamente","Send transcription automatically","자동으로 전사문 보내기","自动发送转录","Enviar transcripción automáticamente","文字起こしを自動送信","Envoyer la transcription automatiquement","Transkription automatisch senden","Отправлять расшифровку автоматически","Invia trascrizione automaticamente"},
+new string[] {"Conversa contínua (escuta após a resposta)","Continuous conversation (listen after reply)","연속 대화 (응답 후 듣기)","连续对话（回复后聆听）","Conversación continua (escuchar tras responder)","連続会話（応答後に聞く）","Conversation continue (écoute après réponse)","Fortlaufendes Gespräch (nach Antwort zuhören)","Непрерывный разговор (слушать после ответа)","Conversazione continua (ascolta dopo risposta)"},
+new string[] {"Responder com voz","Speak replies","음성으로 답변","语音回复","Responder con voz","音声で回答","Répondre à voix haute","Antworten vorlesen","Озвучивать ответы","Rispondi a voce"},
+new string[] {"Voz instalada","Installed voice","설치된 음성","已安装语音","Voz instalada","インストール済み音声","Voix installée","Installierte Stimme","Установленный голос","Voce installata"},
+new string[] {"Velocidade","Speed","속도","速度","Velocidad","速度","Vitesse","Geschwindigkeit","Скорость","Velocità"},
+new string[] {"Volume","Volume","볼륨","音量","Volumen","音量","Volume","Lautstärke","Громкость","Volume"},
+new string[] {"Testar voz","Test voice","음성 테스트","测试语音","Probar voz","音声テスト","Tester la voix","Stimme testen","Проверить голос","Testa voce"},
+new string[] {"Idiomas do Windows","Windows languages","Windows 언어","Windows 语言","Idiomas de Windows","Windowsの言語","Langues Windows","Windows-Sprachen","Языки Windows","Lingue Windows"},
+new string[] {"Privacidade","Privacy","개인정보 보호","隐私","Privacidad","プライバシー","Confidentialité","Datenschutz","Конфиденциальность","Privacy"},
+new string[] {"Memória e privacidade","Memory and privacy","기억 및 개인정보 보호","记忆和隐私","Memoria y privacidad","記憶とプライバシー","Mémoire et confidentialité","Speicher und Datenschutz","Память и конфиденциальность","Memoria e privacy"},
+new string[] {"Salvar histórico local (sem criptografia)","Save local history (unencrypted)","로컬 기록 저장 (암호화 없음)","保存本地历史（未加密）","Guardar historial local (sin cifrar)","ローカル履歴を保存（暗号化なし）","Enregistrer l’historique local (non chiffré)","Lokalen Verlauf speichern (unverschlüsselt)","Сохранять историю локально (без шифрования)","Salva cronologia locale (non cifrata)"},
+new string[] {"Apagar conversa e histórico","Delete chat and history","대화 및 기록 삭제","删除对话和历史","Eliminar conversación e historial","会話と履歴を削除","Supprimer le chat et l’historique","Chat und Verlauf löschen","Удалить чат и историю","Elimina chat e cronologia"},
+new string[] {"Permitir abertura de aplicativos e pastas nesta sessão","Allow opening apps and folders this session","이 세션에서 앱 및 폴더 열기 허용","允许本次会话打开应用和文件夹","Permitir abrir aplicaciones y carpetas en esta sesión","このセッションでアプリとフォルダーを開くことを許可","Autoriser l’ouverture des applications et dossiers","Apps und Ordner in dieser Sitzung öffnen erlauben","Разрешить открывать приложения и папки в этой сессии","Consenti apertura di app e cartelle in questa sessione"},
+new string[] {"Bloco de notas","Notepad","메모장","记事本","Bloc de notas","メモ帳","Bloc-notes","Editor","Блокнот","Blocco note"},
+new string[] {"Documentos","Documents","문서","文档","Documentos","ドキュメント","Documents","Dokumente","Документы","Documenti"},
+new string[] {"Downloads","Downloads","다운로드","下载","Descargas","ダウンロード","Téléchargements","Downloads","Загрузки","Download"},
+new string[] {"Informações do computador","Computer information","컴퓨터 정보","电脑信息","Información del equipo","コンピューター情報","Informations système","Computerinformationen","Сведения о компьютере","Informazioni computer"},
+new string[] {"Offline • pronta","Offline • ready","오프라인 • 준비됨","离线 • 就绪","Sin conexión • lista","オフライン • 準備完了","Hors ligne • prête","Offline • bereit","Офлайн • готова","Offline • pronta"},
+new string[] {"v0.5.4  •  Modo gratuito","v0.5.4  •  Free mode","v0.5.4  •  무료 모드","v0.5.4  •  免费模式","v0.5.4  •  Modo gratuito","v0.5.4  •  無料モード","v0.5.4  •  Mode gratuit","v0.5.4  •  Kostenlos","v0.5.4  •  Бесплатный режим","v0.5.4  •  Modalità gratuita"}};
+private string T(string value){var row=Labels.FirstOrDefault(r=>r[0]==value);return row==null?value:row[Math.Clamp(uiLanguage,0,9)];}
+private void InterfaceChanged(object sender,SelectionChangedEventArgs e){if(!uiReady)return;uiLanguage=UiLanguage.SelectedIndex;ApplyInterface(this);}
+private void ApplyInterface(DependencyObject node){
+if(node is TextBlock t && t!=Status){if(!originals.ContainsKey(node))originals[node]=t.Text;t.Text=T(originals[node]);}
+else if(node is TabItem tab && tab.Header is string header){if(!originals.ContainsKey(node))originals[node]=header;tab.Header=T(originals[node]);}
+else if(node is ContentControl c && c.Content is string value && c!=Mic){if(!originals.ContainsKey(node))originals[node]=value;c.Content=T(originals[node]);}
+foreach(var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())ApplyInterface(child);
+}
+private void LoadUiLanguage(){try{var file=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(PreferencesPath)!,"ui-language.txt");if(System.IO.File.Exists(file)&&int.TryParse(System.IO.File.ReadAllText(file),out var n))uiLanguage=Math.Clamp(n,0,9);}catch{}UiLanguage.SelectedIndex=uiLanguage;uiReady=true;ApplyInterface(this);Status.Text=T("Offline • pronta");}
+private void SaveUiLanguage(){try{var dir=System.IO.Path.GetDirectoryName(PreferencesPath)!;System.IO.Directory.CreateDirectory(dir);System.IO.File.WriteAllText(System.IO.Path.Combine(dir,"ui-language.txt"),uiLanguage.ToString());}catch{}}
+}
