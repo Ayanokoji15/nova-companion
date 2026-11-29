@@ -13,7 +13,7 @@ public partial class MainWindow {
     private long voiceGeneration;
     private string VoicePack=>System.IO.Path.Combine(AppContext.BaseDirectory,"voice-pack");
     private sealed record OutputDevice(int Number,string Name){public override string ToString()=>Name;}
-    private void InitVoiceEngine(){RefreshOutputs(this,new RoutedEventArgs());LoadVoiceOptions();}
+    private void InitVoiceEngine(){RefreshOutputs(this,new RoutedEventArgs());LoadVoiceOptions();CheckVoicePack(this,new RoutedEventArgs());}
     private void RefreshOutputs(object sender,RoutedEventArgs e){
         if(awaitingSpeech)return;
         var old=(AudioOutput.SelectedItem as OutputDevice)?.Name;
@@ -31,9 +31,9 @@ public partial class MainWindow {
         mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;
     }
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
-    private async Task SpeakVoice(string text,bool proactive=false){
-        if(closed||Voice.IsChecked!=true)return;
-        text=SpokenText(text);if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
+    private async Task SpeakVoice(string text,bool proactive=false,bool force=false){
+        if(closed||(!force&&Voice.IsChecked!=true))return;
+        text=SpokenText(text);if(text.Length>1800)text=text[..1800]+"... A resposta completa está no chat.";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
         awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
         var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var selected=VoiceChoice.SelectedItem as string;
@@ -42,18 +42,19 @@ public partial class MainWindow {
         try{
             byte[] wav;
             if(neural&&culture.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
-                try{wav=await PiperWave(text,pack,rate,style,cts.Token);}
+                try{await PlayPiper(text,pack,rate,style,output,volume,generation,cts.Token);return;}
                 catch(OperationCanceledException){throw;}
+                catch(PartialVoiceException){if(!closed&&generation==voiceGeneration)Add("Sistema","A fala neural foi interrompida por uma falha de áudio. A resposta está no chat.");return;}
                 catch{if(closed||cts.IsCancellationRequested)return;Add("Sistema","Voz neural indisponível. Usando voz local do Windows.");wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
             }else{
                 if(neural)Add("Sistema","O pacote neural inicial é português; usando voz do Windows para este idioma.");
                 wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);
             }
             if(closed||cts.IsCancellationRequested||generation!=voiceGeneration)return;
-            using var stream=new System.IO.MemoryStream(wav,false);using var reader=new WaveFileReader(stream);using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100,Volume=volume};
+            using var stream=new System.IO.MemoryStream(wav,false);using var reader=new WaveFileReader(stream);using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
             var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             player.PlaybackStopped+=(_,e)=>{if(e.Exception!=null)finished.TrySetException(e.Exception);else finished.TrySetResult(true);};
-            player.Init(reader);voiceOutput=player;Status.Text=AssistantName+" • falando";mouthTimer.Start();player.Play();
+            player.Init(reader);player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";mouthTimer.Start();player.Play();
             using var registration=cts.Token.Register(()=>finished.TrySetCanceled(cts.Token));
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
@@ -65,25 +66,62 @@ public partial class MainWindow {
         var lang=CultureInfo.GetCultureInfo(culture).TwoLetterISOLanguageName;
         var choices=synth.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==lang).ToList();
         var voice=choices.FirstOrDefault(v=>v.VoiceInfo.Name==preferred)??choices.FirstOrDefault()??throw new InvalidOperationException("Sem voz instalada");
-        synth.SelectVoice(voice.VoiceInfo.Name);synth.Rate=Math.Clamp(rate+(style==1?-1:style==2?1:0),-10,10);synth.Volume=100;synth.SetOutputToWaveStream(stream);synth.Speak(text);return stream.ToArray();
+        synth.SelectVoice(voice.VoiceInfo.Name);synth.Rate=Math.Clamp(rate+(style==1?-1:style==2?1:0),-10,10);synth.Volume=100;synth.SetOutputToWaveStream(stream);synth.Speak(text);synth.SetOutputToNull();return stream.ToArray();
     }
-    private static async Task<byte[]> PiperWave(string text,string pack,int rate,int style,CancellationToken token){
+    private sealed class PartialVoiceException:Exception{}
+    private async Task PlayPiper(string text,string pack,int rate,int style,int output,float volume,long generation,CancellationToken token){
         var exe=System.IO.Path.Combine(pack,"piper","piper.exe");var model=System.IO.Path.Combine(pack,"pt_BR-faber-medium.onnx");
         if(!System.IO.File.Exists(exe)||!System.IO.File.Exists(model)||!System.IO.File.Exists(model+".json"))throw new System.IO.FileNotFoundException();
-        var output=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"nova-voice-"+Guid.NewGuid().ToString("N")+".wav");
+        using var config=System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(model+".json"));
+        int sampleRate=config.RootElement.GetProperty("audio").GetProperty("sample_rate").GetInt32();
+        if(sampleRate<8000||sampleRate>48000)throw new InvalidOperationException("Formato inválido");
+        var psi=new ProcessStartInfo(exe){WorkingDirectory=System.IO.Path.GetDirectoryName(exe)!,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardInputEncoding=new UTF8Encoding(false)};
+        foreach(var arg in new[]{"--model",model,"--output_raw","--length_scale",Math.Clamp(1.0-rate*.075+(style==1?.12:style==2?-.10:0),.6,1.6).ToString(CultureInfo.InvariantCulture),"--sentence_silence",style==1?"0.35":style==2?"0.12":"0.2"})psi.ArgumentList.Add(arg);
+        using var process=Process.Start(psi)??throw new InvalidOperationException();
+        using var reg=token.Register(()=>{try{if(!process.HasExited)process.Kill(true);}catch{}});
+        var errors=process.StandardError.ReadToEndAsync();
+        var provider=new BufferedWaveProvider(new WaveFormat(sampleRate,16,1)){BufferDuration=TimeSpan.FromSeconds(4),ReadFully=true};
+        using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
+        bool started=false;var clock=Stopwatch.StartNew();
         try{
-            var psi=new ProcessStartInfo(exe){WorkingDirectory=System.IO.Path.GetDirectoryName(exe)!,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardError=true,StandardInputEncoding=new UTF8Encoding(false)};
-            foreach(var arg in new[]{"--model",model,"--output_file",output,"--length_scale",Math.Clamp(1.0-rate*.075+(style==1?.12:style==2?-.10:0),.6,1.6).ToString(CultureInfo.InvariantCulture),"--sentence_silence",style==1?"0.35":style==2?"0.12":"0.2"})psi.ArgumentList.Add(arg);
-            using var process=Process.Start(psi)??throw new InvalidOperationException();
-            using var reg=token.Register(()=>{try{if(!process.HasExited)process.Kill(true);}catch{}});
-            var stderr=process.StandardError.ReadToEndAsync();await process.StandardInput.WriteLineAsync(text.Replace("\r"," ").Replace("\n"," "));process.StandardInput.Close();await process.WaitForExitAsync(token);await stderr;
-            if(process.ExitCode!=0||!System.IO.File.Exists(output))throw new InvalidOperationException("Piper falhou");
-            return await System.IO.File.ReadAllBytesAsync(output,token);
-        }finally{try{System.IO.File.Delete(output);}catch{}}
+            player.Init(provider);player.Volume=volume;
+            await process.StandardInput.WriteLineAsync(text.Replace("\r"," ").Replace("\n"," "));process.StandardInput.Close();
+            var bytes=new byte[8194];int carry=0;
+            void StartPlayback(){
+                if(started)return;token.ThrowIfCancellationRequested();if(closed||generation!=voiceGeneration)throw new OperationCanceledException();
+                voiceOutput=player;player.Play();started=true;mouthTimer.Start();Status.Text=AssistantName+" • falando";
+                VoiceLatency.Text="Primeiro áudio em "+clock.ElapsedMilliseconds+" ms (motor neural, sem tempo da IA).";
+            }
+            while(true){
+                int n=await process.StandardOutput.BaseStream.ReadAsync(bytes.AsMemory(carry,8192),token);
+                if(n==0)break;
+                n+=carry;int aligned=n&~1;
+                while(provider.BufferLength-provider.BufferedBytes<aligned){
+                    token.ThrowIfCancellationRequested();if(started&&player.PlaybackState!=PlaybackState.Playing)throw new PartialVoiceException();
+                    await Task.Delay(20,token);
+                }
+                if(aligned>0)provider.AddSamples(bytes,0,aligned);
+                carry=n-aligned;if(carry>0)bytes[0]=bytes[aligned];
+                if(!started&&provider.BufferedDuration.TotalMilliseconds>=150)StartPlayback();
+            }
+            await process.WaitForExitAsync(token);await errors;
+            if(process.ExitCode!=0||(!started&&provider.BufferedBytes==0))throw new InvalidOperationException("Piper sem áudio");
+            if(!started)StartPlayback();
+            while(provider.BufferedBytes>0){token.ThrowIfCancellationRequested();if(player.PlaybackState!=PlaybackState.Playing)throw new PartialVoiceException();await Task.Delay(40,token);}
+            await Task.Delay(200,token);
+        }catch(OperationCanceledException){throw;}
+        catch when(started){throw new PartialVoiceException();}
+        finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;try{if(!process.HasExited)process.Kill(true);}catch{}provider.ClearBuffer();}
+    }
+    private void CheckVoicePack(object sender,RoutedEventArgs e){
+        var model=System.IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx");
+        var neural=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"piper","piper.exe"))&&System.IO.File.Exists(model)&&System.IO.File.Exists(model+".json");
+        var wake=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3","am","final.mdl"));
+        VoicePackStatus.Text="Piper: "+(neural?"arquivos encontrados":"ausente")+" • Vosk: "+(wake?"modelo encontrado":"ausente")+". Teste a voz para confirmar o funcionamento.";
     }
     private async void TestUnifiedVoice(object sender,RoutedEventArgs e){
         if(busy||listening)return;
         var lang=CultureInfo.GetCultureInfo(SpeechLanguage).TwoLetterISOLanguageName;
-        await SpeakVoice(lang switch{"pt"=>"Olá! Sou "+AssistantName+". Esta é uma demonstração da minha voz.","en"=>"Hello! This is my voice.","zh"=>"你好，这是我的声音。","es"=>"Hola, esta es mi voz.","ja"=>"こんにちは、私の声です。","ko"=>"안녕하세요. 제 목소리입니다.",_=>AssistantName});
+        await SpeakVoice(lang switch{"pt"=>"Olá! Sou "+AssistantName+". Esta é uma demonstração da minha voz.","en"=>"Hello! This is my voice.","zh"=>"你好，这是我的声音。","es"=>"Hola, esta es mi voz.","ja"=>"こんにちは、私の声です。","ko"=>"안녕하세요. 제 목소리입니다.",_=>AssistantName},force:true);
     }
 }
