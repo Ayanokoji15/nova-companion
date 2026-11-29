@@ -16,7 +16,7 @@ public partial class MainWindow {
         VisualMemoryLog.Text=visualMemory.Count==0?"Nenhuma observação registrada.":string.Join("\n\n",visualMemory.Reverse().Select(x=>x.Time.ToString("HH:mm:ss")+" • "+x.Text));
     }
     private void ResetVisualMemory(){
-        visualMemoryGeneration++;visualMemory.Clear();
+        visualMemoryGeneration++;visualMemory.Clear();visionCancel?.Cancel();proactiveCancel?.Cancel();
         if(VisualMemoryStatus!=null&&VisualMemoryLog!=null)RenderVisualMemory();
     }
     private void VisualMemoryChanged(object sender,RoutedEventArgs e){
