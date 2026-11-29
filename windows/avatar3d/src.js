@@ -4,8 +4,8 @@ import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
 const host=window.chrome?.webview;
 const status=document.querySelector('#status');
 const send=(type,detail='')=>host?.postMessage({type,detail});
-let renderer,vrm=null,head=null,paused=false,state={mood:'idle',level:0,motion:true,quality:1};
-let loadId=0,frame=0,last=0,elapsed=0;
+let renderer,vrm=null,head=null,paused=false,state={mood:'idle',level:0,motion:true,quality:1,framing:0};
+let loadId=0,frame=0,last=0,elapsed=0;let bounds=null,mouth=0;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#28243b');
 const camera=new THREE.PerspectiveCamera(33,1,.03,30);
@@ -23,7 +23,7 @@ async function loadModel(){
  const loader=new GLTFLoader();
  loader.register(parser=>new VRMLoaderPlugin(parser));
  try{
-  const gltf=await loader.loadAsync('https://nova-model.local/model.vrm?revision='+id);
+  const gltf=await loader.loadAsync('./model.vrm?revision='+id);
   const next=gltf.userData.vrm;
   if(!next){VRMUtils.deepDispose(gltf.scene);throw Error('O arquivo não contém um avatar VRM válido.');}
   if(id!==loadId){cleanup(next);return;}
@@ -34,13 +34,13 @@ async function loadModel(){
   head=vrm.humanoid.getNormalizedBoneNode('head');
   const box=new THREE.Box3().setFromObject(vrm.scene);
   const center=box.getCenter(new THREE.Vector3());const height=box.getSize(new THREE.Vector3()).y;
-  const hp=head?.getWorldPosition(new THREE.Vector3());
-  const target=hp?hp.clone().add(new THREE.Vector3(0,-height*.08,0)):center;
-  camera.position.copy(target).add(new THREE.Vector3(0,height*.025,Math.max(.65,height*.65)));
-  camera.lookAt(target);camera.near=.01;camera.far=Math.max(20,height*10);camera.updateProjectionMatrix();
+  bounds={center,height,hp:head?.getWorldPosition(new THREE.Vector3())};frameCamera();
+  for(const side of ['left','right']){const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');if(arm)arm.rotation.z=(side==='left'?-1:1)*1.12;}
+  vrm.update(0);
   status.textContent='';send('loaded');
  }catch(e){if(id===loadId){status.textContent='Modelo indisponível. Selecione um VRM em Configurações.';send('error',String(e).slice(0,180));}}
 }
+function frameCamera(){if(!bounds)return;const {center,height,hp}=bounds;const full=state.framing===1;const target=full?center:hp?hp.clone().add(new THREE.Vector3(0,-height*.095,0)):center;const distance=full?height*1.95:Math.max(.55,height*.62);camera.position.copy(target).add(new THREE.Vector3(0,height*.015,distance));camera.lookAt(target);camera.near=.01;camera.far=Math.max(20,height*10);camera.updateProjectionMatrix();}
 function expression(name,value){const em=vrm?.expressionManager;if(em?.getExpression(name))em.setValue(name,THREE.MathUtils.clamp(value,0,1));}
 function tick(now){
  frame=requestAnimationFrame(tick);
@@ -54,7 +54,8 @@ function tick(now){
  expression('blink',blink);
  expression('happy',state.mood==='happy'?.28:state.mood==='idle'?.08:0);
  expression('relaxed',state.mood==='idle'?.18:0);
- expression('aa',speaking?Math.min(1,Math.max(0,state.level*5.5)):0);
+ const targetMouth=speaking?Math.min(.85,Math.max(0,state.level*5.5)):0;mouth=THREE.MathUtils.lerp(mouth,targetMouth,1-Math.exp(-delta*16));expression('aa',mouth);
+ expression('oh',mouth*.12*(.5+.5*Math.sin(elapsed*8)));
  if(head){head.rotation.x=motion?(state.mood==='thinking'?.035:Math.sin(elapsed*.9)*.012):0;head.rotation.y=motion?Math.sin(elapsed*.55)*.035:0;head.rotation.z=motion?Math.sin(elapsed*.7)*.018:0;}
  vrm.update(delta);
  }
@@ -64,11 +65,11 @@ try{
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
- document.body.prepend(renderer.domElement);size();
+ document.body.prepend(renderer.domElement);size();renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;send('error','Contexto gráfico perdido');});
  addEventListener('resize',size);
  host?.addEventListener('message',e=>{
  const m=e.data;if(!m||typeof m!=='object')return;
- if(m.type==='state'){const q=state.quality;state={...state,...m};paused=!!m.paused;if(q!==state.quality)size();}
+ if(m.type==='state'){const q=state.quality,f=state.framing;state={...state,...m};paused=!!m.paused;if(q!==state.quality)size();if(f!==state.framing)frameCamera();}
  else if(m.type==='load')loadModel();
  });
  frame=requestAnimationFrame(tick);status.textContent='Importe um modelo VRM para começar.';send('ready');
