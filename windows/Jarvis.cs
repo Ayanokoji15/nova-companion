@@ -104,7 +104,7 @@ public partial class MainWindow {
     }
     private static readonly Dictionary<string,string> JarvisApps=new(StringComparer.OrdinalIgnoreCase){{"calculadora","calc.exe"},{"bloco de notas","notepad.exe"},{"explorador","explorer.exe"},{"configurações do windows","ms-settings:"},{"gerenciador de tarefas","taskmgr.exe"},{"paint","mspaint.exe"}};
     private JarvisStep? ParseJarvisStep(string raw){
-        var t=raw.Trim();var low=NormalizeWake(t);
+        var t=raw.Trim();var low=NormalizeWake(t);var folder=ParseFolderCommand(t);if(folder!=null)return folder;
         var note=Regex.Match(t,@"^(?:(?:crie|criar|abra|abrir)\s+(?:um |o )?bloco de notas\s+(?:escrito|com (?:o )?texto|e escreva)|escreva no bloco de notas)\s*:?\s+(.+)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);
         if(note.Success)return new("new_note",note.Groups[1].Value.Trim());
         if(low is "monitorar computador" or "desempenho do computador" or "status do computador")return new("monitor","");
@@ -139,7 +139,7 @@ public partial class MainWindow {
         var plan=parts.Select(ParseJarvisStep).ToArray();if(plan.Any(x=>x==null))return "O plano contém ação não reconhecida. Nenhuma etapa executada.";
         var target=JarvisTarget.SelectedItem as JarvisWindow;
         if(plan.Any(x=>x!.Kind is "click" or "cursor" or "focus" or "close")&&target==null)return "Selecione a janela alvo em Ações rápidas > Nova JARVIS.";
-        if(plan.Any(x=>x!.Kind is "folder" or "file" or "read" or "move" or "list")&&!EnsureWorkspace())return "Seleção de pasta cancelada. Nenhuma ação executada.";
+        if(plan.Any(x=>x!.Kind is "folder" or "open_folder" or "file" or "read" or "move" or "list")&&!EnsureWorkspace())return "Seleção de pasta cancelada. Nenhuma ação executada.";
         var confirmation=string.Join("\n",parts.Select((x,i)=>(i+1)+". "+x));
         if(MessageBox.Show("Executar as etapas abaixo?\n"+confirmation+(target==null?"":"\nJanela selecionada: "+target.Label)+(jarvisRoot==null?"":"\nPasta: "+jarvisRoot)+"\n\nNão haverá execução de scripts. Ctrl+Alt+F12 para parar.","Nova JARVIS • revisar ações",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Tarefa cancelada.";
         using var cts=new CancellationTokenSource(TimeSpan.FromSeconds(60));jarvisJob=cts;var result=new List<string>();
@@ -182,7 +182,9 @@ public partial class MainWindow {
             case "list":
                 if(jarvisRoot==null||!IO.Directory.Exists(jarvisRoot)||HasReparseAncestor(jarvisRoot))throw new InvalidOperationException("Selecione uma pasta de trabalho.");
                 var entries=IO.Directory.EnumerateFileSystemEntries(jarvisRoot).Take(31).Select(x=>IO.Path.GetFileName(x)).ToArray();return entries.Length==0?"Pasta vazia.":"Arquivos e pastas:\n"+string.Join("\n",entries.Take(30))+(entries.Length>30?"\n(mais itens omitidos)":"");
-            case "folder":{var path=SafeJarvisPath(s.Arg);bool exists=IO.Directory.Exists(path);IO.Directory.CreateDirectory(path);return (exists?"Pasta já existente: ":"Pasta criada: ")+path;}
+            case "folder":return CreateConfirmedFolder(jarvisRoot!,s.Arg);
+            case "folder_at":return CreateConfirmedFolder(s.Extra,s.Arg);
+            case "open_folder":return OpenConfirmedFolder(s.Arg);
             case "file":{
                 var path=SafeJarvisPath(s.Arg);if(!new[]{".txt",".md",".cs",".py",".js",".html",".css",".json",".sql",".kt",".java"}.Contains(IO.Path.GetExtension(path).ToLowerInvariant()))throw new InvalidOperationException("Somente arquivos de texto e código-fonte permitidos.");
                 if(s.Extra.Length>16000)throw new InvalidOperationException("Texto excede 16 mil caracteres.");
