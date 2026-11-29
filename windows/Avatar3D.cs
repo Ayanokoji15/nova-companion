@@ -90,6 +90,7 @@ public partial class MainWindow {
                     using var doc=JsonDocument.Parse(e.WebMessageAsJson);
                     var type=doc.RootElement.GetProperty("type").GetString();
                     if(type=="ready"){avatarWebReady=true;LoadAvatarModel();}
+                    else if(type=="materials"&&doc.RootElement.TryGetProperty("names",out var names)&&names.ValueKind==JsonValueKind.Array){AvatarMaterial.Items.Clear();foreach(var name in names.EnumerateArray().Take(100)){if(name.ValueKind==JsonValueKind.String)AvatarMaterial.Items.Add(name.GetString()??"Material");}AvatarMaterial.SelectedIndex=AvatarMaterial.Items.Count>0?0:-1;AvatarTint.SelectedIndex=0;}
                     else if(type=="loaded"){avatarLoaded=true;Avatar3DStatus.Text=IO.File.Exists(AvatarModel)?"Modelo VRM importado.":"Nova 3D • modelo VTubeMe (CC BY 4.0).";SetAvatarFallback(target,false);}
                     else if(type=="error"){AvatarFailure("Não foi possível renderizar o modelo VRM. Confira o arquivo ou o WebView2.");}
                 }catch{}
@@ -145,7 +146,7 @@ public partial class MainWindow {
         try{
             var isFloating=ReferenceEquals(activeAvatarHost,floating3DHost)&&floating3DHost!=null;
             bool paused=AvatarPause.IsChecked==true||(isFloating?floatingCompanion?.WindowState==WindowState.Minimized:WindowState==WindowState.Minimized||!IsVisible);
-            var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,2),motion=AvatarMotion.IsChecked==true,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),paused});
+            var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,2),motion=AvatarMotion.IsChecked==true,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),material=AvatarMaterial.SelectedIndex,tint=Math.Clamp(AvatarTint.SelectedIndex,0,4),paused});
             if(message==avatarLastState)return;avatarLastState=message;avatarWeb.CoreWebView2.PostWebMessageAsJson(message);
         }catch{}
     }
