@@ -51,7 +51,7 @@ public partial class MainWindow {
         if(visionImage==null){VisionState.Text="Capture a tela primeiro.";return;}
         if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){VisionState.Text="Ative a IA online e informe a chave Groq.";return;}
         if(VisionFree.IsChecked!=true){VisionState.Text="Confirme que sua conta Groq permanece no plano gratuito.";return;}
-        var question=VisionQuestion.Text.Trim();if(question.Length==0)question="Descreva o que aparece na tela, leia textos visíveis e indique como pode ajudar.";
+        var memoryGeneration=visualMemoryGeneration;var question=VisionQuestion.Text.Trim();if(question.Length==0)question="Descreva o que aparece na tela, leia textos visíveis e indique como pode ajudar.";
         if(System.Windows.MessageBox.Show("Enviar esta imagem e a pergunta ao modelo visual da Groq? Confira se não há senhas, dados pessoais ou conversas privadas na imagem.","Nova Vision • autorização de envio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         visionBusy=true;busy=true;VisionCapture.IsEnabled=false;VisionAnalyze.IsEnabled=false;VisionState.Text="Analisando imagem...";
         using var cts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(60));visionCancel=cts;
@@ -67,10 +67,10 @@ public partial class MainWindow {
             var result=doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
             if(closed||cts.IsCancellationRequested)return;
             if(string.IsNullOrWhiteSpace(result)){VisionState.Text="Nenhuma resposta visual.";return;}
-            VisionResult.Text=result;Add("Nova Vision",result);VisionState.Text="Análise concluída. Imagem descartada.";
+            RememberVisual(result,memoryGeneration);VisionResult.Text=result;Add("Nova Vision",result);VisionState.Text="Análise concluída. Imagem descartada.";
         }catch(OperationCanceledException){if(!closed)VisionState.Text="Análise cancelada ou tempo excedido.";}
         catch{if(!closed)VisionState.Text="Não foi possível analisar a captura.";}
-        finally{visionCancel=null;visionBusy=false;busy=false;EraseVision();if(!closed){VisionCapture.IsEnabled=true;VisionAnalyze.IsEnabled=true;}}
+        finally{visionCancel=null;visionBusy=false;busy=false;EraseVision();if(!closed){VisionCapture.IsEnabled=!liveVision;VisionAnalyze.IsEnabled=true;}}
     }
     private void CloseVision(){StopLiveVisionCore();}
 }
