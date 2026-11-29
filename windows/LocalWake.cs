@@ -32,7 +32,7 @@ public partial class MainWindow {
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
             if(closed||generation!=localGeneration||busy||listening||conversation||testCapture!=null){model.Dispose();if(!closed&&generation==localGeneration)LocalWakeStatus.Text="O microfone ficou ocupado. Tente novamente.";return;}
-            localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f,StopGrammar);localAwake=false;previousLocalMode=0;localPending=0;
+            localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f);localAwake=false;previousLocalMode=0;localPending=0;
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=100};localWakeCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
                 string? result=null;int mode=System.Threading.Volatile.Read(ref localMode);
@@ -60,7 +60,7 @@ public partial class MainWindow {
     private void HandleLocalSpeech(string result,int mode){
         if(closed||localWakeCapture==null||listening)return;
         var normalized=NormalizeWake(result);
-        if(mode==2){if(awaitingSpeech&&HeadsetInterrupt.IsChecked==true&&(normalized is "pare" or "pare de falar" or "silencio")){InterruptVoice(this,new RoutedEventArgs());localAwake=true;localDeadline=Environment.TickCount64+15000;LocalWakeStatus.Text="Escuta local • pode falar";}return;}
+        if(mode==2){if(awaitingSpeech&&HeadsetInterrupt.IsChecked==true&&IsStopWord(normalized)){InterruptVoice(this,new RoutedEventArgs());localAwake=true;localDeadline=Environment.TickCount64+15000;LocalWakeStatus.Text="Escuta local • pode falar";}return;}
         if(busy||awaitingSpeech||Environment.TickCount64-voiceEnded<650)return;
         var name=NormalizeWake(AssistantName);
         if(!localAwake){
