@@ -41,11 +41,11 @@ public partial class MainWindow : Window
             audioWriter=new NAudio.Wave.WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(audioStream),recorder.WaveFormat);
             recorder.DataAvailable+=(_,ev)=>{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);for(int i=0;i+1<ev.BytesRecorded;i+=2){if(Math.Abs((int)BitConverter.ToInt16(ev.Buffer,i))>700){System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);System.Threading.Volatile.Write(ref heardSpeech,true);break;}}};
             recorder.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>await FinishWhisper(ev.Exception)));
-            recorder.StartRecording();listening=true;Mic.Content="Finalizar";Status.Text="Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();
+            recorder.StartRecording();listening=true;Mic.Content=T("Finalizar");Status.Text="Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();
         }catch{discardAudio=true;CleanupAudio();Status.Text="Não consegui acessar o microfone. Confira as permissões do Windows.";}
     }
     private void StopRecording(){if(finishing)return;finishing=true;silenceTimer.Stop();recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;CleanupAudio();}}
-    private void CleanupAudio(){silenceTimer.Stop();recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content="Microfone";}
+    private void CleanupAudio(){silenceTimer.Stop();recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content=T("Microfone");}
     private async Task FinishWhisper(Exception? error){
         if(recorder==null)return;
         recordTimer.Stop();byte[] bytes=Array.Empty<byte>();var key=audioKey;var lang=audioLanguage;var cancel=discardAudio||closed||error!=null;
@@ -87,7 +87,7 @@ public partial class MainWindow : Window
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(conversation)ResumeConversation();})); } catch { }
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
-        LoadPreferences();
+        LoadPreferences();LoadUiLanguage();
         Add("Nova", "Olá! Sou a Nova. Como posso ajudar? Use as ações rápidas ou envie uma mensagem.");
         if(System.IO.File.Exists(HistoryPath)&&MessageBox.Show("Restaurar histórico local salvo?","Nova",MessageBoxButton.YesNo)==MessageBoxResult.Yes){try{var loaded=System.Text.Json.JsonSerializer.Deserialize<List<Message>>(System.IO.File.ReadAllText(HistoryPath));if(loaded!=null){messages.AddRange(loaded.Where(m=>m.role is "user" or "assistant").TakeLast(100));foreach(var m in messages)Add(m.role=="user"?"Você":"Nova",m.content);Memory.IsChecked=true;}}catch{Status.Text="Histórico indisponível";}}
     }
@@ -112,7 +112,7 @@ public partial class MainWindow : Window
             recognizer=new SpeechRecognitionEngine(info);recognizer.LoadGrammar(new DictationGrammar());recognizer.SetInputToDefaultAudioDevice();
             recognizer.SpeechRecognized+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed&&ev.Result.Confidence>=0.45)Input.Text=ev.Result.Text;}));
             recognizer.RecognizeCompleted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{listening=false;Mic.Content="Microfone";if(!closed)Status.Text="Revise a transcrição e envie";}));}
-            speech?.SpeakAsyncCancelAll();listening=true;Mic.Content="Parar";Status.Text="Ouvindo...";recognizer.RecognizeAsync(RecognizeMode.Single);
+            speech?.SpeakAsyncCancelAll();listening=true;Mic.Content=T("Parar");Status.Text="Ouvindo...";recognizer.RecognizeAsync(RecognizeMode.Single);
         }catch{listening=false;Mic.Content="Microfone";ShowDictationHelp();}
     }
     private void ShowDictationHelp(){Status.Text="Microfone local indisponível";ShowChat(this,new RoutedEventArgs());Input.Focus();MessageBox.Show("O Windows não oferece reconhecimento local para "+SpeechLanguage+". Para ditar, selecione o campo de mensagem e pressione Windows + H. O ditado do Windows pode usar internet. Para instalar idiomas, acesse Configurações > Voz > Idiomas do Windows.","Nova • ajuda de voz",MessageBoxButton.OK,MessageBoxImage.Information);Input.Focus();}
@@ -161,5 +161,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){SavePreferences();closed=true;discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){SavePreferences();SaveUiLanguage();closed=true;discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }
