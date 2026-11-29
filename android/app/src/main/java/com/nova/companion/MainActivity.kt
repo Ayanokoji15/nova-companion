@@ -11,6 +11,7 @@ import java.util.Date
 class MainActivity:Activity(){
  private var tts:TextToSpeech?=null
  private var ready=false
+ private lateinit var speechInput:EditText
  private val messages=mutableListOf<Pair<String,String>>()
  private lateinit var memory:CheckBox
  private lateinit var personality:Spinner
@@ -23,7 +24,7 @@ class MainActivity:Activity(){
  super.onCreate(savedInstanceState)
  val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(24),dp(20),dp(16));setBackgroundColor(Color.rgb(13,16,27))}
  root.addView(TextView(this).apply{text="NOVA COMPANION";textSize=25f;setTextColor(Color.WHITE)})
- root.addView(TextView(this).apply{text="Assistente híbrido • v0.3";setTextColor(0xffa9abc8.toInt());textSize=15f})
+ root.addView(TextView(this).apply{text="Assistente híbrido • v0.4";setTextColor(0xffa9abc8.toInt());textSize=15f})
  val avatar=NovaAvatar(this);root.addView(avatar,LinearLayout.LayoutParams(-1,dp(132)))
  scroll=ScrollView(this)
  chat=TextView(this).apply{setTextColor(0xffe7e8f5.toInt());textSize=17f;setPadding(dp(14),dp(14),dp(14),dp(14))}
@@ -40,14 +41,14 @@ class MainActivity:Activity(){
  val status=TextView(this).apply{text="Offline";setTextColor(0xffa9abc8.toInt())};root.addView(status)
  val input=EditText(this).apply{hint="Digite um comando";setTextColor(Color.WHITE);setHintTextColor(0xffa9abc8.toInt());setSingleLine(true);filters=arrayOf(android.text.InputFilter.LengthFilter(500))}
  val button=Button(this).apply{text="Enviar";setBackgroundColor(0xff6657d9.toInt());setTextColor(Color.WHITE)}
- val row=LinearLayout(this);row.addView(input,LinearLayout.LayoutParams(0,-2,1f));row.addView(button);root.addView(row)
+ speechInput=input;val mic=Button(this).apply{text="Mic"};mic.setOnClickListener{try{val intent=android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"pt-BR").putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);tts?.stop();startActivityForResult(intent,40)}catch(e:Exception){status.text="Reconhecimento de voz indisponível"}};val row=LinearLayout(this);row.addView(input,LinearLayout.LayoutParams(0,-2,1f));row.addView(mic);row.addView(button);root.addView(row)
  setContentView(root)
  tts=TextToSpeech(this){status->if(status==TextToSpeech.SUCCESS){val engine=tts;val selected=engine?.voices?.firstOrNull{it.locale.language=="pt"&&!it.isNetworkConnectionRequired};if(selected!=null){engine?.voice=selected;ready=true}}}
  add("Nova","Olá! Sou a Nova. Digite ajuda para ver os comandos offline.")
  if(getFileStreamPath("history-v03.json").exists())android.app.AlertDialog.Builder(this).setMessage("Restaurar histórico local?").setPositiveButton("Restaurar"){_,_->restoreMemory()}.setNegativeButton("Não",null).show()
  button.setOnClickListener{val q=input.text.toString().trim();if(q.isNotEmpty()){input.text.clear();add("Você",q);messages.add("user" to q);val reply=respond(q);fun finishAnswer(answer:String){if(isDestroyed||isFinishing)return;add("Nova",answer);messages.add("assistant" to answer);while(messages.size>100)messages.removeAt(0);saveMemory();if(voice.isChecked){if(ready)tts?.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"nova") else add("Sistema","Voz offline em português indisponível.")};button.isEnabled=true;clear.isEnabled=true};if(reply.startsWith("Comando não reconhecido")&&online.isChecked&&key.text.isNotBlank()){val token=key.text.toString().trim();val context=messages.takeLast(12).toList();val style=personality.selectedItem.toString();button.isEnabled=false;clear.isEnabled=false;status.text="Consultando IA...";Thread{val answer=runCatching{askOnline(context,token,style)}.getOrNull();runOnUiThread{if(!isDestroyed&&!isFinishing){status.text=if(answer!=null)"Online" else "Offline • IA indisponível";finishAnswer(answer?:reply)}}}.start()}else{status.text="Offline • comando local";finishAnswer(reply)}}}
  }
- private fun add(who:String,msg:String){chat.append("$who: $msg\n\n");scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}}
+ private fun add(who:String,msg:String){val styled=android.text.SpannableStringBuilder("$who: ");val pattern=Regex("""\*\*([^*\n]+)\*\*""");var last=0;for(m in pattern.findAll(msg)){styled.append(msg.substring(last,m.range.first));val start=styled.length;styled.append(m.groupValues[1]);styled.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),start,styled.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);last=m.range.last+1};styled.append(msg.substring(last));styled.append("\n\n");chat.append(styled);scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}}
  private fun respond(input:String):String{
  val q=input.lowercase(Locale.ROOT).trim().trimEnd('?','!','.')
  return when {
@@ -78,5 +79,6 @@ class MainActivity:Activity(){
  return org.json.JSONObject(result).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
  }finally{connection.disconnect()}
  }
+ override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==40&&resultCode==RESULT_OK){val value=data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull();if(value!=null)speechInput.setText(value)}}
  override fun onDestroy(){tts?.stop();tts?.shutdown();super.onDestroy()}
 }
