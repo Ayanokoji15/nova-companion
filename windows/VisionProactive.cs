@@ -33,7 +33,7 @@ public partial class MainWindow {
         var seconds=ProactiveFrequency.SelectedIndex switch{0=>60,2=>300,_=>120};
         if(!CanComment()||DateTimeOffset.UtcNow-proactiveLast<TimeSpan.FromSeconds(seconds)||DateTimeOffset.UtcNow-lastChatVisionRequest<TimeSpan.FromSeconds(15))return;
         proactiveLast=DateTimeOffset.UtcNow;lastChatVisionRequest=proactiveLast;proactiveCount++;
-        var generation=liveGeneration;var snapshot=(byte[])image.Clone();var key=ApiKey.Password.Trim();var lang=LanguageCode;var context=GetAppContext();
+        var generation=liveGeneration;var snapshot=(byte[])image.Clone();var key=ApiKey.Password.Trim();var lang=LanguageCode;var context=GetAppContext()+VisualHistoryContext();var memoryGeneration=visualMemoryGeneration;
         using var cts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(35));proactiveCancel=cts;
         ProactiveStatus.Text="Avaliando mudança • "+proactiveCount+"/5 consultas.";
         try{
@@ -47,7 +47,7 @@ public partial class MainWindow {
             var answer=doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()?.Trim();
             // Do not interrupt a user who began speaking or chatting during the request.
             if(!closed&&!cts.IsCancellationRequested&&generation==liveGeneration&&CanCommentForDelivery()&&!string.IsNullOrWhiteSpace(answer)&&!answer.StartsWith("SILENCIO",StringComparison.OrdinalIgnoreCase)&&!answer.StartsWith("SILÊNCIO",StringComparison.OrdinalIgnoreCase)&&!string.Equals(answer,lastProactiveText,StringComparison.OrdinalIgnoreCase)){
-                answer=answer.Length>500?answer[..500]:answer;lastProactiveText=answer;Add("Nova Vision",answer);ProactiveLast.Text=answer;
+                answer=answer.Length>500?answer[..500]:answer;lastProactiveText=answer;RememberVisual(answer,memoryGeneration);Add("Nova Vision",answer);ProactiveLast.Text=answer;
                 if(ProactiveSpeak.IsChecked==true&&Voice.IsChecked==true&&speech!=null)try{
                     var culture=System.Globalization.CultureInfo.GetCultureInfo(SpeechLanguage);
                     var v=speech.GetInstalledVoices().FirstOrDefault(x=>x.Enabled&&x.VoiceInfo.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);
