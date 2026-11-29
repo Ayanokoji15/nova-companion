@@ -61,7 +61,7 @@ new string[] {"Documentos","Documents","문서","文档","Documentos","ドキュ
 new string[] {"Downloads","Downloads","다운로드","下载","Descargas","ダウンロード","Téléchargements","Downloads","Загрузки","Download"},
 new string[] {"Informações do computador","Computer information","컴퓨터 정보","电脑信息","Información del equipo","コンピューター情報","Informations système","Computerinformationen","Сведения о компьютере","Informazioni computer"},
 new string[] {"Offline • pronta","Offline • ready","오프라인 • 준비됨","离线 • 就绪","Sin conexión • lista","オフライン • 準備完了","Hors ligne • prête","Offline • bereit","Офлайн • готова","Offline • pronta"},
-new string[] {"v0.9  •  Modo gratuito","v0.9  •  Free mode","v0.9  •  무료 모드","v0.9  •  免费模式","v0.9  •  Modo gratuito","v0.9  •  無料モード","v0.9  •  Mode gratuit","v0.9  •  Kostenlos","v0.9  •  Бесплатный режим","v0.9  •  Modalità gratuita"}};
+new string[] {"v0.9.9  •  Modo gratuito","v0.9.9  •  Free mode","v0.9.9  •  무료 모드","v0.9.9  •  免费模式","v0.9.9  •  Modo gratuito","v0.9.9  •  無料モード","v0.9.9  •  Mode gratuit","v0.9.9  •  Kostenlos","v0.9.9  •  Бесплатный режим","v0.9.9  •  Modalità gratuita"}};
 private static readonly string[][] AudioLabels = new string[][] {
 new string[]{"Iniciar visão contínua","Start continuous vision","연속 화면 보기 시작","开始连续视觉","Iniciar visión continua","連続ビジョン開始","Démarrer la vision continue","Kontinuierliche Ansicht starten","Запустить непрерывный просмотр","Avvia visione continua"},
 new string[]{"Parar visão","Stop vision","화면 보기 중지","停止视觉","Detener visión","ビジョン停止","Arrêter la vision","Ansicht stoppen","Остановить просмотр","Ferma visione"},
