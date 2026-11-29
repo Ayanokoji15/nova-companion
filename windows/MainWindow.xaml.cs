@@ -137,12 +137,12 @@ public partial class MainWindow : Window
         var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;
         busy=true;Input.Clear();Add("Você",text);messages.Add(new("user",text));
         try{
-            var answer=Respond(text);
+            var answer=IsDollarQuery(text)?await DollarQuote():Respond(text);if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){
                 Status.Text="Consultando IA...";
                 try{answer=await AskOnline(ApiKey.Password);if(closed)return;Status.Text="Online";}
                 catch(Exception ex){conversation=false;Status.Text=ex.Message=="Cota ou limite atingido"?"Offline • limite da API atingido":"Offline • IA indisponível";answer="Não consegui consultar a IA. Os comandos locais continuam disponíveis; digite ajuda.";}
-            }else Status.Text="Offline • comando local";
+            }else if(!IsDollarQuery(text))Status.Text="Offline • comando local";
             if(closed)return;Add("Nova",answer);messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
             if(Voice.IsChecked==true&&speech!=null&&!discardAudio){
                 try{
@@ -159,7 +159,7 @@ public partial class MainWindow : Window
     private async Task<string> AskOnline(string key){
         using var req=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post,"https://api.groq.com/openai/v1/chat/completions");
         req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key.Trim());
-        req.Content=System.Net.Http.Json.JsonContent.Create(new {model="openai/gpt-oss-120b",messages=new[]{new Message("system","Você é Nova. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Idioma: "+(LanguageCode=="auto"?"responda no idioma da mensagem mais recente":LanguageCode)+". Em conversas por voz, seja natural, use frases curtas, faça perguntas relevantes quando apropriado, evite listas longas. Adapte a extensão à solicitação, confira cálculos e código, admita incertezas e nunca invente acesso à internet ou ações. Data e horário local do dispositivo: "+DateTimeOffset.Now.ToString("O")+". Não alegue executar ações no dispositivo.")}.Concat(messages.TakeLast(30)).ToArray(),max_completion_tokens=Effort=="high"?8192:Effort=="low"?2048:4096,reasoning_effort=Effort,include_reasoning=false});
+        req.Content=System.Net.Http.Json.JsonContent.Create(new {model="openai/gpt-oss-120b",messages=new[]{new Message("system","Você é Nova. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Idioma: "+(LanguageCode=="auto"?"responda no idioma da mensagem mais recente":LanguageCode)+". Em conversas por voz, seja natural, use frases curtas, faça perguntas relevantes quando apropriado, evite listas longas. Adapte a extensão à solicitação, confira cálculos e código, admita incertezas e nunca invente acesso à internet ou ações. Data e horário local do dispositivo: "+DateTimeOffset.Now.ToString("O")+". O aplicativo hospedeiro possui ações locais autorizadas: calculadora, bloco de notas, documentos e downloads, além de consulta PTAX. Não afirme que executou uma ação sem confirmação do aplicativo. Pesquisa geral na web ainda não disponível.")}.Concat(messages.TakeLast(30)).ToArray(),max_completion_tokens=Effort=="high"?8192:Effort=="low"?2048:4096,reasoning_effort=Effort,include_reasoning=false});
         using var response=await http.SendAsync(req);if((int)response.StatusCode==429)throw new InvalidOperationException("Cota ou limite atingido");response.EnsureSuccessStatusCode();
         using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var choice=json.RootElement.GetProperty("choices")[0];var answer=choice.GetProperty("message").GetProperty("content").GetString();if(string.IsNullOrWhiteSpace(answer))throw new InvalidOperationException("Resposta vazia");return choice.TryGetProperty("finish_reason",out var finish)&&finish.GetString()=="length"?answer+"\n[Resposta interrompida pelo limite de tokens.]":answer;
@@ -168,9 +168,37 @@ public partial class MainWindow : Window
     private void ShowSettings(object sender,RoutedEventArgs e){ActionsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Visible;}
     private void ShowActions(object sender,RoutedEventArgs e){ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Visible;}
     private void QuickAction(object sender,RoutedEventArgs e){if(busy)return;ShowChat(sender,e);Input.Text=(sender as System.Windows.Controls.Button)?.Tag?.ToString()??"";Submit();}
+    private static bool IsDollarQuery(string text){
+        var t=text.ToLowerInvariant();
+        return System.Text.RegularExpressions.Regex.IsMatch(t,@"\b(d[oó]lar|usd)\b")&&System.Text.RegularExpressions.Regex.IsMatch(t,@"\b(valor|cota[cç][aã]o|quanto|pre[cç]o|ptax)\b")&&!System.Text.RegularExpressions.Regex.IsMatch(t,@"\b(amanh[aã]|previs[aã]o|futuro|ontem|hist[oó]rico)\b")&&!System.Text.RegularExpressions.Regex.IsMatch(t,@"\d");
+    }
+    private async Task<string> DollarQuote(){
+        if(Online.IsChecked!=true)return "Ative a IA online para permitir a consulta de dados públicos do Banco Central.";
+        Status.Text="Consultando Banco Central...";
+        try{
+            var today=DateTime.UtcNow.AddHours(-3).Date;
+            var from=today.AddDays(-10).ToString("MM-dd-yyyy",CultureInfo.InvariantCulture);
+            var to=today.ToString("MM-dd-yyyy",CultureInfo.InvariantCulture);
+            var url="https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@dataInicial=%27"+from+"%27&@dataFinalCotacao=%27"+to+"%27&$orderby=dataHoraCotacao%20desc&$top=1&$format=json";
+            using var cts=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var res=await http.GetAsync(url,cts.Token);res.EnsureSuccessStatusCode();
+            using var doc=System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync(cts.Token));
+            var values=doc.RootElement.GetProperty("value");if(values.GetArrayLength()==0)throw new InvalidOperationException();
+            var v=values[0];var rate=v.GetProperty("cotacaoVenda").GetDecimal();var date=v.GetProperty("dataHoraCotacao").GetString();
+            Status.Text="Online • Banco Central";
+            return "Última cotação oficial PTAX disponível (venda): US$ 1 = R$ "+rate.ToString("F4",CultureInfo.GetCultureInfo("pt-BR"))+". Data do boletim: "+date+". Fonte: Banco Central do Brasil (PTAX). Não é uma cotação de mercado em tempo real. https://dadosabertos.bcb.gov.br/dataset/dolar-americano-usd-todos-os-boletins-diarios";
+        }catch{Status.Text="Consulta indisponível";return "Não consegui consultar a PTAX agora. Não vou estimar uma cotação sem dados.";}
+    }
+    private static string NormalizeAction(string cmd){
+        // Only normalize explicit, single requests; all existing permission checks remain.
+        if(System.Text.RegularExpressions.Regex.IsMatch(cmd,@"\b(n[aã]o|nunca|sem|como|por que|porque|exemplo|c[oó]digo|script|depois|se|quando)\b"))return cmd;
+        var m=System.Text.RegularExpressions.Regex.Match(cmd,@"^(?:(?:de todo jeito|nova|por favor)[, ]+)*(?:(?:voc[eê] )?(?:pode|consegue|poderia|conseguiria) )?(?:abrir|abra|abre)\s+(?:(?:a|o|os|as|meus|minhas|a pasta)\s+)?(calculadora|bloco de notas|documentos|downloads)(?:\s+(?:pra mim|para mim|por favor))*$");
+        return m.Success?"abrir "+m.Groups[1].Value:cmd;
+    }
     private string Respond(string text)
     {
         var cmd=text.Trim().ToLowerInvariant().TrimEnd('?','!','.');
+        cmd=NormalizeAction(cmd);
         if(cmd is "oi" or "ola" or "olá" or "bom dia" or "boa noite" or "boa tarde")return "Olá! Que bom conversar com você. Como posso ajudar?";
         if(cmd is "tudo bem" or "como vai")return "Estou pronta para ajudar! E você?";
         if(cmd=="ajuda")return "Comandos: hora, data, calc 2+3, abrir calculadora, abrir bloco de notas, abrir documentos, abrir downloads, informações do sistema.";
