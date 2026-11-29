@@ -59,3 +59,6 @@ IA e pesquisa ativadas por padrão conforme preferência do usuário, preferênc
 
 ## v0.8.11
 Permissão geral persistente para automações locais supervisionadas, incluindo JARVIS e ações rápidas. Uma autorização inicial; confirmação individual das ações mantida. Parada de emergência revoga também a preferência persistente. Captura e microfone não são iniciados automaticamente. Compilação pendente.
+
+## v0.8.12
+Abertura por atalhos instalados no menu Iniciar, protocolos registrados para War Thunder (Steam) e Roblox, fechamento normal pelo nome quando houver janela única, localização automática do Bloco de notas e espera de foco confirmado, seleção de pasta quando necessária, diagnóstico de erros de arquivos e interrupção Vosk inicializada antes da reprodução. Comando direto no chat ou voz: Nova, crie um bloco de notas escrito: TEXTO. Abre nova janela e digita apenas se o alvo puder ser confirmado. Não garante jogos instalados fora dos atalhos, fechamento de processos elevados nem reconhecimento de fala. Compilação e testes pendentes.
