@@ -16,7 +16,7 @@ public partial class MainWindow {
         if(liveVision||visionBusy||closed)return;
         if(VisionMonitor.SelectedItem is not MonitorChoice monitor){VisionState.Text="Selecione um monitor.";return;}
         if(MessageBox.Show("Iniciar captura periódica deste monitor? A prévia permanece no dispositivo, sem envio automático à internet. A captura continua enquanto a Nova estiver minimizada. Você pode parar pelo botão Parar visão.","Nova Vision • compartilhamento local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        EraseVision();ResetVisionEvents();ResetProactiveSession();
+        EraseVision();ResetVisionEvents();ResetProactiveSession();ResetVisualMemory();
         liveGeneration++;liveDevice=monitor.Device;liveVision=true;
         LiveIndicator.Visibility=Visibility.Visible;LiveStop.IsEnabled=true;LiveStart.IsEnabled=false;VisionMonitor.IsEnabled=false;VisionCapture.IsEnabled=false;
         liveTimer.Interval=TimeSpan.FromSeconds(LiveInterval.SelectedIndex switch{0=>1,2=>5,3=>10,_=>3});
@@ -48,7 +48,7 @@ public partial class MainWindow {
     }
     private void StopLiveVision(object sender,RoutedEventArgs e){StopLiveVisionCore();VisionState.Text="Compartilhamento encerrado. Captura descartada.";}
     private void StopLiveVisionCore(){
-        StopProactive();chatVisionAllowed=false;VisionChatPermission.IsChecked=false;liveGeneration++;liveVision=false;ResetAppContext();ResetVisionEvents();liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
+        StopProactive();chatVisionAllowed=false;VisionChatPermission.IsChecked=false;liveGeneration++;liveVision=false;ResetAppContext();ResetVisionEvents();VisualMemory.IsChecked=false;ResetVisualMemory();liveTimer.Stop();liveDevice=null;visionCancel?.Cancel();EraseVision();
         LiveIndicator.Visibility=Visibility.Collapsed;LiveStop.IsEnabled=false;LiveStart.IsEnabled=true;VisionMonitor.IsEnabled=true;VisionCapture.IsEnabled=!visionBusy;
     }
 }
