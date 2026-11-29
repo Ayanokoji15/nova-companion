@@ -67,7 +67,7 @@ public partial class MainWindow {
     }
     private bool JarvisAllowed=>!closed&&!jarvisStopped&&JarvisPermission.IsChecked==true;
     private void LogJarvis(string text){jarvisLog.Enqueue(DateTime.Now.ToString("HH:mm:ss")+" • "+text);while(jarvisLog.Count>20)jarvisLog.Dequeue();JarvisLog.Text=string.Join("\n",jarvisLog.Reverse());}
-    private void RefreshJarvisWindows(object sender,RoutedEventArgs e){
+    private void RefreshJarvisWindows(object sender,RoutedEventArgs e){if(jarvisJob!=null)return;
         var previous=(JarvisTarget.SelectedItem as JarvisWindow)?.Handle;JarvisTarget.Items.Clear();
         foreach(var p in Process.GetProcesses()){using(p){try{
             if(p.Id==Environment.ProcessId||p.MainWindowHandle==IntPtr.Zero||!IsWindowVisible(p.MainWindowHandle))continue;
@@ -76,7 +76,7 @@ public partial class MainWindow {
         }catch{}}}
         JarvisTarget.SelectedItem=JarvisTarget.Items.Cast<JarvisWindow>().FirstOrDefault(x=>x.Handle==previous);
     }
-    private void ChooseJarvisFolder(object sender,RoutedEventArgs e){
+    private void ChooseJarvisFolder(object sender,RoutedEventArgs e){if(jarvisJob!=null)return;
         using var dialog=new System.Windows.Forms.FolderBrowserDialog{Description="Escolha uma pasta de trabalho da Nova. Não selecione pastas do sistema.",UseDescriptionForTitle=true,ShowNewFolderButton=true};
         if(dialog.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
         try{
@@ -171,7 +171,7 @@ public partial class MainWindow {
                 if(!Uri.TryCreate(s.Arg,UriKind.Absolute,out var uri)||uri.Scheme!=Uri.UriSchemeHttps||!string.IsNullOrEmpty(uri.UserInfo)||uri.IsLoopback)throw new InvalidOperationException("Use um endereço HTTPS público.");
                 Process.Start(new ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true});return "Endereço enviado ao navegador.";
             case "list":
-                if(jarvisRoot==null||HasReparseAncestor(jarvisRoot))throw new InvalidOperationException("Selecione uma pasta de trabalho.");
+                if(jarvisRoot==null||!IO.Directory.Exists(jarvisRoot)||HasReparseAncestor(jarvisRoot))throw new InvalidOperationException("Selecione uma pasta de trabalho.");
                 var entries=IO.Directory.EnumerateFileSystemEntries(jarvisRoot).Take(31).Select(x=>IO.Path.GetFileName(x)).ToArray();return entries.Length==0?"Pasta vazia.":"Arquivos e pastas:\n"+string.Join("\n",entries.Take(30))+(entries.Length>30?"\n(mais itens omitidos)":"");
             case "folder":{var path=SafeJarvisPath(s.Arg);IO.Directory.CreateDirectory(path);return "Pasta criada: "+s.Arg;}
             case "file":{
@@ -215,6 +215,7 @@ public partial class MainWindow {
         var drives=new List<string>();foreach(var d in IO.DriveInfo.GetDrives()){try{if(d.IsReady&&d.DriveType==IO.DriveType.Fixed)drives.Add(d.Name+$" livre: {d.AvailableFreeSpace/1073741824d:F1} GB");}catch{}}
         using var p=Process.GetCurrentProcess();return cpu+"\n"+memory+"\nNova RAM: "+(p.WorkingSet64/1048576)+" MB\n"+string.Join("\n",drives)+"\nGPU: não medida nesta versão.";
     }
+    private void JarvisExample(object sender,RoutedEventArgs e){if(jarvisJob==null&&sender is Button b&&b.Tag is string command)JarvisCommand.Text=command;}
     private async void RunJarvisPanel(object sender,RoutedEventArgs e){
         if(busy||listening||jarvisJob!=null)return;var command=JarvisCommand.Text.Trim();if(command.Length==0)return;
         busy=true;try{JarvisResult.Text=await RunJarvisCommand(command);}finally{busy=false;if(conversation&&!awaitingSpeech)resumeTimer.Start();}
