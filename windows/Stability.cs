@@ -36,7 +36,26 @@ public partial class MainWindow {
         var m=Regex.Match(CleanCommand(text),@"^(?:quantos graus(?: est[áa]| faz| est[aã]o fazendo)?|qual (?:é )?a temperatura|temperatura|clima|previs[aã]o do tempo|como est[áa] o tempo)\s+(?:em|no|na|de)\s+(?:(?:cidade|munic[íi]pio) de\s+)?(.+?)(?:\s+hoje|\s+agora)?$",RegexOptions.IgnoreCase);
         return m.Success?m.Groups[1].Value.Trim():null;
     }
+    private static readonly Dictionary<string,string> States=new(StringComparer.OrdinalIgnoreCase){{"AC","Acre"},{"AL","Alagoas"},{"AP","Amapá"},{"AM","Amazonas"},{"BA","Bahia"},{"CE","Ceará"},{"DF","Distrito Federal"},{"ES","Espírito Santo"},{"GO","Goiás"},{"MA","Maranhão"},{"MT","Mato Grosso"},{"MS","Mato Grosso do Sul"},{"MG","Minas Gerais"},{"PA","Pará"},{"PB","Paraíba"},{"PR","Paraná"},{"PE","Pernambuco"},{"PI","Piauí"},{"RJ","Rio de Janeiro"},{"RN","Rio Grande do Norte"},{"RS","Rio Grande do Sul"},{"RO","Rondônia"},{"RR","Roraima"},{"SC","Santa Catarina"},{"SP","São Paulo"},{"SE","Sergipe"},{"TO","Tocantins"}};
+    private static (string city,string? state) ParseWeatherCity(string value){
+        value=Regex.Replace(value.Trim(),@"^(?:em|no|na)\s+","",RegexOptions.IgnoreCase);
+        var m=Regex.Match(value,@"^(.*?)\s*[, ]\s*([a-z]{2})$",RegexOptions.IgnoreCase);
+        if(m.Success&&States.TryGetValue(m.Groups[2].Value,out var state))return (m.Groups[1].Value.Trim().TrimEnd(','),state);
+        var parts=value.Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+        return (parts[0],parts.Length>1?parts[1]:null);
+    }
     private async Task<string> WeatherAnswer(string place){
+        if(WebSearch.IsChecked!=true)return "Ative a pesquisa pública nas configurações.";
+        if(place.Length>180)return "Informe até quatro cidades.";
+        var pieces=Regex.Split(place,@"\s+e\s+|\s*;\s*",RegexOptions.IgnoreCase).Where(x=>!string.IsNullOrWhiteSpace(x)).ToArray();
+        if(pieces.Length==0||pieces.Length>4)return "Informe de uma a quatro cidades.";
+        var cities=pieces.Select(ParseWeatherCity).ToArray();
+        var common=cities.Last().state;
+        var answers=new List<string>();
+        foreach(var city in cities){if(closed||WebSearch.IsChecked!=true)break;var state=city.state??common;answers.Add(await WeatherSingle(city.city+(state==null?"":", "+state))); }
+        return string.Join("\n\n",answers);
+    }
+    private async Task<string> WeatherSingle(string place){
         if(WebSearch.IsChecked!=true)return "Ative a pesquisa pública nas configurações para consultar o clima. Não é necessário ativar a IA Groq.";
         if(place.Length>120)return "Informe apenas a cidade e o estado.";
         try{
@@ -45,11 +64,11 @@ public partial class MainWindow {
             if(parts.Length==0)return "Informe a cidade.";
             using var geo=await http.GetAsync("https://geocoding-api.open-meteo.com/v1/search?count=20&language=pt&format=json&name="+Uri.EscapeDataString(parts[0]),cts.Token);geo.EnsureSuccessStatusCode();
             using var gd=JsonDocument.Parse(await geo.Content.ReadAsStringAsync(cts.Token));
-            if(!gd.RootElement.TryGetProperty("results",out var results))return "Cidade não encontrada. Informe cidade e estado.";
+            if(!gd.RootElement.TryGetProperty("results",out var results))return place+": cidade não encontrada. Informe cidade e estado.";
             string Field(JsonElement x,string k)=>x.TryGetProperty(k,out var v)?v.GetString()??"":"";
             string Norm(string x)=>string.Concat(x.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
             var matches=results.EnumerateArray().Where(x=>Norm(Field(x,"name"))==Norm(parts[0])&&(parts.Length<2||Norm(Field(x,"admin1"))==Norm(parts[1])||Norm(Field(x,"country"))==Norm(parts[1])||(parts[1].Equals("SP",StringComparison.OrdinalIgnoreCase)&&Norm(Field(x,"admin1"))=="sao paulo"))).ToArray();
-            if(matches.Length!=1)return "Não consegui identificar uma cidade única. Informe cidade e estado por extenso.";
+            if(matches.Length!=1)return place+": localização ambígua. Informe cidade e estado.";
             var city=matches[0];var lat=city.GetProperty("latitude").GetDouble().ToString(CultureInfo.InvariantCulture);var lon=city.GetProperty("longitude").GetDouble().ToString(CultureInfo.InvariantCulture);
             using var res=await http.GetAsync("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,apparent_temperature&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",cts.Token);res.EnsureSuccessStatusCode();
             using var d=JsonDocument.Parse(await res.Content.ReadAsStringAsync(cts.Token));var c=d.RootElement.GetProperty("current");var daily=d.RootElement.GetProperty("daily");var pt=CultureInfo.GetCultureInfo("pt-BR");string Temp(JsonElement v)=>v.GetDouble().ToString("F1",pt)+" °C";
