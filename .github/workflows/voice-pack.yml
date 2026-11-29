@@ -1,0 +1,51 @@
+name: Optional Nova Voice pack (Portuguese)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voice-pack:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Obtain upstream portable assets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pack = Join-Path $PWD 'out/voice-pack'
+          New-Item -ItemType Directory -Path $pack -Force | Out-Null
+          function Fetch([string]$url,[string]$file) {
+            curl.exe --fail --location --retry 1 --max-time 150 --output $file $url
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $url" }
+          }
+          Fetch 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip' 'piper.zip'
+          Expand-Archive 'piper.zip' 'piper-upstream' -Force
+          $exe = Get-ChildItem 'piper-upstream' -Recurse -Filter 'piper.exe' | Select-Object -First 1
+          if (!$exe) { throw 'Piper executable missing' }
+          Copy-Item $exe.Directory.FullName (Join-Path $pack 'piper') -Recurse
+          $base = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/pt/pt_BR/faber/medium'
+          Fetch "$base/pt_BR-faber-medium.onnx" (Join-Path $pack 'pt_BR-faber-medium.onnx')
+          Fetch "$base/pt_BR-faber-medium.onnx.json" (Join-Path $pack 'pt_BR-faber-medium.onnx.json')
+          Fetch "$base/MODEL_CARD" (Join-Path $pack 'PIPER-MODEL-CARD.txt')
+          Fetch 'https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip' 'vosk.zip'
+          Expand-Archive 'vosk.zip' $pack -Force
+          if (!(Test-Path (Join-Path $pack 'vosk-model-small-pt-0.3/am/final.mdl'))) { throw 'Vosk model missing' }
+          if (!(Test-Path (Join-Path $pack 'piper/piper.exe'))) { throw 'Piper binary missing' }
+          @'
+          Upstream sources and licensing:
+          Piper release: https://github.com/rhasspy/piper/releases/tag/2023.11.14-2
+          Piper source: https://github.com/rhasspy/piper/tree/2023.11.14-2
+          Piper voices: https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/pt/pt_BR/faber/medium
+          Vosk model (Apache 2.0): https://alphacephei.com/vosk/models
+          Vosk source: https://github.com/alphacep/vosk-api
+          Keep upstream license and model-card files. This optional pack is for local educational evaluation.
+          '@ | Set-Content (Join-Path $pack 'UPSTREAM.txt') -Encoding utf8
+          $env:Path = (Join-Path $pack 'piper') + ';' + $env:Path
+          'Olá, sou a Nova.' | & (Join-Path $pack 'piper/piper.exe') --model (Join-Path $pack 'pt_BR-faber-medium.onnx') --output_file (Join-Path $PWD 'voice-test.wav')
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path 'voice-test.wav')) { throw 'Piper smoke test failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-Voice-Pack-PT
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
