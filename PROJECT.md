@@ -62,3 +62,6 @@ Permissão geral persistente para automações locais supervisionadas, incluindo
 
 ## v0.8.12
 Abertura por atalhos instalados no menu Iniciar, protocolos registrados para War Thunder (Steam) e Roblox, fechamento normal pelo nome quando houver janela única, localização automática do Bloco de notas e espera de foco confirmado, seleção de pasta quando necessária, diagnóstico de erros de arquivos e interrupção Vosk inicializada antes da reprodução. Comando direto no chat ou voz: Nova, crie um bloco de notas escrito: TEXTO. Abre nova janela e digita apenas se o alvo puder ser confirmado. Não garante jogos instalados fora dos atalhos, fechamento de processos elevados nem reconhecimento de fala. Compilação e testes pendentes.
+
+## v0.9.0 — Companion inicial
+Correção de criação e abertura de pastas com confirmação do caminho completo. Destinos explícitos: disco por letra, área de trabalho ou documentos. Perfil de personalidade livre e modos adicionais, memória explícita até 50 itens protegidos por DPAPI, comandos lembrar/listar/esquecer e exclusão pelo painel. Até 15 lembranças acompanham a IA quando habilitada. Sem captura ou memorização automática. Avatar avançado e comportamento espontâneo ficam para próximas etapas. Compilação pendente; Android inalterado.
