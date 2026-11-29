@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   voice-pack:
-    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/v0.7.7' || github.ref == 'refs/heads/v0.7.8')
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/voice-pack.yml
   windows:
     runs-on: windows-latest
@@ -30,6 +30,31 @@ jobs:
         with:
           name: Nova-Companion-Windows-x64
           path: out/windows/
+          if-no-files-found: error
+          retention-days: 7
+  complete-windows:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [windows, voice-pack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nova-Companion-Windows-x64
+          path: complete
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nova-Voice-Pack-PT
+          path: complete
+      - run: |
+          test -f complete/NovaCompanion.exe
+          test -f complete/voice-pack/piper/piper.exe
+          test -s complete/voice-pack/pt_BR-faber-medium.onnx
+          test -f complete/voice-pack/vosk-model-small-pt-0.3/am/final.mdl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-Companion-Windows-COMPLETO
+          path: complete/
           if-no-files-found: error
           retention-days: 7
   android:
