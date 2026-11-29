@@ -14,6 +14,52 @@ public partial class MainWindow : Window
     private bool busy;
     private SpeechRecognitionEngine? recognizer;
     private bool listening;
+    private NAudio.Wave.WaveInEvent? recorder;
+    private System.IO.MemoryStream? audioStream;
+    private NAudio.Wave.WaveFileWriter? audioWriter;
+    private readonly System.Windows.Threading.DispatcherTimer recordTimer=new(){Interval=TimeSpan.FromSeconds(30)};
+    private string audioKey="";
+    private string audioLanguage="auto";
+    private bool discardAudio;
+    private void StartWhisper(){
+        if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){MessageBox.Show("Ative a IA online e informe a chave Groq para usar Whisper.");return;}
+        if(MessageBox.Show("Gravar até 30 segundos e enviar o áudio à Groq para transcrição? A gravação não será salva pela Nova.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        audioKey=ApiKey.Password.Trim();audioLanguage=LanguageCode;discardAudio=false;
+        try{
+            speech?.SpeakAsyncCancelAll();
+            audioStream=new System.IO.MemoryStream();
+            recorder=new NAudio.Wave.WaveInEvent{WaveFormat=new NAudio.Wave.WaveFormat(16000,16,1),BufferMilliseconds=100};
+            audioWriter=new NAudio.Wave.WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(audioStream),recorder.WaveFormat);
+            recorder.DataAvailable+=(_,ev)=>{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);};
+            recorder.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>await FinishWhisper(ev.Exception)));
+            recorder.StartRecording();listening=true;Mic.Content="Finalizar";Status.Text="Gravando • até 30 segundos";recordTimer.Start();
+        }catch{discardAudio=true;CleanupAudio();Status.Text="Não consegui acessar o microfone. Confira as permissões do Windows.";}
+    }
+    private void StopRecording(){recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;CleanupAudio();}}
+    private void CleanupAudio(){recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content="Microfone";}
+    private async Task FinishWhisper(Exception? error){
+        if(recorder==null)return;
+        recordTimer.Stop();byte[] bytes=Array.Empty<byte>();var key=audioKey;var lang=audioLanguage;var cancel=discardAudio||closed||error!=null;
+        try{audioWriter?.Dispose();audioWriter=null;if(audioStream!=null)bytes=audioStream.ToArray();}catch{cancel=true;}
+        CleanupAudio();if(closed)return;if(cancel||bytes.Length<3200){Status.Text="Gravação cancelada ou muito curta";return;}
+        if(Online.IsChecked!=true||CloudSpeech.IsChecked!=true){Status.Text="Envio de áudio cancelado";return;}
+        busy=true;Status.Text="Transcrevendo com Whisper...";
+        try{
+            using var req=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post,"https://api.groq.com/openai/v1/audio/transcriptions");
+            req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
+            using var form=new System.Net.Http.MultipartFormDataContent();
+            var file=new System.Net.Http.ByteArrayContent(bytes);file.Headers.ContentType=new System.Net.Http.Headers.MediaTypeHeaderValue("audio/wav");
+            form.Add(file,"file","nova.wav");form.Add(new System.Net.Http.StringContent("whisper-large-v3-turbo"),"model");form.Add(new System.Net.Http.StringContent("json"),"response_format");
+            if(lang!="auto")form.Add(new System.Net.Http.StringContent(lang.Split('-')[0]),"language");
+            req.Content=form;using var res=await http.SendAsync(req);if(closed)return;
+            if((int)res.StatusCode==429){Status.Text="Limite da API atingido • use texto ou modo local";return;}
+            if(!res.IsSuccessStatusCode){Status.Text="Whisper indisponível • HTTP "+(int)res.StatusCode;return;}
+            using var json=System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+            var result=json.RootElement.GetProperty("text").GetString()?.Trim();if(closed)return;
+            if(string.IsNullOrWhiteSpace(result)){Status.Text="Nenhuma fala reconhecida";return;}
+            ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();Status.Text="Revise a transcrição e envie";
+        }catch{if(!closed)Status.Text="Falha na transcrição • use o modo local ou texto";}finally{busy=false;Array.Clear(bytes);}
+    }
     private static readonly string PreferencesPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","settings-v051.json");
     private record Preferences(int Personality,int Language,int Effort,bool Voice,double Rate,double Volume,bool Topmost,string? VoiceName);
     private void LoadPreferences(){try{if(!System.IO.File.Exists(PreferencesPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<Preferences>(System.IO.File.ReadAllText(PreferencesPath));if(p==null)return;Personality.SelectedIndex=Math.Clamp(p.Personality,0,Personality.Items.Count-1);Language.SelectedIndex=Math.Clamp(p.Language,0,Language.Items.Count-1);Intelligence.SelectedIndex=Math.Clamp(p.Effort,0,Intelligence.Items.Count-1);Voice.IsChecked=p.Voice;VoiceRate.Value=p.Rate;VoiceVolume.Value=p.Volume;FloatMode.IsChecked=p.Topmost;if(p.VoiceName!=null&&VoiceChoice.Items.Contains(p.VoiceName))VoiceChoice.SelectedItem=p.VoiceName;}catch{}}
@@ -28,6 +74,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        recordTimer.Tick+=(_,_)=>StopRecording();
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;})); } catch { }
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
@@ -48,6 +95,8 @@ public partial class MainWindow : Window
     private string Effort => (Intelligence.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()??"medium";
     private void Listen(object sender,RoutedEventArgs e){
         if(busy)return;
+        if(recorder!=null){StopRecording();return;}
+        if(!listening&&CloudSpeech.IsChecked==true){StartWhisper();return;}
         try{
             if(listening){recognizer?.RecognizeAsyncCancel();return;}
             if(recognizer!=null&&recognizer.RecognizerInfo.Culture.TwoLetterISOLanguageName!=CultureInfo.GetCultureInfo(SpeechLanguage).TwoLetterISOLanguageName){recognizer.Dispose();recognizer=null;} if(recognizer==null){var culture=CultureInfo.GetCultureInfo(SpeechLanguage);var info=SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.Name==culture.Name)??SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);if(info==null){ShowDictationHelp();return;}
@@ -103,5 +152,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){SavePreferences();closed=true;mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){SavePreferences();closed=true;discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }
