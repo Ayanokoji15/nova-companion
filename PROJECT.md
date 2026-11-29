@@ -30,3 +30,6 @@ Memória visual opcional em RAM: oito observações textuais, quatro últimas co
 
 ## v0.6.7 (Windows)
 Qualidade ajustável de captura (800/1280/1600 px), prévia atualizada somente quando visível, limite compartilhado de 30 consultas visuais por execução e intervalo de 15 segundos, bloqueio após HTTP 429, cancelamento ao revogar permissões, exclusão de consultas de identificação de apps do histórico persistente e revisão de status de fala. Limites locais não garantem cota do provedor. Validação de compilação e desempenho pendentes.
+
+## v0.6.8 Windows
+Diálogo local e nome persistente compartilhado com ativação, clima direto via Open-Meteo para uso educacional não comercial (consentimento de pesquisa online), diagnóstico do catálogo visual, tratamento de HTTP e Retry-After, histórico enviado reduzido a 12 mensagens e limite de saída reduzido. Sem fallback automático pago ou alternativo. Testes pendentes.
