@@ -21,3 +21,6 @@ Identificação opcional do processo em primeiro plano no monitor compartilhado,
 
 ## v0.6.4 (Windows)
 Comparação de amostras de tela em tons de cinza (64 × 36), percentual de pixels com alteração de intensidade >= 24, limiar ajustável de 5–60%, intervalo mínimo de 10 segundos para eventos visuais, registro de até 12 eventos em RAM e transições de aplicativos quando autorizadas. Nenhum envio adicional à IA. Não identifica semanticamente eventos de jogos. Compilação e testes pendentes.
+
+## v0.6.5 (Windows)
+Comentários espontâneos opcionais, autorização separada para envio automático de imagens, limitação de cinco consultas por sessão e intervalo de 1/2/5 minutos. Respostas silenciosas quando não há observação útil; comentários falados opcionais, pausados durante conversa por voz e consultas do usuário. Sem fallback pago. Parar visão revoga autorização. Compilação e testes pendentes.
