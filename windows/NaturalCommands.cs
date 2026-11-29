@@ -10,12 +10,12 @@ public partial class MainWindow {
     }
     private string? NavigateCommand(string text){
         var t=CleanCommand(text);
-        var m=Regex.Match(t,@"^(?:abr[ae]|abrir|mostr[ae]|mostrar|v[aá] para|ir para)\s+(?:as? |os? )?(configura[çc][õo]es|nova vision|vis[aã]o|conversas?|chat|a[çc][õo]es r[aá]pidas)(?: da nova)?$",RegexOptions.IgnoreCase);
+        var m=Regex.Match(t,@"^(?:abr[ae]|abrir|mostr[ae]|mostrar|v[aá] para|ir para)\s+(?:as? |os? )?(configura[çc][õo]es|nova vision|vis[aã]o|conversas?|chat|a[çc][õo]es r[aá]pidas|nova jarvis|jarvis)(?: da nova)?$",RegexOptions.IgnoreCase);
         if(!m.Success)return null;
         var target=m.Groups[1].Value.ToLowerInvariant();
         if(target.StartsWith("configura"))ShowSettings(this,new RoutedEventArgs());
         else if(target=="nova vision"||target.StartsWith("vis"))ShowVision(this,new RoutedEventArgs());
-        else if(target.StartsWith("aç")||target.StartsWith("ac"))ShowActions(this,new RoutedEventArgs());
+        else if(target.StartsWith("aç")||target.StartsWith("ac")||target.EndsWith("jarvis"))ShowActions(this,new RoutedEventArgs());
         else ShowChat(this,new RoutedEventArgs());
         return "Abri "+target+".";
     }
