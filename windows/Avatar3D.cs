@@ -56,7 +56,6 @@ public partial class MainWindow {
             if(closed||session!=avatarSession)return;
             var core=web.CoreWebView2;
             core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.IsStatusBarEnabled=false;
-            core.SetVirtualHostNameToFolderMapping("nova-avatar.local",assets,CoreWebView2HostResourceAccessKind.DenyCors);
             core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
             core.WebResourceRequested+=(_,e)=>{
                 if(Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&uri.Host=="nova-avatar.local"&&uri.Port==443){
@@ -68,7 +67,14 @@ public partial class MainWindow {
                         }catch{e.Response=env.CreateWebResourceResponse(null,404,"Model not available","");}
                         return;
                     }
-                    if(uri.AbsolutePath=="/index.html"||uri.AbsolutePath.StartsWith("/assets/",StringComparison.Ordinal))return;
+                    if(uri.AbsolutePath=="/index.html"||System.Text.RegularExpressions.Regex.IsMatch(uri.AbsolutePath,@"^/assets/[A-Za-z0-9_-][A-Za-z0-9._-]*\.(js|css)$")){
+                        try{
+                            var file=IO.Path.Combine(assets,uri.AbsolutePath.TrimStart('/').Replace('/',IO.Path.DirectorySeparatorChar));
+                            var mime=uri.AbsolutePath.EndsWith(".js",StringComparison.Ordinal)?"text/javascript":uri.AbsolutePath.EndsWith(".css",StringComparison.Ordinal)?"text/css":"text/html; charset=utf-8";
+                            e.Response=env.CreateWebResourceResponse(IO.File.OpenRead(file),200,"OK","Content-Type: "+mime+"\r\nCache-Control: no-store");
+                        }catch{e.Response=env.CreateWebResourceResponse(null,404,"Not found","");}
+                        return;
+                    }
                 }
                 if(e.Request.Uri.StartsWith("blob:",StringComparison.Ordinal)||e.Request.Uri.StartsWith("data:",StringComparison.Ordinal))return;
                 e.Response=env.CreateWebResourceResponse(null,403,"Blocked","");
