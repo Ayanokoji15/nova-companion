@@ -25,13 +25,13 @@ public partial class MainWindow {
         if(localWakeCapture!=null){StopLocalWake();return;}
         if(localLoading||closed||busy||listening||conversation||testCapture!=null)return;
         var path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
-        if(!System.IO.Directory.Exists(path)){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";return;}
+        if(!System.IO.Directory.Exists(path)){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";Status.Text="Pacote Vosk ausente";ShowSettings(this,new RoutedEventArgs());return;}
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){LocalWakeStatus.Text="Reconhecimento local inicial disponível em português.";return;}
         if(MessageBox.Show("Ativar escuta local contínua do microfone? O reconhecimento Vosk não envia áudio à internet. Apenas comandos reconhecidos podem ser encaminhados à IA se ela estiver ativada. Pare pela opção Encerrar voz ou Desativar escuta local.","Nova • escuta local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         localLoading=true;int generation=++localGeneration;LocalWakeStatus.Text="Carregando modelo local...";
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
-            if(closed||generation!=localGeneration){model.Dispose();return;}
+            if(closed||generation!=localGeneration||busy||listening||conversation||testCapture!=null){model.Dispose();if(!closed&&generation==localGeneration)LocalWakeStatus.Text="O microfone ficou ocupado. Tente novamente.";return;}
             localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localAwake=false;previousLocalMode=0;localPending=0;
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=100};localWakeCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
@@ -70,7 +70,7 @@ public partial class MainWindow {
             if(string.IsNullOrWhiteSpace(result)){localAwake=true;localDeadline=Environment.TickCount64+20000;LocalWakeStatus.Text="Escuta local • pode falar";Add(AssistantName,"Sim, pode falar.");_=SpeakVoice("Sim, pode falar.");return;}
         }
         localAwake=false;LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;
-        if(normalized=="encerrar voz"){StopLocalWake();return;}
+        if(NormalizeWake(result)=="encerrar voz"){StopLocalWake();return;}
         ShowChat(this,new RoutedEventArgs());Input.Text=result;discardAudio=false;Submit();
     }
     private void StopLocalWake(){
