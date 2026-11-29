@@ -1,0 +1,84 @@
+using System.Windows;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Globalization;
+using NAudio.Wave;
+namespace NovaCompanion;
+public partial class MainWindow {
+    private WaveInEvent? localWakeCapture;
+    private Vosk.Model? localModel;
+    private Vosk.VoskRecognizer? localRecognizer;
+    private readonly object localLock=new();
+    private readonly System.Windows.Threading.DispatcherTimer localGateTimer=new(){Interval=TimeSpan.FromMilliseconds(80)};
+    private int localMode,previousLocalMode;
+    private bool localLoading,localAwake;
+    private long localDeadline;
+    private int localGeneration,localPending;
+    private void InitLocalWake(){localGateTimer.Tick+=(_,_)=>UpdateLocalGate();}
+    private void UpdateLocalGate(){
+        if(localWakeCapture==null)return;
+        int mode=busy||listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):Environment.TickCount64-voiceEnded<650?0:1;
+        System.Threading.Volatile.Write(ref localMode,mode);
+        if(localAwake&&Environment.TickCount64>localDeadline){localAwake=false;LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;}
+    }
+    private async void StartLocalWake(object sender,RoutedEventArgs e){
+        if(localWakeCapture!=null){StopLocalWake();return;}
+        if(localLoading||closed||busy||listening||conversation||testCapture!=null)return;
+        var path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
+        if(!System.IO.Directory.Exists(path)){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";return;}
+        if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){LocalWakeStatus.Text="Reconhecimento local inicial disponível em português.";return;}
+        if(MessageBox.Show("Ativar escuta local contínua do microfone? O reconhecimento Vosk não envia áudio à internet. Apenas comandos reconhecidos podem ser encaminhados à IA se ela estiver ativada. Pare pela opção Encerrar voz ou Desativar escuta local.","Nova • escuta local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        localLoading=true;int generation=++localGeneration;LocalWakeStatus.Text="Carregando modelo local...";
+        try{
+            var model=await Task.Run(()=>new Vosk.Model(path));
+            if(closed||generation!=localGeneration){model.Dispose();return;}
+            localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localAwake=false;previousLocalMode=0;localPending=0;
+            var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=100};localWakeCapture=capture;
+            capture.DataAvailable+=(_,ev)=>{
+                string? result=null;int mode=System.Threading.Volatile.Read(ref localMode);
+                try{
+                    lock(localLock){
+                        if(!ReferenceEquals(localWakeCapture,capture)||localRecognizer==null)return;
+                        if(mode!=previousLocalMode){localRecognizer.Reset();previousLocalMode=mode;}
+                        if(mode==0||System.Threading.Volatile.Read(ref localPending)!=0)return;
+                        if(localRecognizer.AcceptWaveform(ev.Buffer,ev.BytesRecorded)){
+                            using var doc=JsonDocument.Parse(localRecognizer.Result());
+                            result=doc.RootElement.GetProperty("text").GetString();
+                            if(!string.IsNullOrWhiteSpace(result))System.Threading.Interlocked.Exchange(ref localPending,1);
+                        }
+                    }
+                    if(!string.IsNullOrWhiteSpace(result))Dispatcher.BeginInvoke(new Action(()=>{try{if(generation==localGeneration)HandleLocalSpeech(result,mode);}finally{if(generation==localGeneration)System.Threading.Interlocked.Exchange(ref localPending,0);}}));
+                }catch{Dispatcher.BeginInvoke(new Action(()=>{if(generation==localGeneration){StopLocalWake();LocalWakeStatus.Text="Falha no reconhecimento local.";}}));}
+            };
+            capture.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(localWakeCapture,capture)){StopLocalWake();LocalWakeStatus.Text="Microfone local interrompido.";}}));
+            capture.StartRecording();LocalWakeButton.Content="Desativar escuta local";LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;LocalWakeIndicator.Visibility=Visibility.Visible;UpdateLocalGate();localGateTimer.Start();
+        }catch{StopLocalWake();if(!closed)LocalWakeStatus.Text="Não foi possível iniciar Vosk. Verifique pacote, DLLs e microfone.";}
+        finally{localLoading=false;}
+    }
+    private static string NormalizeWake(string text)=>string.Concat(text.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant().Trim();
+    private void HandleLocalSpeech(string result,int mode){
+        if(closed||localWakeCapture==null||busy||listening)return;
+        var normalized=NormalizeWake(result);
+        if(mode==2){if(awaitingSpeech&&HeadsetInterrupt.IsChecked==true&&(normalized is "pare" or "pare de falar" or "silencio")){InterruptVoice(this,new RoutedEventArgs());localAwake=true;localDeadline=Environment.TickCount64+15000;LocalWakeStatus.Text="Escuta local • pode falar";}return;}
+        if(awaitingSpeech||Environment.TickCount64-voiceEnded<650)return;
+        var name=NormalizeWake(AssistantName);
+        if(!localAwake){
+            var match=Regex.Match(normalized,@"^(?:ei\s+|ola\s+)?"+Regex.Escape(name)+@"(?:\s+|$)");
+            if(!match.Success)return;
+            // Vosk emits unpunctuated text. Keep the original text for the command when possible.
+            result=string.Join(" ",result.Split(' ',StringSplitOptions.RemoveEmptyEntries).Skip(match.Value.Split(' ',StringSplitOptions.RemoveEmptyEntries).Length));
+            if(string.IsNullOrWhiteSpace(result)){localAwake=true;localDeadline=Environment.TickCount64+20000;LocalWakeStatus.Text="Escuta local • pode falar";Add(AssistantName,"Sim, pode falar.");_=SpeakVoice("Sim, pode falar.");return;}
+        }
+        localAwake=false;LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;
+        if(normalized=="encerrar voz"){StopLocalWake();return;}
+        ShowChat(this,new RoutedEventArgs());Input.Text=result;discardAudio=false;Submit();
+    }
+    private void StopLocalWake(){
+        localGeneration++;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);localAwake=false;
+        WaveInEvent? capture;lock(localLock){capture=localWakeCapture;localWakeCapture=null;try{localRecognizer?.Dispose();}catch{}localRecognizer=null;try{localModel?.Dispose();}catch{}localModel=null;}
+        try{capture?.StopRecording();}catch{}try{capture?.Dispose();}catch{}
+        if(LocalWakeButton!=null)LocalWakeButton.Content="Iniciar escuta local";
+        if(LocalWakeStatus!=null)LocalWakeStatus.Text="Escuta local desativada.";
+        if(LocalWakeIndicator!=null)LocalWakeIndicator.Visibility=Visibility.Collapsed;
+    }
+}
