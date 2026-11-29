@@ -11,37 +11,51 @@ import java.util.Date
 class MainActivity:Activity(){
  private var tts:TextToSpeech?=null
  private var ready=false
+ private val messages=mutableListOf<Pair<String,String>>()
+ private lateinit var memory:CheckBox
+ private lateinit var personality:Spinner
+ private fun saveMemory(){if(!memory.isChecked)return;runCatching{val arr=org.json.JSONArray();messages.takeLast(100).forEach{arr.put(org.json.JSONObject().put("role",it.first).put("content",it.second))};openFileOutput("history-v03.json",MODE_PRIVATE).bufferedWriter().use{it.write(arr.toString())}}}
+ private fun restoreMemory(){runCatching{val arr=org.json.JSONArray(openFileInput("history-v03.json").bufferedReader().use{it.readText()});for(i in maxOf(0,arr.length()-100) until arr.length()){val obj=arr.getJSONObject(i);val role=obj.getString("role");if(role=="user"||role=="assistant"){val content=obj.getString("content");messages.add(role to content);add(if(role=="user")"Você" else "Nova",content)}};memory.isChecked=true}}
  private lateinit var chat:TextView
  private lateinit var scroll:ScrollView
  private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
  override fun onCreate(savedInstanceState:Bundle?){
  super.onCreate(savedInstanceState)
  val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(24),dp(20),dp(16));setBackgroundColor(Color.rgb(13,16,27))}
- root.addView(TextView(this).apply{text="N  •  NOVA COMPANION";textSize=25f;setTextColor(Color.WHITE)})
- root.addView(TextView(this).apply{text="Assistente híbrido • v0.2";setTextColor(0xffa9abc8.toInt());textSize=15f})
+ root.addView(TextView(this).apply{text="NOVA COMPANION";textSize=25f;setTextColor(Color.WHITE)})
+ root.addView(TextView(this).apply{text="Assistente híbrido • v0.3";setTextColor(0xffa9abc8.toInt());textSize=15f})
+ val avatar=NovaAvatar(this);root.addView(avatar,LinearLayout.LayoutParams(-1,dp(132)))
  scroll=ScrollView(this)
  chat=TextView(this).apply{setTextColor(0xffe7e8f5.toInt());textSize=17f;setPadding(dp(14),dp(14),dp(14),dp(14))}
  scroll.addView(chat);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
  val voice=CheckBox(this).apply{text="Responder com voz";isChecked=true;setTextColor(Color.WHITE)}
  root.addView(voice)
- val online=CheckBox(this).apply{text="Permitir IA online (envia mensagem ao Groq)";setTextColor(Color.WHITE)};root.addView(online)
- val key=EditText(this).apply{hint="Chave Groq (não salva)";inputType=129;setSingleLine(true);setTextColor(Color.WHITE);setHintTextColor(0xffa9abc8.toInt())};root.addView(key)
+ val settings=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;visibility=View.GONE}
+ val settingsButton=Button(this).apply{text="Configurações"};root.addView(settingsButton);root.addView(settings);settingsButton.setOnClickListener{settings.visibility=if(settings.visibility==View.VISIBLE)View.GONE else View.VISIBLE}
+ val online=CheckBox(this).apply{text="Permitir IA online (envia mensagem ao Groq)";setTextColor(Color.WHITE)};settings.addView(online)
+ val key=EditText(this).apply{hint="Chave Groq (não salva)";inputType=129;isSaveEnabled=false;setSingleLine(true);setTextColor(Color.WHITE);setHintTextColor(0xffa9abc8.toInt())};settings.addView(key)
+ memory=CheckBox(this).apply{text="Salvar histórico local (sem criptografia)";setTextColor(Color.WHITE)};settings.addView(memory)
+ personality=Spinner(this);personality.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,listOf("Amigável","Profissional","Descontraída"));settings.addView(personality)
+ val clear=Button(this).apply{text="Limpar memória"};settings.addView(clear);clear.setOnClickListener{android.app.AlertDialog.Builder(this).setMessage("Apagar conversa e histórico local?").setPositiveButton("Apagar"){_,_->messages.clear();chat.text="";deleteFile("history-v03.json")}.setNegativeButton("Cancelar",null).show()}
  val status=TextView(this).apply{text="Offline";setTextColor(0xffa9abc8.toInt())};root.addView(status)
  val input=EditText(this).apply{hint="Digite um comando";setTextColor(Color.WHITE);setHintTextColor(0xffa9abc8.toInt());setSingleLine(true);filters=arrayOf(android.text.InputFilter.LengthFilter(500))}
  val button=Button(this).apply{text="Enviar";setBackgroundColor(0xff6657d9.toInt());setTextColor(Color.WHITE)}
  val row=LinearLayout(this);row.addView(input,LinearLayout.LayoutParams(0,-2,1f));row.addView(button);root.addView(row)
  setContentView(root)
  tts=TextToSpeech(this){status->if(status==TextToSpeech.SUCCESS){val engine=tts;val selected=engine?.voices?.firstOrNull{it.locale.language=="pt"&&!it.isNetworkConnectionRequired};if(selected!=null){engine?.voice=selected;ready=true}}}
- add("Nova","Olá! Digite ajuda para ver os comandos offline.")
- button.setOnClickListener{val q=input.text.toString().trim();if(q.isNotEmpty()){input.text.clear();add("Você",q);val reply=respond(q);fun finishAnswer(answer:String){if(isDestroyed||isFinishing)return;add("Nova",answer);if(voice.isChecked){if(ready)tts?.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"nova") else add("Sistema","Voz offline em português indisponível.")};button.isEnabled=true};if(reply.startsWith("Comando não reconhecido")&&online.isChecked&&key.text.isNotBlank()){val token=key.text.toString().trim();button.isEnabled=false;status.text="Consultando IA...";Thread{val answer=runCatching{askOnline(q,token)}.getOrNull();runOnUiThread{if(!isDestroyed&&!isFinishing){status.text=if(answer!=null)"Online" else "Offline • IA indisponível";finishAnswer(answer?:reply)}}}.start()}else{status.text="Offline • comando local";finishAnswer(reply)}}}
+ add("Nova","Olá! Sou a Nova. Digite ajuda para ver os comandos offline.")
+ if(getFileStreamPath("history-v03.json").exists())android.app.AlertDialog.Builder(this).setMessage("Restaurar histórico local?").setPositiveButton("Restaurar"){_,_->restoreMemory()}.setNegativeButton("Não",null).show()
+ button.setOnClickListener{val q=input.text.toString().trim();if(q.isNotEmpty()){input.text.clear();add("Você",q);messages.add("user" to q);val reply=respond(q);fun finishAnswer(answer:String){if(isDestroyed||isFinishing)return;add("Nova",answer);messages.add("assistant" to answer);while(messages.size>100)messages.removeAt(0);saveMemory();if(voice.isChecked){if(ready)tts?.speak(answer,TextToSpeech.QUEUE_FLUSH,null,"nova") else add("Sistema","Voz offline em português indisponível.")};button.isEnabled=true;clear.isEnabled=true};if(reply.startsWith("Comando não reconhecido")&&online.isChecked&&key.text.isNotBlank()){val token=key.text.toString().trim();val context=messages.takeLast(12).toList();val style=personality.selectedItem.toString();button.isEnabled=false;clear.isEnabled=false;status.text="Consultando IA...";Thread{val answer=runCatching{askOnline(context,token,style)}.getOrNull();runOnUiThread{if(!isDestroyed&&!isFinishing){status.text=if(answer!=null)"Online" else "Offline • IA indisponível";finishAnswer(answer?:reply)}}}.start()}else{status.text="Offline • comando local";finishAnswer(reply)}}}
  }
  private fun add(who:String,msg:String){chat.append("$who: $msg\n\n");scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}}
  private fun respond(input:String):String{
- val q=input.lowercase(Locale.ROOT).trim()
+ val q=input.lowercase(Locale.ROOT).trim().trimEnd('?','!','.')
  return when {
+ q in listOf("oi","ola","olá","bom dia","boa tarde","boa noite")->"Olá! Que bom conversar com você. Como posso ajudar?"
+ q in listOf("tudo bem","como vai")->"Estou pronta para ajudar! E você?"
  q=="ajuda"->"Comandos: hora, data, calc 2+3."
- q=="hora"||q=="que horas são?"->"Agora são "+SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date())
- q=="data"->"Hoje é "+SimpleDateFormat("dd/MM/yyyy",Locale.getDefault()).format(Date())
+ q in listOf("hora","que horas são","que hora é","qual é a hora","horário")->"Agora são "+SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date())
+ q in listOf("data","que dia é hoje","que dia é esse","qual é a data","que dia é")->"Hoje é "+SimpleDateFormat("dd/MM/yyyy",Locale.getDefault()).format(Date())
  q.startsWith("calc ")->calculate(q.substring(5))
  else->"Comando não reconhecido no modo offline. Digite ajuda."
  }}
@@ -53,10 +67,10 @@ class MainActivity:Activity(){
  val r=when(op){"+"->a+b;"-"->a-b;"*"->a*b;else->a/b}
  return if(r.isFinite())r.toString().removeSuffix(".0").replace('.',',') else "Resultado fora do limite."
  }
- private fun askOnline(text:String,key:String):String{
+ private fun askOnline(context:List<Pair<String,String>>,key:String,style:String):String{
  val connection=java.net.URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as javax.net.ssl.HttpsURLConnection
  try{connection.requestMethod="POST";connection.connectTimeout=15000;connection.readTimeout=25000;connection.instanceFollowRedirects=false;connection.doOutput=true;connection.setRequestProperty("Authorization","Bearer "+key);connection.setRequestProperty("Content-Type","application/json")
- val messages=org.json.JSONArray().put(org.json.JSONObject().put("role","system").put("content","Você é Nova, uma assistente amigável. Responda brevemente em português. Não alegue executar ações no dispositivo.")).put(org.json.JSONObject().put("role","user").put("content",text))
+ val messages=org.json.JSONArray().put(org.json.JSONObject().put("role","system").put("content","Você é Nova. Estilo: $style. Data e hora local: "+SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z",Locale.ROOT).format(Date())+". Responda em português. Não alegue executar ações no dispositivo."));context.forEach{messages.put(org.json.JSONObject().put("role",it.first).put("content",it.second))}
  val body=org.json.JSONObject().put("model","openai/gpt-oss-120b").put("messages",messages).put("max_completion_tokens",1024)
  connection.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}
  if(connection.responseCode!=200)throw java.io.IOException("IA indisponível")
