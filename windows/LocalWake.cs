@@ -17,7 +17,7 @@ public partial class MainWindow {
     private void InitLocalWake(){localGateTimer.Tick+=(_,_)=>UpdateLocalGate();}
     private void UpdateLocalGate(){
         if(localWakeCapture==null)return;
-        int mode=busy||listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):Environment.TickCount64-voiceEnded<650?0:1;
+        int mode=listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):busy||Environment.TickCount64-voiceEnded<650?0:1;
         System.Threading.Volatile.Write(ref localMode,mode);
         if(localAwake&&Environment.TickCount64>localDeadline){localAwake=false;LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;}
     }
@@ -32,20 +32,21 @@ public partial class MainWindow {
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
             if(closed||generation!=localGeneration||busy||listening||conversation||testCapture!=null){model.Dispose();if(!closed&&generation==localGeneration)LocalWakeStatus.Text="O microfone ficou ocupado. Tente novamente.";return;}
-            localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localAwake=false;previousLocalMode=0;localPending=0;
+            localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f,StopGrammar);localAwake=false;previousLocalMode=0;localPending=0;
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=100};localWakeCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
                 string? result=null;int mode=System.Threading.Volatile.Read(ref localMode);
                 try{
                     lock(localLock){
                         if(!ReferenceEquals(localWakeCapture,capture)||localRecognizer==null)return;
-                        if(mode!=previousLocalMode){localRecognizer.Reset();previousLocalMode=mode;}
+                        if(mode!=previousLocalMode){localRecognizer.Reset();localStopRecognizer?.Reset();previousLocalMode=mode;}
                         if(mode==0||System.Threading.Volatile.Read(ref localPending)!=0)return;
-                        if(localRecognizer.AcceptWaveform(ev.Buffer,ev.BytesRecorded)){
+                        if(mode==2){if(localStopRecognizer!=null){var stop=ReadStopWord(localStopRecognizer,ev.Buffer,ev.BytesRecorded);if(IsStopWord(stop)){result=stop;localStopRecognizer.Reset();System.Threading.Interlocked.Exchange(ref localPending,1);}}}
+                        else if(localRecognizer.AcceptWaveform(ev.Buffer,ev.BytesRecorded)){
                             using var doc=JsonDocument.Parse(localRecognizer.Result());
                             result=doc.RootElement.GetProperty("text").GetString();
                             if(!string.IsNullOrWhiteSpace(result))System.Threading.Interlocked.Exchange(ref localPending,1);
-                        }else if(mode==2){using var doc=JsonDocument.Parse(localRecognizer.PartialResult());var partial=NormalizeWake(doc.RootElement.GetProperty("partial").GetString()??"");if(partial is "pare" or "pare de falar" or "silencio"){result=partial;localRecognizer.Reset();System.Threading.Interlocked.Exchange(ref localPending,1);}}
+                        }
                     }
                     if(!string.IsNullOrWhiteSpace(result))Dispatcher.BeginInvoke(new Action(()=>{try{if(generation==localGeneration)HandleLocalSpeech(result,mode);}finally{if(generation==localGeneration)System.Threading.Interlocked.Exchange(ref localPending,0);}}));
                 }catch{Dispatcher.BeginInvoke(new Action(()=>{if(generation==localGeneration){StopLocalWake();LocalWakeStatus.Text="Falha no reconhecimento local.";}}));}
@@ -57,10 +58,10 @@ public partial class MainWindow {
     }
     private static string NormalizeWake(string text)=>string.Concat(text.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant().Trim();
     private void HandleLocalSpeech(string result,int mode){
-        if(closed||localWakeCapture==null||busy||listening)return;
+        if(closed||localWakeCapture==null||listening)return;
         var normalized=NormalizeWake(result);
         if(mode==2){if(awaitingSpeech&&HeadsetInterrupt.IsChecked==true&&(normalized is "pare" or "pare de falar" or "silencio")){InterruptVoice(this,new RoutedEventArgs());localAwake=true;localDeadline=Environment.TickCount64+15000;LocalWakeStatus.Text="Escuta local • pode falar";}return;}
-        if(awaitingSpeech||Environment.TickCount64-voiceEnded<650)return;
+        if(busy||awaitingSpeech||Environment.TickCount64-voiceEnded<650)return;
         var name=NormalizeWake(AssistantName);
         if(!localAwake){
             var match=Regex.Match(normalized,@"^(?:ei\s+|ola\s+)?"+Regex.Escape(name)+@"(?:\s+|$)");
@@ -75,7 +76,7 @@ public partial class MainWindow {
     }
     private void StopLocalWake(){
         localGeneration++;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);localAwake=false;
-        WaveInEvent? capture;lock(localLock){capture=localWakeCapture;localWakeCapture=null;try{localRecognizer?.Dispose();}catch{}localRecognizer=null;try{localModel?.Dispose();}catch{}localModel=null;}
+        WaveInEvent? capture;lock(localLock){capture=localWakeCapture;localWakeCapture=null;try{localRecognizer?.Dispose();}catch{}localRecognizer=null;try{localStopRecognizer?.Dispose();}catch{}localStopRecognizer=null;try{localModel?.Dispose();}catch{}localModel=null;}
         try{capture?.StopRecording();}catch{}try{capture?.Dispose();}catch{}
         if(LocalWakeButton!=null)LocalWakeButton.Content="Iniciar escuta local";
         if(LocalWakeStatus!=null)LocalWakeStatus.Text="Escuta local desativada.";
