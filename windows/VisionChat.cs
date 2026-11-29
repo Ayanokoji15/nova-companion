@@ -7,7 +7,7 @@ public partial class MainWindow {
     private DateTimeOffset lastChatVisionRequest=DateTimeOffset.MinValue;
     private void ChangeChatVision(object sender,RoutedEventArgs e){
         if(VisionChatPermission==null)return;
-        if(VisionChatPermission.IsChecked!=true){chatVisionAllowed=false;visionCancel?.Cancel();return;}
+        if(VisionChatPermission.IsChecked!=true){chatVisionAllowed=false;StopProactive();visionCancel?.Cancel();return;}
         if(!liveVision||VisionFree.IsChecked!=true||Online.IsChecked!=true){
             VisionChatPermission.IsChecked=false;
             VisionState.Text="Inicie a visão contínua, confirme o plano gratuito e ative a IA online.";
