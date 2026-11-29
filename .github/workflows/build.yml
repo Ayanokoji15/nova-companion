@@ -1,6 +1,19 @@
 name: Build Nova Companion
 on:
   workflow_dispatch:
+    inputs:
+      complete:
+        description: 'Pacote completo com voz e avatar (download maior)'
+        type: boolean
+        default: false
+      avatar_pack:
+        description: 'Gerar pacote separado do avatar padrão'
+        type: boolean
+        default: true
+      lite:
+        description: 'Gerar aplicativo leve (requer .NET 10 Desktop Runtime instalado)'
+        type: boolean
+        default: false
   push:
     paths:
       - 'windows/**'
@@ -13,8 +26,29 @@ concurrency:
   cancel-in-progress: true
 jobs:
   voice-pack:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.complete
     uses: ./.github/workflows/voice-pack.yml
+  avatar-pack:
+    if: github.event_name == 'workflow_dispatch' && (inputs.avatar_pack || inputs.complete)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and validate licensed VRM
+        run: |
+          mkdir -p out/avatar-pack
+          curl --fail --location --retry 2 --max-time 90 --max-filesize 104857600 https://vtubeme.com/media/free/nova/model.vrm -o out/avatar-pack/model.vrm
+          python3 windows/avatar3d/validate_model.py out/avatar-pack/model.vrm
+          cp windows/avatar3d/AVATAR-LICENSE.txt out/avatar-pack/LICENSE.txt
+          (cd out/avatar-pack && sha256sum model.vrm > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-Avatar-Pack
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -32,30 +66,55 @@ jobs:
         working-directory: windows/avatar3d
         run: |
           npm install --ignore-scripts --no-audit --no-fund
+          node --check src.js
           npm run build
+          node collect-licenses.js
           if (!(Test-Path dist/index.html)) { throw 'Avatar renderer missing' }
       - run: dotnet publish windows/NovaCompanion.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/windows
+      - name: Verify application package
+        shell: pwsh
+        run: |
+          if (!(Test-Path out/windows/NovaCompanion.exe)) { throw 'Executable missing' }
+          if (!(Test-Path out/windows/avatar3d/index.html)) { throw 'Renderer missing' }
+          Copy-Item windows/UPDATE-README.txt out/windows/LEIA-ME.txt
+          Get-ChildItem out/windows -File -Recurse | Measure-Object Length -Sum
       - uses: actions/upload-artifact@v4
         with:
-          name: Nova-Companion-Windows-x64
+          name: Nova-Update-Windows-x64
           path: out/windows/
           if-no-files-found: error
           retention-days: 7
+      - name: Publish optional lightweight build
+        if: github.event_name == 'workflow_dispatch' && inputs.lite
+        run: dotnet publish windows/NovaCompanion.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=false -o out/lite
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.lite
+        with:
+          name: Nova-Update-Lite-Requer-DotNet10
+          path: out/lite/
+          if-no-files-found: error
+          retention-days: 7
   complete-windows:
-    if: github.event_name == 'workflow_dispatch'
-    needs: [windows, voice-pack]
+    if: github.event_name == 'workflow_dispatch' && inputs.complete
+    needs: [windows, voice-pack, avatar-pack]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Nova-Companion-Windows-x64
+          name: Nova-Update-Windows-x64
           path: complete
       - uses: actions/download-artifact@v4
         with:
           name: Nova-Voice-Pack-PT
           path: complete
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nova-Avatar-Pack
+          path: complete
       - run: |
+          test -s complete/avatar-pack/model.vrm
+          test -f complete/avatar-pack/LICENSE.txt
           test -f complete/NovaCompanion.exe
           test -f complete/avatar3d/index.html
           test -f complete/voice-pack/piper/piper.exe
