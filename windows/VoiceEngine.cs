@@ -59,7 +59,7 @@ public partial class MainWindow {
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
         catch{if(!closed&&generation==voiceGeneration)Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");}
-        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":Online.IsChecked==true?"IA online habilitada":"Offline • pronta";if(conversation)resumeTimer.Start();}}}
+        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){
         using var synth=new SpeechSynthesizer();using var stream=new System.IO.MemoryStream();
