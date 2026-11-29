@@ -17,33 +17,42 @@ public partial class MainWindow : Window
     private NAudio.Wave.WaveInEvent? recorder;
     private System.IO.MemoryStream? audioStream;
     private NAudio.Wave.WaveFileWriter? audioWriter;
-    private readonly System.Windows.Threading.DispatcherTimer recordTimer=new(){Interval=TimeSpan.FromSeconds(30)};
+    private readonly System.Windows.Threading.DispatcherTimer recordTimer=new(){Interval=TimeSpan.FromSeconds(120)};
     private string audioKey="";
     private string audioLanguage="auto";
     private bool discardAudio;
-    private void StartWhisper(){
+    private bool conversation;
+    private bool heardSpeech;
+    private long lastSound;
+    private long startedAt;
+    private bool finishing;
+    private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
+    private void EndConversation(object sender,RoutedEventArgs e){conversation=false;discardAudio=true;if(recorder!=null)StopRecording();StopVoice(sender,e);}
+    private void ResumeConversation(){if(conversation&&!closed&&!busy&&!listening&&HandsFree.IsChecked==true&&Online.IsChecked==true&&CloudSpeech.IsChecked==true&&Voice.IsChecked==true)StartWhisper(true);else conversation=false;}
+
+    private void StartWhisper(bool resume=false){
         if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){MessageBox.Show("Ative a IA online e informe a chave Groq para usar Whisper.");return;}
-        if(MessageBox.Show("Gravar até 30 segundos e enviar o áudio à Groq para transcrição? A gravação não será salva pela Nova.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        audioKey=ApiKey.Password.Trim();audioLanguage=LanguageCode;discardAudio=false;
+        if(!resume){if(MessageBox.Show("Gravar até 120 segundos por turno e enviar áudio à Groq? Se conversa contínua estiver marcada, o microfone será reativado após cada resposta até você encerrar.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;conversation=HandsFree.IsChecked==true&&Voice.IsChecked==true;}
+        audioKey=ApiKey.Password.Trim();audioLanguage=LanguageCode;discardAudio=false;finishing=false;heardSpeech=false;startedAt=lastSound=Environment.TickCount64;
         try{
             speech?.SpeakAsyncCancelAll();
             audioStream=new System.IO.MemoryStream();
             recorder=new NAudio.Wave.WaveInEvent{WaveFormat=new NAudio.Wave.WaveFormat(16000,16,1),BufferMilliseconds=100};
             audioWriter=new NAudio.Wave.WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(audioStream),recorder.WaveFormat);
-            recorder.DataAvailable+=(_,ev)=>{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);};
+            recorder.DataAvailable+=(_,ev)=>{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);for(int i=0;i+1<ev.BytesRecorded;i+=2){if(Math.Abs((int)BitConverter.ToInt16(ev.Buffer,i))>700){System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);System.Threading.Volatile.Write(ref heardSpeech,true);break;}}};
             recorder.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>await FinishWhisper(ev.Exception)));
-            recorder.StartRecording();listening=true;Mic.Content="Finalizar";Status.Text="Gravando • até 30 segundos";recordTimer.Start();
+            recorder.StartRecording();listening=true;Mic.Content="Finalizar";Status.Text="Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();
         }catch{discardAudio=true;CleanupAudio();Status.Text="Não consegui acessar o microfone. Confira as permissões do Windows.";}
     }
-    private void StopRecording(){recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;CleanupAudio();}}
-    private void CleanupAudio(){recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content="Microfone";}
+    private void StopRecording(){if(finishing)return;finishing=true;silenceTimer.Stop();recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;CleanupAudio();}}
+    private void CleanupAudio(){silenceTimer.Stop();recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content="Microfone";}
     private async Task FinishWhisper(Exception? error){
         if(recorder==null)return;
         recordTimer.Stop();byte[] bytes=Array.Empty<byte>();var key=audioKey;var lang=audioLanguage;var cancel=discardAudio||closed||error!=null;
         try{audioWriter?.Dispose();audioWriter=null;if(audioStream!=null)bytes=audioStream.ToArray();}catch{cancel=true;}
-        CleanupAudio();if(closed)return;if(cancel||bytes.Length<3200){Status.Text="Gravação cancelada ou muito curta";return;}
+        CleanupAudio();if(closed)return;if(cancel||bytes.Length<3200||!heardSpeech){conversation=false;Status.Text="Gravação cancelada ou sem fala";return;}
         if(Online.IsChecked!=true||CloudSpeech.IsChecked!=true){Status.Text="Envio de áudio cancelado";return;}
-        busy=true;Status.Text="Transcrevendo com Whisper...";
+        busy=true;bool submitted=false;Status.Text="Transcrevendo com Whisper...";
         try{
             using var req=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post,"https://api.groq.com/openai/v1/audio/transcriptions");
             req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
@@ -57,8 +66,8 @@ public partial class MainWindow : Window
             using var json=System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
             var result=json.RootElement.GetProperty("text").GetString()?.Trim();if(closed)return;
             if(string.IsNullOrWhiteSpace(result)){Status.Text="Nenhuma fala reconhecida";return;}
-            ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();Status.Text="Revise a transcrição e envie";
-        }catch{if(!closed)Status.Text="Falha na transcrição • use o modo local ou texto";}finally{busy=false;Array.Clear(bytes);}
+            ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();Status.Text="Revise a transcrição e envie";if(AutoSendVoice.IsChecked==true||conversation){busy=false;submitted=true;Submit();}
+        }catch{if(!closed)Status.Text="Falha na transcrição • use o modo local ou texto";}finally{if(!submitted){busy=false;conversation=false;}Array.Clear(bytes);}
     }
     private static readonly string PreferencesPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","settings-v051.json");
     private record Preferences(int Personality,int Language,int Effort,bool Voice,double Rate,double Volume,bool Topmost,string? VoiceName);
@@ -74,8 +83,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        recordTimer.Tick+=(_,_)=>StopRecording();
-        try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;})); } catch { }
+        recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>1800&&(conversation||AutoSendVoice.IsChecked==true))StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>15000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
+        try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(conversation)ResumeConversation();})); } catch { }
         mouthTimer.Tick+=(_,_)=>Mouth.Visibility=Mouth.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
         LoadPreferences();
@@ -117,11 +126,11 @@ public partial class MainWindow : Window
     private void ClearMemory(object sender,RoutedEventArgs e){if(busy)return;if(MessageBox.Show("Apagar conversa e histórico salvo?","Nova",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;messages.Clear();Chat.Document.Blocks.Clear();try{System.IO.File.Delete(HistoryPath);}catch{Status.Text="Não foi possível apagar o arquivo";return;}Status.Text="Memória apagada";}
     private void Send(object sender,RoutedEventArgs e)=>Submit();
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;Submit();}}
-    private async void Submit(){var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;busy=true;Input.Clear();Add("Você",text);messages.Add(new("user",text));try{var answer=Respond(text);if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){Status.Text="Consultando IA...";try{answer=await AskOnline(ApiKey.Password);if(closed)return;Status.Text="Online";}catch(Exception ex){Status.Text=ex.Message=="Cota ou limite atingido"?"Offline • limite da API atingido":"Offline • IA indisponível";answer="Não consegui consultar a IA. Os comandos locais continuam disponíveis; digite ajuda.";}}else Status.Text="Offline • comando local";if(closed)return;Add("Nova",answer);messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();if(Voice.IsChecked==true)try{speech?.SpeakAsyncCancelAll();if(speech!=null){var culture=CultureInfo.GetCultureInfo(SpeechLanguage);var voices=speech.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName).ToList();var selected=voices.FirstOrDefault(v=>v.VoiceInfo.Name==VoiceChoice.SelectedItem as string)??voices.FirstOrDefault();if(selected==null){Add("Sistema","Voz indisponível para "+SpeechLanguage);return;}speech.SelectVoice(selected.VoiceInfo.Name);speech.Rate=(int)VoiceRate.Value;speech.Volume=(int)VoiceVolume.Value;speech.SpeakAsync(answer.Replace("**",""));}}catch{Add("Sistema","Voz indisponível neste dispositivo.");}}finally{busy=false;}}
+    private async void Submit(){var text=Input.Text.Trim();if(text.Length==0||busy||listening)return;busy=true;Input.Clear();Add("Você",text);messages.Add(new("user",text));try{var answer=Respond(text);if(answer.StartsWith("Comando não reconhecido")&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){Status.Text="Consultando IA...";try{answer=await AskOnline(ApiKey.Password);if(closed)return;Status.Text="Online";}catch(Exception ex){Status.Text=ex.Message=="Cota ou limite atingido"?"Offline • limite da API atingido":"Offline • IA indisponível";answer="Não consegui consultar a IA. Os comandos locais continuam disponíveis; digite ajuda.";}}else Status.Text="Offline • comando local";if(closed)return;Add("Nova",answer);messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();if(Voice.IsChecked==true)try{speech?.SpeakAsyncCancelAll();if(speech!=null){var culture=CultureInfo.GetCultureInfo(SpeechLanguage);var voices=speech.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName).ToList();var selected=voices.FirstOrDefault(v=>v.VoiceInfo.Name==VoiceChoice.SelectedItem as string)??voices.FirstOrDefault();if(selected==null){conversation=false;Add("Sistema","Voz indisponível para "+SpeechLanguage);return;}speech.SelectVoice(selected.VoiceInfo.Name);speech.Rate=(int)VoiceRate.Value;speech.Volume=(int)VoiceVolume.Value;speech.SpeakAsync(answer.Replace("**",""));}}catch{conversation=false;Add("Sistema","Voz indisponível neste dispositivo.");}}finally{busy=false;if(speech==null||Voice.IsChecked!=true)conversation=false;}}
     private async Task<string> AskOnline(string key){
         using var req=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post,"https://api.groq.com/openai/v1/chat/completions");
         req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key.Trim());
-        req.Content=System.Net.Http.Json.JsonContent.Create(new {model="openai/gpt-oss-120b",messages=new[]{new Message("system","Você é Nova. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Idioma: "+(LanguageCode=="auto"?"responda no idioma da mensagem mais recente":LanguageCode)+". Adapte a extensão à solicitação, confira cálculos e código, admita incertezas e nunca invente acesso à internet ou ações. Data e horário local do dispositivo: "+DateTimeOffset.Now.ToString("O")+". Não alegue executar ações no dispositivo.")}.Concat(messages.TakeLast(30)).ToArray(),max_completion_tokens=Effort=="high"?8192:Effort=="low"?2048:4096,reasoning_effort=Effort,include_reasoning=false});
+        req.Content=System.Net.Http.Json.JsonContent.Create(new {model="openai/gpt-oss-120b",messages=new[]{new Message("system","Você é Nova. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Idioma: "+(LanguageCode=="auto"?"responda no idioma da mensagem mais recente":LanguageCode)+". Em conversas por voz, seja natural, use frases curtas, faça perguntas relevantes quando apropriado, evite listas longas. Adapte a extensão à solicitação, confira cálculos e código, admita incertezas e nunca invente acesso à internet ou ações. Data e horário local do dispositivo: "+DateTimeOffset.Now.ToString("O")+". Não alegue executar ações no dispositivo.")}.Concat(messages.TakeLast(30)).ToArray(),max_completion_tokens=Effort=="high"?8192:Effort=="low"?2048:4096,reasoning_effort=Effort,include_reasoning=false});
         using var response=await http.SendAsync(req);if((int)response.StatusCode==429)throw new InvalidOperationException("Cota ou limite atingido");response.EnsureSuccessStatusCode();
         using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var choice=json.RootElement.GetProperty("choices")[0];var answer=choice.GetProperty("message").GetProperty("content").GetString();if(string.IsNullOrWhiteSpace(answer))throw new InvalidOperationException("Resposta vazia");return choice.TryGetProperty("finish_reason",out var finish)&&finish.GetString()=="length"?answer+"\n[Resposta interrompida pelo limite de tokens.]":answer;
