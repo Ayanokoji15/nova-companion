@@ -45,7 +45,7 @@ public partial class MainWindow {
                             using var doc=JsonDocument.Parse(localRecognizer.Result());
                             result=doc.RootElement.GetProperty("text").GetString();
                             if(!string.IsNullOrWhiteSpace(result))System.Threading.Interlocked.Exchange(ref localPending,1);
-                        }
+                        }else if(mode==2){using var doc=JsonDocument.Parse(localRecognizer.PartialResult());var partial=NormalizeWake(doc.RootElement.GetProperty("partial").GetString()??"");if(partial is "pare" or "pare de falar" or "silencio"){result=partial;localRecognizer.Reset();System.Threading.Interlocked.Exchange(ref localPending,1);}}
                     }
                     if(!string.IsNullOrWhiteSpace(result))Dispatcher.BeginInvoke(new Action(()=>{try{if(generation==localGeneration)HandleLocalSpeech(result,mode);}finally{if(generation==localGeneration)System.Threading.Interlocked.Exchange(ref localPending,0);}}));
                 }catch{Dispatcher.BeginInvoke(new Action(()=>{if(generation==localGeneration){StopLocalWake();LocalWakeStatus.Text="Falha no reconhecimento local.";}}));}
