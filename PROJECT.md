@@ -45,3 +45,6 @@ Preserva v0.6.10; Piper portátil 2023.11.14-2 com voz pt_BR-faber-medium (model
 
 ## v0.7.8 (Windows — interface)
 Redesign WPF: navegação lateral com indicação da página ativa, avatar reduzido, chat com separação de mensagens e campo de entrada, atalhos recolhíveis, configurações organizadas em Geral/Inteligência/Voz/Microfone/Privacidade, Vision em Tela/Automação/Desempenho e controles agrupados em seções. Preserva nomes de controles e eventos da v0.7.7. Workflow manual também gera o pacote opcional na branch v0.7.8. Sem novos serviços. Novos rótulos ainda não possuem traduções completas. Compilação e validação visual pendentes.
+
+## v0.7.9
+Artefato Windows COMPLETO em execução manual, consultas meteorológicas de até quatro cidades com siglas estaduais, diagnóstico do caminho do pacote de voz, interrupção local por resultado parcial e status de voz que preserva bloqueio de cota. Compilação e testes de execução pendentes; causas de falhas visuais e de IA não confirmadas.
