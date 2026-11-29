@@ -15,3 +15,6 @@ Prévia contínua local opcional (1, 3, 5 ou 10 segundos), um quadro em memória
 
 ## v0.6.2 (Windows)
 Perguntas sobre tela pelo chat ou transcrição de voz com visão contínua ativa e autorização explícita de sessão. Captura nova a cada solicitação, intervalo mínimo de 15 segundos, modelo visual existente, sem envio periódico. Parar visão revoga autorização e cancela análise pendente. Resposta utiliza fluxo de chat e voz já existente. Compilação e validação pendentes.
+
+## v0.6.3 (Windows)
+Identificação opcional do processo em primeiro plano no monitor compartilhado, catálogo inicial de jogos e aplicativos, contexto local aproximado nas solicitações visuais autorizadas. Não lê memória de jogos, não usa títulos de janelas, não executa comandos em jogos. Reconhecimento de outros processos por nome. Compilação e testes pendentes.
