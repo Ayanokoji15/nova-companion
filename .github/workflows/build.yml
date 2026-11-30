@@ -9,7 +9,7 @@ on:
       avatar_pack:
         description: 'Gerar pacote separado do avatar padrão'
         type: boolean
-        default: true
+        default: false
       lite:
         description: 'Gerar aplicativo leve (requer .NET 10 Desktop Runtime instalado)'
         type: boolean
@@ -17,6 +17,7 @@ on:
   push:
     paths:
       - 'windows/**'
+      - 'tests/WebIntent.Tests/**'
       - 'android/**'
       - '.github/workflows/build.yml'
 permissions:
