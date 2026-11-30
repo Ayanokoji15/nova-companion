@@ -6,12 +6,12 @@ namespace NovaCompanion;
 public partial class MainWindow {
     private bool connectionPreferencesReady;
     private bool onlineLastFailed;
-    private record ConnectionPreferences(bool Online,bool WebSearch,int Model);
+    private record ConnectionPreferences(bool Online,bool WebSearch,int Model,bool StrongDefaultApplied=false);
     private static string ConnectionPath=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"connection-v0810.json");
     private void LoadConnectionPreferences(){
-        var p=new ConnectionPreferences(true,true,0);
+        var p=new ConnectionPreferences(true,true,AiRoutingPolicy.DefaultModel,true);
         try{if(IO.File.Exists(ConnectionPath))p=JsonSerializer.Deserialize<ConnectionPreferences>(IO.File.ReadAllText(ConnectionPath))??p;}catch{}
-        Online.IsChecked=p.Online;WebSearch.IsChecked=p.WebSearch;ChatModel.SelectedIndex=Math.Clamp(p.Model,0,AiProviders.Length-1);
+        Online.IsChecked=p.Online;WebSearch.IsChecked=p.WebSearch;ChatModel.SelectedIndex=AiRoutingPolicy.RestoreModel(p.Model,p.StrongDefaultApplied);
         connectionPreferencesReady=true;
         SaveConnectionPreferences();UpdateConnectionStatus();
     }
@@ -19,7 +19,7 @@ public partial class MainWindow {
         if(!connectionPreferencesReady)return;
         try{
             IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ConnectionPath)!);
-            IO.File.WriteAllText(ConnectionPath,JsonSerializer.Serialize(new ConnectionPreferences(Online.IsChecked==true,WebSearch.IsChecked==true,ChatModel.SelectedIndex)));
+            IO.File.WriteAllText(ConnectionPath,JsonSerializer.Serialize(new ConnectionPreferences(Online.IsChecked==true,WebSearch.IsChecked==true,ChatModel.SelectedIndex,true)));
         }catch{Status.Text="Não foi possível salvar preferências de conexão.";}
     }
     private void ConnectionChanged(object sender,RoutedEventArgs e){
