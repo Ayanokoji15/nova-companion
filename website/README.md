@@ -1,0 +1,3 @@
+# Site Nova Companion
+
+Publique a pasta website em hospedagem estática HTTPS quando houver autorização para publicação. A página funciona sem servidor de IA e não solicita credenciais. Atualize os estados do catálogo a partir de docs/product-catalog.json e inclua apenas URLs públicas reais de downloads validados. Após definir o domínio, adicione a URL canônica ao HTML, crie sitemap.xml com URLs absolutas HTTPS e adicione a linha Sitemap ao robots.txt. Envie o sitemap no Google Search Console. Não invente links ou prometa indexação. O painel de ajuda é um FAQ estático; não é atendimento por IA.
