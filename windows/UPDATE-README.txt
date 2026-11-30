@@ -1,4 +1,4 @@
-NOVA COMPANION v0.9.19 — ATUALIZAÇÃO
+NOVA COMPANION v0.9.21 — ATUALIZAÇÃO
 1. Feche a Nova completamente.
 2. Faça uma cópia de segurança da pasta da versão anterior.
 3. Extraia Nova-Update-Windows-x64 por cima da pasta que já contém NovaCompanion.exe, preservando as subpastas voice-pack e avatar-pack. Substitua arquivos do aplicativo quando solicitado. Não exclua a pasta antiga.
@@ -10,3 +10,5 @@ A atualização é modular, não um patch binário diferencial. O tamanho final 
 Modelo padrão: Nova por VTubeMe (https://vtubeme.com), CC BY 4.0. Aparência e movimentos dependem do modelo.
 
 Para pesquisar: Nova, pesquise notícias de War Thunder. Para abrir resultados no Google: Nova, pesquise no Google War Thunder. Para abrir um site: Nova, abra War Thunder Live. Navegação exige automação autorizada e confirmação do endereço.
+
+NOVA INTELLIGENCE: abra Configurações > Inteligência. Groq 20B/120B continuam usando a chave antiga, também utilizada por Whisper/Vision. Selecione Gemini gratuito ou OpenRouter Free e salve a chave própria de cada serviço. Gemini gratuito exige projeto sem faturamento habilitado. Gratuito automático tenta Groq, Gemini, OpenRouter e Ollama local configurados; confirma o envio a novos provedores na sessão. Premium: escolha OpenAI GPT, Grok, Claude, Gemini premium ou DeepSeek; altere o ID do modelo se necessário e salve sua chave. Cada solicitação paga exige confirmação, até o limite de requisições da sessão. Não é um limite em dinheiro: configure o orçamento no próprio provedor. Ollama precisa estar instalado separadamente com um modelo local já baixado e nuvem desativada. Não há download automático nem fallback pago. Os provedores adicionais trabalham inicialmente com chat de texto; as ferramentas locais explícitas permanecem, e voz/visão continuam na Groq. Nenhum teste com credenciais reais foi realizado.
