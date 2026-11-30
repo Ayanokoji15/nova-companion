@@ -23,7 +23,8 @@ public partial class MainWindow {
         new("Gemini premium","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-4-argon",Paid:true),
         new("DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true),
         new("Gemini 3.5 Flash-Lite","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite"),
-        new("Qwen 3.8 27B","https://api.groq.com/openai/v1/chat/completions","qwen/qwen3.8-27b")
+        new("Qwen 3.8 27B","https://api.groq.com/openai/v1/chat/completions","qwen/qwen3.8-27b"),
+        new("ChatGPT • plano conectado","","")
     };
     private sealed record AiConfig(string Model,string Key);
     private static readonly HttpClient providerHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(55),MaxResponseContentBufferSize=2_000_000};
@@ -36,6 +37,7 @@ public partial class MainWindow {
     private string ProviderPath(int id)=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"ai-"+id+".dpapi");
     private int AiIndex=>Math.Clamp(ChatModel.SelectedIndex,0,AiProviders.Length-1);
     private AiConfig ReadAiConfig(int id){
+        if(id==13)return new("","");
         if(id<2||id==12)return new(AiProviders[id].DefaultModel,ApiKey.Password.Trim());
         if(id==11)return new(AiProviders[id].DefaultModel,ReadAiConfig(3).Key);
         if(providerConfigs.TryGetValue(id,out var cached))return cached;
@@ -44,14 +46,14 @@ public partial class MainWindow {
         if(id is 3 or 4)cfg=cfg with{Model=AiProviders[id].DefaultModel};
         providerConfigs[id]=cfg;return cfg;
     }
-    private void InitMultiAi(){providerReady=true;RefreshAiPanel();}
+    private void InitMultiAi(){InitAccounts();providerReady=true;RefreshAiPanel();}
     private void RefreshAiPanel(){
         if(!providerReady)return;
         int id=AiIndex;var p=AiProviders[id];var cfg=ReadAiConfig(id);
         ProviderKey.Password=id>=3?cfg.Key:"";ProviderModel.Text=cfg.Model;
-        ProviderKey.IsEnabled=id>=3&&id!=11&&id!=12&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local;
+        ProviderKey.IsEnabled=id>=3&&id<11&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local;
         ProviderSave.IsEnabled=id>=3&&id!=11&&id!=12;ProviderForget.IsEnabled=id>=3&&id!=11&&id!=12;
-        ProviderHint.Text=id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
+        ProviderHint.Text=id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
         ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
@@ -73,6 +75,7 @@ public partial class MainWindow {
     private static bool ValidProviderModel(string model)=>Regex.IsMatch(model??"",@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$");
     private static bool IsCloudModel(string model)=>Regex.IsMatch(model,@"(?:[-:]cloud)(?:$|[-:])",RegexOptions.IgnoreCase);
     private bool AiConfigured(int id){
+        if(id==13)return PlanAllowed(planProfile);
         var c=ReadAiConfig(id);return ValidProviderModel(c.Model)&&(AiProviders[id].Local||!string.IsNullOrWhiteSpace(c.Key));
     }
     private bool HasChatProvider=>AiIndex==2?AiRoutingPolicy.Chain(2).Any(AiConfigured):AiConfigured(AiIndex);
@@ -141,6 +144,7 @@ public partial class MainWindow {
         if(id<2){if(chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();return await AskWithTools(ApiKey.Password);}
         var history=messages.Where(m=>m.role=="user"||m.role=="assistant").TakeLast(12).Select(m=>new Message(m.role,m.content.Length>3000?m.content[..3000]:m.content)).ToList();
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()));
+        if(id==13)return await AskChatGptPlan(history,generation);
         int[] chain=AiRoutingPolicy.Chain(id);
         var failures=new List<string>();
         foreach(int candidate in chain){
