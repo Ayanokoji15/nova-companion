@@ -202,7 +202,7 @@ public partial class MainWindow {
     private async Task<string> AskChatGptPlan(List<Message> history,int generation){
         if(Online.IsChecked!=true)return "Ative a IA online.";
         if(!planContextApproved){
-            if(MessageBox.Show(this,"Usar a franquia da conta ChatGPT conectada para a conversa da Nova? Enviaremos até 12 mensagens recentes e o perfil ativo à OpenAI. O consumo conta no limite do seu plano; confira se uso de créditos adicionais está desativado nas configurações do ChatGPT.","Nova • usar plano ChatGPT",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Consulta cancelada.";
+            if(MessageBox.Show(this,"Usar a franquia da conta ChatGPT conectada para a conversa da Nova? Enviaremos mensagens recentes, contexto de programação se ativo e perfil à OpenAI. O consumo conta no limite do seu plano; confira se uso de créditos adicionais está desativado nas configurações do ChatGPT.","Nova • usar plano ChatGPT",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Consulta cancelada.";
             planContextApproved=true;
         }
         using var cts=new CancellationTokenSource(TimeSpan.FromSeconds(100));accountOperation=cts;
@@ -250,7 +250,7 @@ public partial class MainWindow {
         finally{accountOperation=null;busy=false;UpdateConnectionStatus();}
     }
     private void OpenProviderPortal(object sender,RoutedEventArgs e){
-        var url=AiIndex switch{3 or 9 or 11=>"https://aistudio.google.com/apikey",4=>"https://openrouter.ai/settings/keys",6=>"https://platform.openai.com/api-keys",7=>"https://console.x.ai/",8=>"https://console.anthropic.com/",10=>"https://platform.deepseek.com/api_keys",5=>"https://ollama.com/",13=>"https://chatgpt.com/",_=>"https://console.groq.com/keys"};
+        var url=AiIndex switch{3 or 9 or 11=>"https://aistudio.google.com/apikey",4 or 17 or 19=>"https://openrouter.ai/settings/keys",14=>"https://cloud.cerebras.ai/",15=>"https://console.mistral.ai/",16 or 18=>"https://cloud.sambanova.ai/",6=>"https://platform.openai.com/api-keys",7=>"https://console.x.ai/",8=>"https://console.anthropic.com/",10=>"https://platform.deepseek.com/api_keys",5=>"https://ollama.com/",13=>"https://chatgpt.com/",_=>"https://console.groq.com/keys"};
         try{AccountBrowser(url);}catch{ProviderHint.Text="Não consegui abrir o portal do provedor.";}
     }
 }
