@@ -8,7 +8,7 @@ public partial class MainWindow {
     private readonly List<Message> ideMessages=new();
     private void OpenIdeOnStartup(object sender,RoutedEventArgs e){
         if(startupIdeOpened)return;startupIdeOpened=true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;LaunchCodeIde(this,new RoutedEventArgs());}}));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;if(firstAvatarLaunch&&Avatar3DEnabled.IsChecked==true)ShowChat(this,new RoutedEventArgs());else LaunchCodeIde(this,new RoutedEventArgs());}}));
     }
     private void LaunchCodeIde(object sender,RoutedEventArgs e){
         if(closed||CodePage.Visibility==Visibility.Visible)return;
@@ -21,13 +21,13 @@ public partial class MainWindow {
         ideWindow.SyncModel();
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.27 | Nova Code";
+        Title="Nova Companion • v0.9.28 | Nova Code";
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
         if(CodePage==null||CompanionSidebar==null)return;
         CodePage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.27";
+        Title="Nova Companion • v0.9.28";
     }
     private void WorkspaceShortcuts(object sender,KeyEventArgs e){
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;

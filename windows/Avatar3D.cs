@@ -11,6 +11,8 @@ public partial class MainWindow {
     private bool avatarWebReady,avatar3DReady,avatar3DClosing;
     private int avatarSession;
     private bool avatarLoaded;
+    private bool firstAvatarLaunch;
+    private bool avatarFailed;
     private string? avatarLastState;
     private static string AvatarData=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"avatar3d");
     private static string AvatarModel=>IO.Path.Combine(AvatarData,"model.vrm");
@@ -19,6 +21,7 @@ public partial class MainWindow {
     private sealed record AvatarSettings(bool Enabled,int Quality,int Framing);
     private string? SelectedAvatarFile()=>IO.File.Exists(AvatarModel)?AvatarModel:IO.File.Exists(BundledAvatar)?BundledAvatar:null;
     private void InitAvatar3D(){
+        firstAvatarLaunch=!IO.File.Exists(AvatarSettingsPath);
         Avatar3DEnabled.IsChecked=SelectedAvatarFile()!=null;
         try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);}}}catch{}
         avatar3DReady=true;
@@ -30,10 +33,11 @@ public partial class MainWindow {
     }
     private void RefreshAvatar3D(){
         if(!avatar3DReady||avatar3DClosing||closed||!IsLoaded)return;
+        if(avatarFailed&&Avatar3DEnabled.IsChecked==true)return;
         var target=floating3DHost??Avatar3DHost;
         if(Avatar3DEnabled.IsChecked!=true||SelectedAvatarFile()==null){
             StopAvatar3D();
-            Avatar3DStatus.Text=SelectedAvatarFile()==null?"Instale Nova-Avatar-Pack ou importe um VRM.":"Avatar 3D desativado.";
+            Avatar3DStatus.Text=SelectedAvatarFile()==null?"Modelo padrão ausente. Extraia o ZIP completo ou importe um VRM.":"Avatar 3D desativado.";
             return;
         }
         if(ReferenceEquals(activeAvatarHost,target)&&avatarWeb!=null)return;
@@ -105,7 +109,8 @@ public partial class MainWindow {
         if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         else if(floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
-    private void AvatarFailure(string message){StopAvatar3D();if(Avatar3DEnabled.IsChecked==true)Avatar3DEnabled.IsChecked=false;Avatar3DStatus.Text=message;}
+    private void AvatarFailure(string message){avatarFailed=true;StopAvatar3D();Avatar3DStatus.Text=message+" Use Tentar novamente ou desative o avatar.";}
+    private void RetryAvatar3D(object sender,RoutedEventArgs e){avatarFailed=false;StopAvatar3D();Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();SaveAvatar3DSettings();}
     private void LoadAvatarModel(){
         if(avatarWebReady&&avatarWeb?.CoreWebView2!=null){
             avatarLoaded=false;avatarWeb.CoreWebView2.PostWebMessageAsJson("{\"type\":\"load\"}");
@@ -122,17 +127,17 @@ public partial class MainWindow {
             if(!string.Equals(IO.Path.GetFullPath(f.FullName),IO.Path.GetFullPath(AvatarModel),StringComparison.OrdinalIgnoreCase)){
                 var tmp=AvatarModel+".tmp";IO.File.Copy(f.FullName,tmp,true);IO.File.Move(tmp,AvatarModel,true);
             }
-            StopAvatar3D();Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();SaveAvatar3DSettings();
+            avatarFailed=false;StopAvatar3D();Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();SaveAvatar3DSettings();
         }catch(Exception ex){Avatar3DStatus.Text=ex is InvalidOperationException?ex.Message:"Não foi possível importar o modelo.";}
     }
     private void ResetAvatar3D(object sender,RoutedEventArgs e){
         try{
-            if(!IO.File.Exists(BundledAvatar)){Avatar3DStatus.Text="Instale Nova-Avatar-Pack antes de restaurar o padrão.";return;}
+            if(!IO.File.Exists(BundledAvatar)){Avatar3DStatus.Text="Modelo padrão ausente. Extraia o ZIP completo da Nova.";return;}
             if(IO.File.Exists(AvatarModel)&&MessageBox.Show(this,"Remover a cópia local do VRM importado e usar o modelo padrão? O arquivo original não será alterado.","Nova Avatar",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            StopAvatar3D();IO.File.Delete(AvatarModel);Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();SaveAvatar3DSettings();
+            avatarFailed=false;StopAvatar3D();IO.File.Delete(AvatarModel);Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();SaveAvatar3DSettings();
         }catch{Avatar3DStatus.Text="Não foi possível restaurar o avatar padrão.";}
     }
-    private void Avatar3DChanged(object sender,RoutedEventArgs e){if(!avatar3DReady||closed)return;RefreshAvatar3D();SaveAvatar3DSettings();}
+    private void Avatar3DChanged(object sender,RoutedEventArgs e){if(!avatar3DReady||closed)return;avatarFailed=false;RefreshAvatar3D();SaveAvatar3DSettings();}
     private void Avatar3DOptionsChanged(object sender,RoutedEventArgs e){if(avatar3DReady&&!closed)SaveAvatar3DSettings();}
     private void StopAvatar3D(){
         avatarSession++;avatarWebReady=false;avatarLoaded=false;avatarLastState=null;
@@ -145,7 +150,7 @@ public partial class MainWindow {
         if(!avatarWebReady||avatarWeb?.CoreWebView2==null)return;
         try{
             var isFloating=ReferenceEquals(activeAvatarHost,floating3DHost)&&floating3DHost!=null;
-            bool paused=AvatarPause.IsChecked==true||(isFloating?floatingCompanion?.WindowState==WindowState.Minimized:WindowState==WindowState.Minimized||!IsVisible);
+            bool paused=AvatarPause.IsChecked==true||(isFloating?floatingCompanion?.WindowState==WindowState.Minimized:WindowState==WindowState.Minimized||!IsVisible||activeAvatarHost?.IsVisible!=true);
             var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,2),motion=AvatarMotion.IsChecked==true,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),material=AvatarMaterial.SelectedIndex,tint=Math.Clamp(AvatarTint.SelectedIndex,0,4),paused});
             if(message==avatarLastState)return;avatarWeb.CoreWebView2.PostWebMessageAsJson(message);avatarLastState=message;
         }catch{}

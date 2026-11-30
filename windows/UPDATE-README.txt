@@ -1,9 +1,7 @@
-v0.9.27 — Interface unificada (candidata)
-Nova Companion e Nova Code compartilham uma janela principal. A IDE abre maximizada.
-Ctrl+1: Chat | Ctrl+2: Nova Code | Ctrl+,: Configurações.
-No editor: Ctrl+O abre projeto; Ctrl+S salva; Ctrl+W fecha aba; Ctrl+Shift+F focaliza filtro.
-Trocar de seção preserva projeto, abas, alterações não salvas e chat do agente nesta sessão. O seletor de IA acompanha as configurações globais.
-A parada de emergência solicita cancelamento da IDE. Fechar o aplicativo confirma alterações não salvas.
-Avatar flutuante opcional e diálogos de revisão/seleção continuam separados por design.
-Confirme VERSAO.txt e o título da janela antes de testar. Build e teste manual de interface ainda não confirmados.
-Ícone Nova na janela e executável; mensagens de agente mantidas se outra consulta estiver ocupando a IA.
+v0.9.28 — Avatar padrão incluso (candidata Windows)
+O ZIP padrão, leve e completo inclui avatar-pack/model.vrm, licença e renderizador local. Extraia todo o ZIP para uma pasta; não execute somente o EXE de dentro do ZIP.
+Na primeira instalação, o Chat abre para mostrar o avatar 3D automaticamente, quando o modelo está disponível; nas próximas, Nova Code abre como antes. Use Ctrl+1 para Chat e Ctrl+2 para Code. 
+O avatar funciona sem internet após extrair o pacote, desde que o WebView2 Runtime e aceleração gráfica estejam disponíveis. Se falhar, há um avatar simples e o botão Tentar carregar avatar novamente. A preferência de desativação é respeitada. Avatares personalizados permanecem na pasta de dados do usuário.
+O modelo Nova de VTubeMe é redistribuído sem alterações, sob CC BY 4.0. Consulte avatar-pack/LICENSE.txt.
+A voz offline completa continua no pacote opcional. 
+A janela unificada, atalhos e proteções da v0.9.27 permanecem. Confira VERSAO.txt antes de testar. Compilação e teste manual da v0.9.28 ainda pendentes.
