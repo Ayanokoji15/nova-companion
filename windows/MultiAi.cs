@@ -17,11 +17,11 @@ public partial class MainWindow {
         new("Gemini gratuito","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite"),
         new("OpenRouter Free","https://openrouter.ai/api/v1/chat/completions","openrouter/free"),
         new("Ollama local","http://127.0.0.1:11434/api/chat","",Local:true),
-        new("OpenAI GPT","https://api.openai.com/v1/chat/completions","",Paid:true),
-        new("Grok / xAI","https://api.x.ai/v1/chat/completions","",Paid:true),
-        new("Claude / Anthropic","https://api.anthropic.com/v1/messages","",Paid:true,Anthropic:true),
-        new("Gemini premium","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","",Paid:true),
-        new("DeepSeek","https://api.deepseek.com/chat/completions","",Paid:true)
+        new("OpenAI GPT","https://api.openai.com/v1/chat/completions","gpt-5.4-mini",Paid:true),
+        new("Grok / xAI","https://api.x.ai/v1/chat/completions","grok-4.3",Paid:true),
+        new("Claude / Anthropic","https://api.anthropic.com/v1/messages","claude-sonnet-5-5",Paid:true,Anthropic:true),
+        new("Gemini premium","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite",Paid:true),
+        new("DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true)
     };
     private sealed record AiConfig(string Model,string Key);
     private static readonly HttpClient providerHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(55),MaxResponseContentBufferSize=2_000_000};
@@ -29,6 +29,7 @@ public partial class MainWindow {
     private readonly HashSet<int> approvedFreeProviders=new();
     private readonly Dictionary<int,DateTimeOffset> providerCooldown=new();
     private int paidAttempts;
+    private int PaidLimit=>int.TryParse(PaidRequestLimit.Text,out var n)?Math.Clamp(n,0,30):0;
     private bool providerReady;
     private string ProviderPath(int id)=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"ai-"+id+".dpapi");
     private int AiIndex=>Math.Clamp(ChatModel.SelectedIndex,0,AiProviders.Length-1);
@@ -47,7 +48,7 @@ public partial class MainWindow {
         ProviderKey.IsEnabled=id>=3&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local;
         ProviderSave.IsEnabled=id>=3;ProviderForget.IsEnabled=id>=3;
         ProviderHint.Text=id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
-        ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / 10. Limite de solicitações, não de valor monetário.";
+        ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
         if(busy||AiIndex<3)return;
@@ -86,10 +87,10 @@ public partial class MainWindow {
         if(providerCooldown.TryGetValue(id,out var blocked)&&blocked>DateTimeOffset.UtcNow)return new(p.Name+" em espera até "+blocked.ToLocalTime().ToString("HH:mm:ss")+".",false,true);
         if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
         if(p.Paid){
-            if(paidAttempts>=10)return new("Limite de 10 solicitações pagas nesta sessão. Nenhuma chamada enviada.",false);
+            if(paidAttempts>=PaidLimit)return new("Limite de solicitações pagas nesta sessão atingido. Nenhuma chamada enviada.",false);
             if(MessageBox.Show(this,"Enviar até 12 mensagens recentes e perfil ativo para "+p.Name+"?\nModelo: "+cfg.Model+"\nEsta chamada pode gerar cobrança do provedor. Máximo de 1024 tokens de saída solicitados. Não há limite monetário verificável pela Nova.\nAutorizar somente esta requisição?","Nova • confirmar cobrança",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return new("Requisição paga cancelada.",false);
             if(closed||generation!=webCancelGeneration||Online.IsChecked!=true)return new("Consulta interrompida.",false);
-            paidAttempts++;ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / 10";
+            paidAttempts++;ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit;
         }
         try{
             if(p.Local){
@@ -99,7 +100,7 @@ public partial class MainWindow {
                 bool installed=models.RootElement.GetProperty("models").EnumerateArray().Any(m=>m.TryGetProperty("name",out var n)&&n.GetString()==cfg.Model&&m.TryGetProperty("size",out var size)&&size.TryGetInt64(out var bytes)&&bytes>0&&(!m.TryGetProperty("remote_host",out var remote)||remote.ValueKind==JsonValueKind.Null||remote.ValueKind==JsonValueKind.String&&string.IsNullOrEmpty(remote.GetString())));
                 if(!installed)return new("Modelo local não encontrado. A Nova não baixa modelos nem usa Ollama Cloud.",false);
             }
-            if(closed||generation!=webCancelGeneration)return new("Consulta interrompida.",false);
+            if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
             using var req=new HttpRequestMessage(HttpMethod.Post,p.Endpoint);
             if(p.Anthropic){
                 req.Headers.Add("x-api-key",cfg.Key);req.Headers.Add("anthropic-version","2023-06-01");
@@ -110,6 +111,7 @@ public partial class MainWindow {
                 if(p.Local)body["options"]=new{num_predict=1024,num_ctx=4096};
                 else if(id==6||id<2)body["max_completion_tokens"]=1024;
                 else body["max_tokens"]=1024;
+                if(id==10)body["thinking"]=new{type="disabled"};
                 if(id<2){body["reasoning_effort"]="low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
             }
@@ -138,12 +140,14 @@ public partial class MainWindow {
         foreach(int candidate in chain){
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             if(id==2&&!AiConfigured(candidate))continue;
-            if(!ConfirmFreeProvider(candidate,id==2)&&!AiProviders[candidate].Paid){if(id!=2)return "Envio cancelado.";continue;}
+            if(id==2&&candidate==0&&chatBlockedUntil>DateTimeOffset.UtcNow)continue;
+            if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,id==2)){if(id!=2)return "Envio cancelado.";continue;}
             Status.Text="Consultando "+AiProviders[candidate].Name+"...";
             var result=await CallProvider(candidate,history,generation);
+            if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             if(result.Success)return (id==2?"**"+AiProviders[candidate].Name+"**\n\n":"")+result.Text;
             failures.Add(result.Text);
-            if(id!=2||(!result.Retryable&&candidate==0&&result.Text.Contains("HTTP 401")))break;
+            if(id!=2)break;
         }
         return failures.Count==0?"Nenhum provedor configurado e autorizado. Configure uma opção em Inteligência.":string.Join("\n",failures)+"\nOs comandos locais continuam disponíveis. Nenhuma troca automática para modelo pago.";
     }
