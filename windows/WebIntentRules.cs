@@ -61,7 +61,7 @@ internal static class WebIntentRules {
     }
     internal static string? Search(string text){
         var t=Normalize(text);
-        if(NonWebCommand(t))return null;
+        if(NonWebCommand(t)||Regex.IsMatch(t,@"\b(?:arquivo|pasta) (?:local|no computador)\b"))return null;
         if(Regex.IsMatch(t,@"\b(nao pesquise|nao pesquisar|nao procure|nao busque|nao quero que (?:voce )?pesquise|nao precisa pesquisar)\b"))return null;
         if(Regex.IsMatch(t,@"^(?:nova )?(?:como|por que|porque|o que) \b"))return null;
         var news=Regex.Match(text,@"^(?:(?:Nova|Ah|Oi)[, ]+)*(?:quais (?:são |sao )?as|me (?:mostre|diga|fale) (?:as )?)\s*(?:últimas|ultimas|recentes)?\s*not[ií]cias\s+(?:sobre|de|do|da)\s+(.+)$",RegexOptions.IgnoreCase);if(news.Success)return "notícias recentes "+news.Groups[1].Value.Trim().TrimEnd('?','!','.');
@@ -74,6 +74,7 @@ internal static class WebIntentRules {
         return q;
     }
     private static bool NonWebCommand(string t)=>Regex.IsMatch(t,@"^(?:nova )?(?:executar tarefa|crie|criar|digite|digitar|escreva|memorize|lembre|feche|fechar|mover|ler arquivo|me explique como|explique como)\b");
+    internal static bool IsCancel(string text)=>Regex.IsMatch(Normalize(text),@"^(?:nova )?(?:pare|parar|cancelar pesquisa|cancele a pesquisa|pare de pesquisar)$");
     internal static bool BrowserSearch(string text)=>Regex.IsMatch(Normalize(text),@"\b(no google|no navegador|pelo navegador)\b");
     internal static bool IsReference(string query)=>Regex.IsMatch(Normalize(query),@"^(isso|isto|aquilo|esse assunto|essa noticia|a mesma coisa|de novo)$");
     internal static string GoogleSearch(string q)=>"https://www.google.com/search?q="+Uri.EscapeDataString(q);
