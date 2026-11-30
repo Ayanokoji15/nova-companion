@@ -20,7 +20,7 @@ public partial class MainWindow {
         new("OpenAI GPT","https://api.openai.com/v1/chat/completions","gpt-5.4-mini",Paid:true),
         new("Grok / xAI","https://api.x.ai/v1/chat/completions","grok-4.3",Paid:true),
         new("Claude / Anthropic","https://api.anthropic.com/v1/messages","claude-sonnet-5-5",Paid:true,Anthropic:true),
-        new("Gemini premium","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite",Paid:true),
+        new("Gemini premium","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-4-argon",Paid:true),
         new("DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true)
     };
     private sealed record AiConfig(string Model,string Key);
@@ -72,7 +72,7 @@ public partial class MainWindow {
         var c=ReadAiConfig(id);return ValidProviderModel(c.Model)&&(AiProviders[id].Local||!string.IsNullOrWhiteSpace(c.Key));
     }
     private bool HasChatProvider=>AiIndex==2?new[]{0,3,4,5}.Any(AiConfigured):AiConfigured(AiIndex);
-    private bool CanUseSelectedChat=>AiIndex==5?AiConfigured(5):Online.IsChecked==true&&HasChatProvider;
+    private bool CanUseSelectedChat=>AiIndex==5||Online.IsChecked==true;
     private bool ConfirmFreeProvider(int id,bool fallback){
         if(id<2||AiProviders[id].Local)return true;
         if(approvedFreeProviders.Contains(id))return true;
@@ -132,6 +132,7 @@ public partial class MainWindow {
     }
     private async Task<string> AskMultiAi(){
         int id=AiIndex;int generation=webCancelGeneration;
+        if(!HasChatProvider)return "Configure uma chave ou modelo na aba Inteligência antes de conversar.";
         if(id<2){if(chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();return await AskWithTools(ApiKey.Password);}
         var history=messages.Where(m=>m.role=="user"||m.role=="assistant").TakeLast(12).Select(m=>new Message(m.role,m.content.Length>3000?m.content[..3000]:m.content)).ToList();
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()));
@@ -140,8 +141,10 @@ public partial class MainWindow {
         foreach(int candidate in chain){
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             if(id==2&&!AiConfigured(candidate))continue;
+            if(id==2&&AiProviders[candidate].Paid)continue;
             if(id==2&&candidate==0&&chatBlockedUntil>DateTimeOffset.UtcNow)continue;
             if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,id==2)){if(id!=2)return "Envio cancelado.";continue;}
+            if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             Status.Text="Consultando "+AiProviders[candidate].Name+"...";
             var result=await CallProvider(candidate,history,generation);
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
