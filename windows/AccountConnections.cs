@@ -145,6 +145,7 @@ public partial class MainWindow {
             if(savedSubject!=null&&savedSubject!=identity.Subject)throw new InvalidOperationException("Identidade diferente da conta registrada.");
             var p=new PlanProfile(client,identity.Subject,identity.Email,AccountField(j,"access_token"),AccountField(j,"refresh_token"),idToken,AccountField(j,"scope"),Expiry(j));
             if(!AccountField(j,"token_type").Equals("Bearer",StringComparison.OrdinalIgnoreCase)||string.IsNullOrEmpty(p.Access))throw new InvalidOperationException("Credencial inválida.");
+            cts.Token.ThrowIfCancellationRequested();
             WriteAccount("chatgpt-subject.dpapi",identity.Subject);WriteAccount("chatgpt.dpapi",p);planProfile=p;planContextApproved=false;
             if(PlanAllowed(p)){ChatGptModel.ItemsSource=null;ChatModel.SelectedIndex=13;try{await LoadPlanModels(p,cts.Token);}catch{RefreshAccountStatus();ChatGptAccountStatus.Text+="\nLista de modelos indisponível. Use Atualizar modelos.";return;}}
             RefreshAccountStatus();
@@ -153,7 +154,9 @@ public partial class MainWindow {
         finally{accountOperation=null;busy=false;UpdateConnectionStatus();}
     }
     private async Task<PlanProfile?> RenewPlan(CancellationToken token){
-        var p=ReadAccount<PlanProfile>("chatgpt.dpapi");planProfile=p;
+        var p=ReadAccount<PlanProfile>("chatgpt.dpapi");
+        if(planProfile!=null&&p!=null&&(p.ClientId!=planProfile.ClientId||p.Subject!=planProfile.Subject)){planProfile=null;planContextApproved=false;ChatGptModel.ItemsSource=null;RefreshAccountStatus();return null;}
+        planProfile=p;
         if(!PlanAllowed(p))return null;
         if(p!.Expires>DateTimeOffset.UtcNow.AddMinutes(2))return p;
         if(string.IsNullOrEmpty(p.Refresh))return null;
@@ -219,8 +222,8 @@ public partial class MainWindow {
             var output=new StringBuilder();bool completed=false;
             while(await reader.ReadLineAsync(cts.Token) is string line){
                 if(closed||generation!=webCancelGeneration||Online.IsChecked!=true)return "Consulta interrompida.";
-                if(!line.StartsWith("data: "))continue;
-                var data=line[6..];if(data=="[DONE]")break;
+                if(!line.StartsWith("data:"))continue;
+                var data=line[5..].TrimStart();if(data=="[DONE]")break;
                 using var evt=JsonDocument.Parse(data);var j=evt.RootElement;var type=AccountField(j,"type");
                 if(type=="response.output_text.delta"){output.Append(AccountField(j,"delta"));if(output.Length>100_000)return "Resposta excedeu o limite de exibição.";}
                 else if(type=="response.refusal.delta")output.Append(AccountField(j,"delta"));
@@ -238,7 +241,7 @@ public partial class MainWindow {
         try{
             var callback=await OAuthCallback((redirect,state,challenge)=>"https://openrouter.ai/auth?"+QueryString(new Dictionary<string,string>{{"callback_url",redirect},{"state",state},{"code_challenge",challenge},{"code_challenge_method","S256"},{"key_label","Nova Companion Free"}}),cts.Token);
             using var req=new HttpRequestMessage(HttpMethod.Post,"https://openrouter.ai/api/v1/auth/keys"){Content=JsonContent.Create(new{code=callback["code"],code_verifier=callback["verifier"],code_challenge_method="S256"})};
-            using var response=await AccountJson(req,cts.Token);var key=AccountField(response.RootElement,"key");if(string.IsNullOrWhiteSpace(key))throw new InvalidOperationException();
+            using var response=await AccountJson(req,cts.Token);var key=AccountField(response.RootElement,"key");if(closed||cts.IsCancellationRequested||string.IsNullOrWhiteSpace(key))throw new InvalidOperationException();
             var cfg=new AiConfig(AiProviders[4].DefaultModel,key);
             IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(4))!);
             var path=ProviderPath(4);IO.File.WriteAllBytes(path+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(path+".tmp",path,true);
