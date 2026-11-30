@@ -29,7 +29,7 @@ public partial class MainWindow {
     private readonly HashSet<int> approvedFreeProviders=new();
     private readonly Dictionary<int,DateTimeOffset> providerCooldown=new();
     private int paidAttempts;
-    private int PaidLimit=>int.TryParse(PaidRequestLimit.Text,out var n)?Math.Clamp(n,0,30):0;
+    private int PaidLimit=>AiRoutingPolicy.RequestLimit(PaidRequestLimit.Text);
     private bool providerReady;
     private string ProviderPath(int id)=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"ai-"+id+".dpapi");
     private int AiIndex=>Math.Clamp(ChatModel.SelectedIndex,0,AiProviders.Length-1);
@@ -38,6 +38,7 @@ public partial class MainWindow {
         if(providerConfigs.TryGetValue(id,out var cached))return cached;
         AiConfig cfg=new(AiProviders[id].DefaultModel,"");
         try{if(IO.File.Exists(ProviderPath(id)))cfg=JsonSerializer.Deserialize<AiConfig>(ProtectedData.Unprotect(IO.File.ReadAllBytes(ProviderPath(id)),null,DataProtectionScope.CurrentUser))??cfg;}catch{}
+        if(id is 3 or 4)cfg=cfg with{Model=AiProviders[id].DefaultModel};
         providerConfigs[id]=cfg;return cfg;
     }
     private void InitMultiAi(){providerReady=true;RefreshAiPanel();}
@@ -90,6 +91,7 @@ public partial class MainWindow {
             if(paidAttempts>=PaidLimit)return new("Limite de solicitações pagas nesta sessão atingido. Nenhuma chamada enviada.",false);
             if(MessageBox.Show(this,"Enviar até 12 mensagens recentes e perfil ativo para "+p.Name+"?\nModelo: "+cfg.Model+"\nEsta chamada pode gerar cobrança do provedor. Máximo de 1024 tokens de saída solicitados. Não há limite monetário verificável pela Nova.\nAutorizar somente esta requisição?","Nova • confirmar cobrança",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return new("Requisição paga cancelada.",false);
             if(closed||generation!=webCancelGeneration||Online.IsChecked!=true)return new("Consulta interrompida.",false);
+            if(!AiRoutingPolicy.CanSendPaid(id,paidAttempts,PaidLimit,true))return new("Limite de requisições atingido.",false);
             paidAttempts++;ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit;
         }
         try{
@@ -136,12 +138,12 @@ public partial class MainWindow {
         if(id<2){if(chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();return await AskWithTools(ApiKey.Password);}
         var history=messages.Where(m=>m.role=="user"||m.role=="assistant").TakeLast(12).Select(m=>new Message(m.role,m.content.Length>3000?m.content[..3000]:m.content)).ToList();
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()));
-        int[] chain=id==2?new[]{0,3,4,5}:new[]{id};
+        int[] chain=AiRoutingPolicy.Chain(id);
         var failures=new List<string>();
         foreach(int candidate in chain){
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             if(id==2&&!AiConfigured(candidate))continue;
-            if(id==2&&AiProviders[candidate].Paid)continue;
+            if(id==2&&(AiProviders[candidate].Paid||AiRoutingPolicy.IsPaid(candidate)))continue;
             if(id==2&&candidate==0&&chatBlockedUntil>DateTimeOffset.UtcNow)continue;
             if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,id==2)){if(id!=2)return "Envio cancelado.";continue;}
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
