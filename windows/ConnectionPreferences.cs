@@ -6,12 +6,12 @@ namespace NovaCompanion;
 public partial class MainWindow {
     private bool connectionPreferencesReady;
     private bool onlineLastFailed;
-    private record ConnectionPreferences(bool Online,bool WebSearch,int Model,bool StrongDefaultApplied=false);
+    private record ConnectionPreferences(bool Online,bool WebSearch,int Model,bool GeminiDefaultApplied=false);
     private static string ConnectionPath=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"connection-v0810.json");
     private void LoadConnectionPreferences(){
         var p=new ConnectionPreferences(true,true,AiRoutingPolicy.DefaultModel,true);
         try{if(IO.File.Exists(ConnectionPath))p=JsonSerializer.Deserialize<ConnectionPreferences>(IO.File.ReadAllText(ConnectionPath))??p;}catch{}
-        Online.IsChecked=p.Online;WebSearch.IsChecked=p.WebSearch;ChatModel.SelectedIndex=AiRoutingPolicy.RestoreModel(p.Model,p.StrongDefaultApplied);
+        Online.IsChecked=p.Online;WebSearch.IsChecked=p.WebSearch;ChatModel.SelectedIndex=AiRoutingPolicy.RestoreModel(p.Model,p.GeminiDefaultApplied);
         connectionPreferencesReady=true;
         SaveConnectionPreferences();UpdateConnectionStatus();
     }
