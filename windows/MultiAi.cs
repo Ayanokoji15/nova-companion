@@ -154,7 +154,7 @@ public partial class MainWindow {
         int id=AiIndex;int generation=webCancelGeneration;
         if(!HasChatProvider)return "Configure uma chave ou modelo na aba Inteligência antes de conversar.";
         if(id<2&&!CodingActive){if(chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();return await AskWithTools(ApiKey.Password);}
-        var history=BuildAiHistory();
+        var history=BuildAiHistory();AddCodeAttachment(history);
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()+CodingPrompt()));
         if(id==13)return await AskChatGptPlan(history,generation);
         int[] chain=AiRoutingPolicy.Chain(id);
