@@ -1,4 +1,4 @@
-NOVA COMPANION v0.9.17 — ATUALIZAÇÃO
+NOVA COMPANION v0.9.19 — ATUALIZAÇÃO
 1. Feche a Nova completamente.
 2. Faça uma cópia de segurança da pasta da versão anterior.
 3. Extraia Nova-Update-Windows-x64 por cima da pasta que já contém NovaCompanion.exe, preservando as subpastas voice-pack e avatar-pack. Substitua arquivos do aplicativo quando solicitado. Não exclua a pasta antiga.
@@ -8,3 +8,5 @@ NOVA COMPANION v0.9.17 — ATUALIZAÇÃO
 O pacote padrão contém o runtime .NET; o opcional Lite exige .NET 10 Desktop Runtime x64 previamente instalado. O WebView2 Runtime do Windows é necessário para 3D. Não há instalação automática de runtime, cobrança ou download do modelo durante a execução.
 A atualização é modular, não um patch binário diferencial. O tamanho final é mostrado no GitHub Actions.
 Modelo padrão: Nova por VTubeMe (https://vtubeme.com), CC BY 4.0. Aparência e movimentos dependem do modelo.
+
+Para pesquisar: Nova, pesquise notícias de War Thunder. Para abrir resultados no Google: Nova, pesquise no Google War Thunder. Para abrir um site: Nova, abra War Thunder Live. Navegação exige automação autorizada e confirmação do endereço.
