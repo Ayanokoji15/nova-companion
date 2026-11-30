@@ -1,0 +1,45 @@
+using NovaCompanion;
+int failures=0,tests=0;
+void Equal(string label,string? actual,string? expected){
+    tests++;if(actual!=expected){failures++;Console.Error.WriteLine($"FAIL {label}: expected [{expected}], got [{actual}]");}
+    else Console.WriteLine("PASS "+label);
+}
+var cases=new (string input,string? expected)[]{
+    ("Nova, abra o War Thunder Live.","https://live.warthunder.com/"),
+    ("Não, não quero dizer o aplicativo War Thunder Quero saber se você consegue abrir o site chamado War Thunder Live","https://live.warthunder.com/"),
+    ("Ah, nova. É, consegue entrar no site chamado Google, é, ChatGPT? Pra mim?",""),
+    ("Nova, consegue entrar no Google?","https://www.google.com/"),
+    ("Nova, acesse o ChatGPT.","https://chatgpt.com/"),
+    ("Abra Google Maps","https://maps.google.com/"),
+    ("Nova, abra o Roblox",null),
+    ("Nova, abra o site do Roblox","https://www.roblox.com/"),
+    ("Nova, abra o War Thunder",null),
+    ("Abra example.org","https://example.org/"),
+    ("Abra https://example.org/a?b=1","https://example.org/a?b=1"),
+    ("Abra o site chamado desconhecido",""),
+    ("Abra o site http://example.org",""),
+    ("Abra https://user@example.org",""),
+    ("Abra https://localhost",""),
+    ("Não abra o YouTube",null),
+    ("Nova, não quero que você abra o YouTube",null),
+    ("Nova, como abrir o YouTube?",null),
+    ("Nova, pesquise notícias de War Thunder",null),
+    ("Nova, crie um bloco de notas escrito: abra o Google",null),
+    ("Nova, executar tarefa: abrir site https://example.org",null)
+};
+foreach(var (input,expected) in cases)Equal(input,WebIntentRules.Website(input),expected);
+Equal("clarification",WebIntentRules.Followup("ChatGPT"),"https://chatgpt.com/");
+Equal("clarification polite",WebIntentRules.Followup("O ChatGPT, por favor"),"https://chatgpt.com/");
+Equal("search spoken",WebIntentRules.Search("Ah, Nova, consegue pesquisar na internet sobre War Thunder pra mim?"),"War Thunder");
+Equal("search google",WebIntentRules.Search("Nova, pesquise no Google War Thunder"),"War Thunder");
+Equal("search suffix",WebIntentRules.Search("Nova, pesquise War Thunder na internet."),"War Thunder");
+Equal("news question",WebIntentRules.Search("Nova, quais são as últimas notícias de War Thunder?"),"notícias recentes War Thunder");
+Equal("search negative",WebIntentRules.Search("Nova, não quero que você pesquise War Thunder"),null);
+Equal("note content",WebIntentRules.Search("Nova, crie um bloco de notas escrito: pesquise isso"),null);
+Equal("browser search",WebIntentRules.BrowserSearch("pesquise no Google War Thunder").ToString(),"True");
+Equal("context reference",WebIntentRules.IsReference("isso").ToString(),"True");
+Equal("URL escaping",WebIntentRules.GoogleSearch("a & b"),"https://www.google.com/search?q=a%20%26%20b");
+Equal("invalid scheme",WebIntentRules.Resolve("javascript:alert(1)"),null);
+Equal("invalid userinfo",WebIntentRules.Resolve("https://user@example.org"),null);
+Console.WriteLine($"{tests-failures}/{tests} tests passed.");
+return failures==0?0:1;
