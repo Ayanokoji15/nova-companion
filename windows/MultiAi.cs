@@ -24,7 +24,13 @@ public partial class MainWindow {
         new("DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true),
         new("Gemini 3.5 Flash-Lite","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite"),
         new("Qwen 3.8 27B","https://api.groq.com/openai/v1/chat/completions","qwen/qwen3.8-27b"),
-        new("ChatGPT • plano conectado","","")
+        new("ChatGPT • plano conectado","",""),
+        new("Cerebras • cota gratuita","https://api.cerebras.ai/v1/chat/completions","qwen-3.8-27b"),
+        new("Mistral • Experiment","https://api.mistral.ai/v1/chat/completions","mistral-medium-latest"),
+        new("SambaNova • gratuito","https://api.sambanova.ai/v1/chat/completions","gpt-oss-120b"),
+        new("OpenRouter • modelo gratuito específico","https://openrouter.ai/api/v1/chat/completions",""),
+        new("SambaNova • Gemma","https://api.sambanova.ai/v1/chat/completions","gemma-4-31B-it"),
+        new("OpenRouter • catálogo premium","https://openrouter.ai/api/v1/chat/completions","",Paid:true)
     };
     private sealed record AiConfig(string Model,string Key);
     private static readonly HttpClient providerHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(55),MaxResponseContentBufferSize=2_000_000};
@@ -39,11 +45,13 @@ public partial class MainWindow {
     private AiConfig ReadAiConfig(int id){
         if(id==13)return new("","");
         if(id<2||id==12)return new(AiProviders[id].DefaultModel,ApiKey.Password.Trim());
+        if(id==18)return new(AiProviders[id].DefaultModel,ReadAiConfig(16).Key);
         if(id==11)return new(AiProviders[id].DefaultModel,ReadAiConfig(3).Key);
         if(providerConfigs.TryGetValue(id,out var cached))return cached;
         AiConfig cfg=new(AiProviders[id].DefaultModel,"");
         try{if(IO.File.Exists(ProviderPath(id)))cfg=JsonSerializer.Deserialize<AiConfig>(ProtectedData.Unprotect(IO.File.ReadAllBytes(ProviderPath(id)),null,DataProtectionScope.CurrentUser))??cfg;}catch{}
-        if(id is 3 or 4)cfg=cfg with{Model=AiProviders[id].DefaultModel};
+        if(id is 3 or 4 or 14 or 15 or 16)cfg=cfg with{Model=AiProviders[id].DefaultModel};
+        if(id==17){if(!AiRoutingPolicy.FreeRouterModel(cfg.Model))cfg=cfg with{Model=""};if(string.IsNullOrWhiteSpace(cfg.Key))cfg=cfg with{Key=ReadAiConfig(4).Key};}
         providerConfigs[id]=cfg;return cfg;
     }
     private void InitMultiAi(){InitAccounts();providerReady=true;RefreshAiPanel();}
@@ -51,17 +59,18 @@ public partial class MainWindow {
         if(!providerReady)return;
         int id=AiIndex;var p=AiProviders[id];var cfg=ReadAiConfig(id);
         ProviderKey.Password=id>=3?cfg.Key:"";ProviderModel.Text=cfg.Model;
-        ProviderKey.IsEnabled=id>=3&&id<11&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local;
-        ProviderSave.IsEnabled=id>=3&&id!=11&&id!=12;ProviderForget.IsEnabled=id>=3&&id!=11&&id!=12;
-        ProviderHint.Text=id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
+        bool editable=CanEditProvider(id);ProviderKey.IsEnabled=editable&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local||id==17;
+        ProviderSave.IsEnabled=editable;ProviderForget.IsEnabled=editable;
+        ProviderHint.Text=id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
         ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
-        if(busy||AiIndex<3||AiIndex>=11)return;
-        int id=AiIndex;var p=AiProviders[id];var model=p.Paid||p.Local?ProviderModel.Text.Trim():p.DefaultModel;var key=p.Local?"":ProviderKey.Password.Trim();
+        if(busy||!CanEditProvider(AiIndex))return;
+        int id=AiIndex;var p=AiProviders[id];var model=p.Paid||p.Local||id==17?ProviderModel.Text.Trim():p.DefaultModel;var key=p.Local?"":ProviderKey.Password.Trim();
         if(!ValidProviderModel(model)||(!p.Local&&key.Length==0)){ProviderHint.Text="Informe uma chave e um ID de modelo válido, quando necessário.";return;}
         if(p.Local&&IsCloudModel(model)){ProviderHint.Text="Escolha um modelo instalado localmente, sem sufixo cloud.";return;}
-        if(id==3&&MessageBox.Show(this,"Confirme que esta chave Gemini pertence a um projeto SEM faturamento habilitado. A Nova não consegue verificar seu plano pela chave.","Nova • cota gratuita",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        if(id==17&&!AiRoutingPolicy.FreeRouterModel(model)){ProviderHint.Text="Somente IDs com :free são aceitos neste modo.";return;}
+        if(id is 3 or 14 or 15 or 16){if(MessageBox.Show(this,"Confirme que a chave pertence a uma conta gratuita/experimental SEM cobrança ou método de pagamento habilitado. A Nova não consegue verificar seu plano pela chave.","Nova • cota gratuita",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;}
         try{
             var cfg=new AiConfig(model,key);IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(id))!);
             var path=ProviderPath(id);var temp=path+".tmp";IO.File.WriteAllBytes(temp,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(temp,path,true);
@@ -72,6 +81,7 @@ public partial class MainWindow {
         if(busy||AiIndex<3||AiIndex>=11)return;
         int id=AiIndex;try{IO.File.Delete(ProviderPath(id));providerConfigs.Remove(id);approvedFreeProviders.Remove(id);providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Credencial removida do computador.";}catch{ProviderHint.Text="Não consegui remover a credencial.";}
     }
+    private static bool CanEditProvider(int id)=>(id>=3&&id<=10)||id is 14 or 15 or 16 or 17 or 19;
     private static bool ValidProviderModel(string model)=>Regex.IsMatch(model??"",@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$");
     private static bool IsCloudModel(string model)=>Regex.IsMatch(model,@"(?:[-:]cloud)(?:$|[-:])",RegexOptions.IgnoreCase);
     private bool AiConfigured(int id){
@@ -83,8 +93,8 @@ public partial class MainWindow {
     private bool ConfirmFreeProvider(int id,bool fallback){
         if(id<2||id==12||AiProviders[id].Local)return true;
         if(approvedFreeProviders.Contains(id))return true;
-        var note=id is 3 or 11?" Confirme que o projeto Google não possui faturamento habilitado. Não é possível verificar isso pela chave.":" A rota openrouter/free é restrita a modelos gratuitos.";
-        if(MessageBox.Show(this,(fallback?"Alternar automaticamente para ":"Enviar conversa a ")+AiProviders[id].Name+"? Até 12 mensagens recentes e o perfil ativo serão enviados a esse provedor."+note+"\nAutorizar nesta sessão?","Nova • provedor gratuito",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return false;
+        var note=id is 14 or 15 or 16 or 18?" Confirme que a conta é gratuita/experimental sem faturamento habilitado.":id is 3 or 11?" Confirme que o projeto Google não possui faturamento habilitado. Não é possível verificar isso pela chave.":" A rota openrouter/free é restrita a modelos gratuitos.";
+        if(MessageBox.Show(this,(fallback?"Alternar automaticamente para ":"Enviar conversa a ")+AiProviders[id].Name+"? Até 24 mensagens no modo programação, contexto do projeto se ativo e perfil serão enviados a esse provedor."+note+"\nAutorizar nesta sessão?","Nova • provedor gratuito",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return false;
         approvedFreeProviders.Add(id);return true;
     }
     private sealed record AiReply(string Text,bool Success,bool Retryable=false);
@@ -93,9 +103,10 @@ public partial class MainWindow {
         if(!AiConfigured(id))return new("Configure a chave e o modelo de "+p.Name+".",false);
         if(providerCooldown.TryGetValue(id,out var blocked)&&blocked>DateTimeOffset.UtcNow)return new(p.Name+" em espera até "+blocked.ToLocalTime().ToString("HH:mm:ss")+".",false,true);
         if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
+        if(id==17&&!AiRoutingPolicy.FreeRouterModel(cfg.Model))return new("Modelo não gratuito bloqueado.",false);
         if(p.Paid){
             if(paidAttempts>=PaidLimit)return new("Limite de solicitações pagas nesta sessão atingido. Nenhuma chamada enviada.",false);
-            if(MessageBox.Show(this,"Enviar até 12 mensagens recentes e perfil ativo para "+p.Name+"?\nModelo: "+cfg.Model+"\nEsta chamada pode gerar cobrança do provedor. Máximo de 1024 tokens de saída solicitados. Não há limite monetário verificável pela Nova.\nAutorizar somente esta requisição?","Nova • confirmar cobrança",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return new("Requisição paga cancelada.",false);
+            if(MessageBox.Show(this,"Enviar mensagens recentes, contexto de programação se ativo e perfil para "+p.Name+"?\nModelo: "+cfg.Model+"\nEsta chamada pode gerar cobrança do provedor. Máximo de 4096 tokens de saída no modo programação ou 1024 no normal. Não há limite monetário verificável pela Nova.\nAutorizar somente esta requisição?","Nova • confirmar cobrança",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return new("Requisição paga cancelada.",false);
             if(closed||generation!=webCancelGeneration||Online.IsChecked!=true)return new("Consulta interrompida.",false);
             if(!AiRoutingPolicy.CanSendPaid(id,paidAttempts,PaidLimit,true))return new("Limite de requisições atingido.",false);
             paidAttempts++;ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit;
@@ -112,13 +123,13 @@ public partial class MainWindow {
             using var req=new HttpRequestMessage(HttpMethod.Post,p.Endpoint);
             if(p.Anthropic){
                 req.Headers.Add("x-api-key",cfg.Key);req.Headers.Add("anthropic-version","2023-06-01");
-                req.Content=JsonContent.Create(new{model=cfg.Model,max_tokens=1024,system=history[0].content,messages=history.Skip(1).ToArray()});
+                req.Content=JsonContent.Create(new{model=cfg.Model,max_tokens=CodingOutput,system=history[0].content,messages=history.Skip(1).ToArray()});
             }else{
                 if(!p.Local)req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",cfg.Key);
                 var body=new Dictionary<string,object>{{"model",cfg.Model},{"messages",history},{"stream",false}};
-                if(p.Local)body["options"]=new{num_predict=1024,num_ctx=4096};
-                else if(id==6||id<2||id==12)body["max_completion_tokens"]=id==12?2048:1024;
-                else body["max_tokens"]=id is 3 or 11?4096:1024;
+                if(p.Local)body["options"]=new{num_predict=CodingOutput,num_ctx=CodingActive?8192:4096};
+                else if(id==6||id<2||id==12)body["max_completion_tokens"]=CodingActive?4096:id==12?2048:1024;
+                else body["max_tokens"]=CodingActive||id is 3 or 11?4096:1024;
                 if(id==10)body["thinking"]=new{type="disabled"};
                 if(id<2){body["reasoning_effort"]=id==1?"medium":"low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
@@ -141,13 +152,14 @@ public partial class MainWindow {
     private async Task<string> AskMultiAi(){
         int id=AiIndex;int generation=webCancelGeneration;
         if(!HasChatProvider)return "Configure uma chave ou modelo na aba Inteligência antes de conversar.";
-        if(id<2){if(chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();return await AskWithTools(ApiKey.Password);}
-        var history=messages.Where(m=>m.role=="user"||m.role=="assistant").TakeLast(12).Select(m=>new Message(m.role,m.content.Length>3000?m.content[..3000]:m.content)).ToList();
-        history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()));
+        if(id<2&&!CodingActive){if(chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();return await AskWithTools(ApiKey.Password);}
+        var history=BuildAiHistory();
+        history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()+CodingPrompt()));
         if(id==13)return await AskChatGptPlan(history,generation);
         int[] chain=AiRoutingPolicy.Chain(id);
-        var failures=new List<string>();
+        var failures=new List<string>();var started=DateTimeOffset.UtcNow;
         foreach(int candidate in chain){
+            if(DateTimeOffset.UtcNow-started>TimeSpan.FromMinutes(3)){failures.Add("Limite de tempo da rota atingido; tente novamente manualmente.");break;}
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             if(id==2&&!AiConfigured(candidate))continue;
             if(id==2&&(AiProviders[candidate].Paid||AiRoutingPolicy.IsPaid(candidate)))continue;
