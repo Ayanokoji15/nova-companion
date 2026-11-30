@@ -105,7 +105,7 @@ public partial class MainWindow {
         if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         else if(floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
-    private void AvatarFailure(string message){StopAvatar3D();Avatar3DStatus.Text=message;}
+    private void AvatarFailure(string message){StopAvatar3D();Avatar3DStatus.Text=message; if(Avatar3DEnabled.IsChecked==true)Avatar3DEnabled.IsChecked=false;}
     private void LoadAvatarModel(){
         if(avatarWebReady&&avatarWeb?.CoreWebView2!=null){
             avatarLoaded=false;avatarWeb.CoreWebView2.PostWebMessageAsJson("{\"type\":\"load\"}");
@@ -147,7 +147,7 @@ public partial class MainWindow {
             var isFloating=ReferenceEquals(activeAvatarHost,floating3DHost)&&floating3DHost!=null;
             bool paused=AvatarPause.IsChecked==true||(isFloating?floatingCompanion?.WindowState==WindowState.Minimized:WindowState==WindowState.Minimized||!IsVisible);
             var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,2),motion=AvatarMotion.IsChecked==true,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),material=AvatarMaterial.SelectedIndex,tint=Math.Clamp(AvatarTint.SelectedIndex,0,4),paused});
-            if(message==avatarLastState)return;avatarLastState=message;avatarWeb.CoreWebView2.PostWebMessageAsJson(message);
+            if(message==avatarLastState)return;avatarWeb.CoreWebView2.PostWebMessageAsJson(message);avatarLastState=message;
         }catch{}
     }
     private void CloseAvatar3D(){SaveAvatar3DSettings();avatar3DClosing=true;StopAvatar3D();}
