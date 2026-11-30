@@ -1,5 +1,5 @@
 {
-  "version": "0.9.24",
+  "version": "0.9.25",
   "primary": "nova-code",
   "statusDefinitions": {
     "implemented": "Código existente; não implica compilação ou validação",
@@ -12,11 +12,13 @@
       "id": "nova-code",
       "name": "Nova Code",
       "description": "IDE, programação e desenvolvimento de projetos",
-      "status": "development",
+      "status": "experimental",
       "features": [
-        "Explorador local e prévia de código",
-        "Contexto de programação",
-        "Editor com abas, diff, terminal e Git (planejados)"
+        "Editor com abas e realce de sintaxe",
+        "Explorador de arquivos local",
+        "Chat de programação e revisão lado a lado",
+        "Salvamento explícito e restauração da versão anterior",
+        "Saída de testes .NET e Git status supervisionados"
       ]
     },
     {
