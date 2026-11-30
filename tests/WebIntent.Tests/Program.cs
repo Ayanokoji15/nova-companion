@@ -41,5 +41,8 @@ Equal("context reference",WebIntentRules.IsReference("isso").ToString(),"True");
 Equal("URL escaping",WebIntentRules.GoogleSearch("a & b"),"https://www.google.com/search?q=a%20%26%20b");
 Equal("invalid scheme",WebIntentRules.Resolve("javascript:alert(1)"),null);
 Equal("invalid userinfo",WebIntentRules.Resolve("https://user@example.org"),null);
+Equal("cancel explicit",WebIntentRules.IsCancel("Nova, cancele a pesquisa").ToString(),"True");
+Equal("cancel false",WebIntentRules.IsCancel("Como parar a pesquisa?").ToString(),"False");
+Equal("local file",WebIntentRules.Search("Procure arquivo no computador"),null);
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
