@@ -108,3 +108,7 @@ O pipeline de Windows exige pacote VRM padrão Nova de VTubeMe (CC BY 4.0, créd
 
 ## v0.9.29 — Navegação fixa e retrato do avatar (Windows)
 Botão explícito de retorno ao Code fixado acima do avatar e independente da rolagem; retorno ao Chat destacado na IDE. Avatar com card compacto, câmera adaptativa aos dois eixos e luz neutra mais suave. Modelo VTubeMe e personalizações preservados. Evita encerrar voz quando não há sessão ativa. Testes manuais visuais e build pendentes.
+
+
+## v0.9.30 — Nova Smart API (candidata Windows)
+Base v0.9.29 (avatar e navegação preservados). Rota gratuita automática OpenRouter primeiro, detecção de modelo Ollama instalado, importação opcional de chaves existentes de variáveis de ambiente para DPAPI, estado de configuração/cooldown, fallback opcional habilitado para IA gratuita escolhida. O OAuth OpenRouter existente ativa Smart API; ChatGPT continua uso explícito do plano. Sem captura de cookies/senhas, criação automática de contas ou credenciais sem consentimento, sem fallback para modelos pagos e sem promessa de cota infinita. Verificar funcionamento real de login, modelos e cotas. Android não modificado.

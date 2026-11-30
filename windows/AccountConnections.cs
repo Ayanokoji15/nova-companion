@@ -245,7 +245,7 @@ public partial class MainWindow {
             var cfg=new AiConfig(AiProviders[4].DefaultModel,key);
             IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(4))!);
             var path=ProviderPath(4);IO.File.WriteAllBytes(path+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(path+".tmp",path,true);
-            providerConfigs[4]=cfg;approvedFreeProviders.Remove(4);providerCooldown.Remove(4);ChatModel.SelectedIndex=4;RefreshAiPanel();ProviderHint.Text="Conta OpenRouter autorizada. Chave protegida neste PC. Rota gratuita selecionada.";
+            providerConfigs[4]=cfg;approvedFreeProviders.Remove(4);providerCooldown.Remove(4);ChatModel.SelectedIndex=2;RefreshAiPanel();ProviderHint.Text="Conta OpenRouter autorizada. Chave protegida neste PC. Nova Smart API selecionada.";
         }catch{ProviderHint.Text="Conexão OpenRouter não confirmada. Tente novamente ou use uma chave própria.";}
         finally{accountOperation=null;busy=false;UpdateConnectionStatus();}
     }

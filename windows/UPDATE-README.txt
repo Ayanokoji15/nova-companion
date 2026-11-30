@@ -4,3 +4,7 @@ Retrato 3D menor, iluminação mais suave e câmera adaptativa para cabeça/ombr
 Corrige status de voz encerrada ao navegar sem uma conversa ativa.
 Avatar, licença, renderizador e verificação de integridade continuam inclusos no ZIP.
 Extraia todo o pacote e confira VERSAO.txt. Compilação e teste visual pendentes.
+
+
+v0.9.30 — Nova Smart API (candidata Windows)
+Conectar OpenRouter gera chave pelo OAuth oficial, após autorização. Nova reutiliza chaves salvas e pode importar variáveis de ambiente conhecidas com consentimento; não cria contas ou chaves de outros provedores. Detecta Ollama local instalado sem baixar modelos. Rota automática prioriza OpenRouter e mantém fallback local; opção para alternar a partir de um modelo gratuito escolhido. Rotas pagas e plano ChatGPT permanecem manuais, com suas confirmações. Cotas não são ilimitadas. Validação de build e testes reais pendentes.

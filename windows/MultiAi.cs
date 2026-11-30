@@ -13,7 +13,7 @@ public partial class MainWindow {
     private static readonly AiProvider[] AiProviders={
         new("Groq 20B","https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-20b"),
         new("Groq 120B","https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-120b"),
-        new("Gratuito automático","",""),
+        new("Nova Smart API • gratuito","",""),
         new("Gemini 3.8 Flash","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.8-flash"),
         new("OpenRouter Free","https://openrouter.ai/api/v1/chat/completions","openrouter/free"),
         new("Ollama local","http://127.0.0.1:11434/api/chat","",Local:true),
@@ -61,8 +61,8 @@ public partial class MainWindow {
         ProviderKey.Password=id>=3?cfg.Key:"";ProviderModel.Text=cfg.Model;
         bool editable=CanEditProvider(id);ProviderKey.IsEnabled=editable&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local||id==17;
         ProviderSave.IsEnabled=editable;ProviderForget.IsEnabled=editable;
-        ProviderHint.Text=id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
-        ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";
+        ProviderHint.Text=id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Conecte OpenRouter com um login, importe chaves existentes ou use Ollama local. Apenas rotas gratuitas autorizadas.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
+        ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";RefreshSmartStatus();
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
         if(busy||!CanEditProvider(AiIndex))return;
@@ -89,12 +89,13 @@ public partial class MainWindow {
         if(id==13)return PlanAllowed(planProfile);
         var c=ReadAiConfig(id);return ValidProviderModel(c.Model)&&(AiProviders[id].Local||!string.IsNullOrWhiteSpace(c.Key));
     }
-    private bool HasChatProvider=>AiIndex==2?AiRoutingPolicy.Chain(2).Any(AiConfigured):AiConfigured(AiIndex);
-    private bool CanUseSelectedChat=>AiIndex==5||Online.IsChecked==true;
+    private bool SmartFallback=>SmartFallbackEnabled?.IsChecked==true;
+    private bool HasChatProvider=>AiIndex==2||AiIndex==5||SmartFallback&&AiRoutingPolicy.IsFreeOnline(AiIndex)||AiConfigured(AiIndex);
+    private bool CanUseSelectedChat=>AiIndex==2||AiIndex==5||Online.IsChecked==true||SmartFallback&&AiRoutingPolicy.IsFreeOnline(AiIndex);
     private bool ConfirmFreeProvider(int id,bool fallback){
-        if(id<2||id==12||AiProviders[id].Local)return true;
+        if(AiProviders[id].Local||!fallback&&(id<2||id==12))return true;
         if(approvedFreeProviders.Contains(id))return true;
-        var note=id is 14 or 15 or 16 or 18?" Confirme que a conta é gratuita/experimental sem faturamento habilitado.":id is 3 or 11?" Confirme que o projeto Google não possui faturamento habilitado. Não é possível verificar isso pela chave.":" A rota openrouter/free é restrita a modelos gratuitos.";
+        var note=id is 0 or 1 or 12?" Confirme que a chave Groq pertence a uma conta sem faturamento.":id is 14 or 15 or 16 or 18?" Confirme que a conta é gratuita/experimental sem faturamento habilitado.":id is 3 or 11?" Confirme que o projeto Google não possui faturamento habilitado. Não é possível verificar isso pela chave.":" A rota openrouter/free é restrita a modelos gratuitos.";
         if(MessageBox.Show(this,(fallback?"Alternar automaticamente para ":"Enviar conversa a ")+AiProviders[id].Name+"? Até 24 mensagens no modo programação, contexto do projeto se ativo e perfil serão enviados a esse provedor."+note+"\nAutorizar nesta sessão?","Nova • provedor gratuito",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return false;
         approvedFreeProviders.Add(id);return true;
     }
@@ -139,7 +140,7 @@ public partial class MainWindow {
             if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
             int status=(int)res.StatusCode;
             if(!res.IsSuccessStatusCode){
-                if(status==429){var delay=res.Headers.RetryAfter?.Delta??TimeSpan.FromMinutes(2);providerCooldown[id]=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds,10,3600));}
+                if(status==429){var delay=res.Headers.RetryAfter?.Delta??TimeSpan.FromMinutes(2);providerCooldown[id]=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(Math.Clamp((res.Headers.RetryAfter?.Date-DateTimeOffset.UtcNow)?.TotalSeconds??delay.TotalSeconds,10,604800));}
                 return new(p.Name+" • HTTP "+status+". "+(status==429?"Cota ou limite atingido.":status==401||status==403?"Confira a chave e acesso.":"Não foi possível completar."),false,status==429||status>=500||status==402);
             }
             using var json=JsonDocument.Parse(await res.Content.ReadAsStringAsync());var root=json.RootElement;
@@ -152,28 +153,42 @@ public partial class MainWindow {
     }
     private async Task<string> AskMultiAi(List<Message>? ideContext=null){
         int id=AiIndex;int generation=webCancelGeneration;
+        bool automatic=id==2||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id);
         if(!HasChatProvider)return "Configure uma chave ou modelo na aba Inteligência antes de conversar.";
-        if(id<2&&!CodingActive&&ideContext==null){if(chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();return await AskWithTools(ApiKey.Password);}
+        bool groqToolsAttempted=false;
+        if(id<2&&!CodingActive&&ideContext==null&&Online.IsChecked==true&&AiConfigured(id)&&chatBlockedUntil<=DateTimeOffset.UtcNow&&(!providerCooldown.TryGetValue(id,out var wait)||wait<=DateTimeOffset.UtcNow)){
+            if(!automatic)return await AskWithTools(ApiKey.Password);
+            groqToolsAttempted=true;
+            try{return await AskWithTools(ApiKey.Password);}
+            catch(HttpRequestException){if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";}
+            catch(TaskCanceledException){if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";}
+        }else if(id<2&&!automatic&&chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();
         var history=ideContext??BuildAiHistory();if(ideContext==null)AddCodeAttachment(history);
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()+CodingPrompt()));
         if(id==13)return await AskChatGptPlan(history,generation);
-        int[] chain=AiRoutingPolicy.Chain(id);
+        int[] chain=AiRoutingPolicy.SmartChain(id,SmartFallback);
         var failures=new List<string>();var started=DateTimeOffset.UtcNow;
         foreach(int candidate in chain){
             if(DateTimeOffset.UtcNow-started>TimeSpan.FromMinutes(3)){failures.Add("Limite de tempo da rota atingido; tente novamente manualmente.");break;}
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
-            if(id==2&&!AiConfigured(candidate))continue;
-            if(id==2&&(AiProviders[candidate].Paid||AiRoutingPolicy.IsPaid(candidate)))continue;
-            if(id==2&&candidate<2&&chatBlockedUntil>DateTimeOffset.UtcNow)continue;
-            if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,id==2)){if(id!=2)return "Envio cancelado.";continue;}
+            if(automatic&&(AiProviders[candidate].Paid||AiRoutingPolicy.IsPaid(candidate)||candidate==13))continue;
+            if(candidate!=5&&Online.IsChecked!=true)continue;
+            if(groqToolsAttempted&&candidate==id){failures.Add(AiProviders[candidate].Name+" indisponível; tentando alternativa.");continue;}
+            if(candidate is 0 or 1 or 12&&chatBlockedUntil>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
+            if(providerCooldown.TryGetValue(candidate,out var until)&&until>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+until.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
+            if(candidate==5&&!AiConfigured(5))await DiscoverLocalModel();
+            if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
+            if(!AiConfigured(candidate)){if(!automatic)failures.Add("Configure "+AiProviders[candidate].Name+" em Inteligência.");continue;}
+            if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,candidate!=id)){if(!automatic||candidate==id)return "Envio cancelado.";continue;}
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             Status.Text="Consultando "+AiProviders[candidate].Name+"...";
             var result=await CallProvider(candidate,history,generation);
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
-            if(result.Success)return (id==2?"**"+AiProviders[candidate].Name+"**\n\n":"")+result.Text;
+            if(result.Success){RefreshSmartStatus();return (automatic?"**"+AiProviders[candidate].Name+"**\n\n":"")+result.Text;}
             failures.Add(result.Text);
-            if(id!=2)break;
+            if(!automatic)break;
         }
-        return failures.Count==0?"Nenhum provedor configurado e autorizado. Configure uma opção em Inteligência.":string.Join("\n",failures)+"\nOs comandos locais continuam disponíveis. Nenhuma troca automática para modelo pago.";
+        RefreshSmartStatus();
+        return (failures.Count==0?"Nenhum provedor disponível. Use Nova Smart API em Configurações para conectar OpenRouter, importar chaves ou detectar Ollama.":string.Join("\n",failures))+"\nOs comandos locais continuam disponíveis. Nenhuma troca automática para modelo pago.";
     }
 }
