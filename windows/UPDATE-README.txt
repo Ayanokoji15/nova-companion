@@ -25,3 +25,6 @@ Configurações > Inteligência: 20 opções fixas, mais catálogo de modelos :f
 
 
 v0.9.24: Nova Code > Projeto local. Escolha uma pasta de projeto em disco local, selecione um arquivo, visualize e revise seu conteúdo, depois anexe a prévia à próxima consulta. A Nova não envia a pasta inteira, não modifica arquivos e não executa código. Os filtros não garantem remoção de informações privadas. O anexo é limitado e usado em uma consulta, inclusive alternativas autorizadas nessa consulta. Vibe Coding passa a ser a prioridade do produto.
+
+
+v0.9.26 — Nova Code abre maximizada ao iniciar. A Companion e os ajustes ficam acessíveis no cabeçalho da IDE. Selecione uma pasta para começar. Confirme VERSAO.txt e o título da janela antes de testar; o ZIP inclui o nome da branch. A IDE usa uma janela modal e os ajustes fecham o espaço atual (alterações não salvas exigem confirmação). Build e teste de interface ainda não confirmados.
