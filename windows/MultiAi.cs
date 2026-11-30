@@ -61,7 +61,7 @@ public partial class MainWindow {
         ProviderKey.Password=id>=3?cfg.Key:"";ProviderModel.Text=cfg.Model;
         bool editable=CanEditProvider(id);ProviderKey.IsEnabled=editable&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local||id==17;
         ProviderSave.IsEnabled=editable;ProviderForget.IsEnabled=editable;
-        ProviderHint.Text=id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Conecte OpenRouter com um login, importe chaves existentes ou use Ollama local. Apenas rotas gratuitas autorizadas.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
+        ProviderHint.Text=id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Conecte OpenRouter com um login, importe chaves existentes ou use Ollama local. Apenas rotas gratuitas autorizadas.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Use Preparar IA local para instalar Ollama e baixar um modelo com sua autorização.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
         ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";RefreshSmartStatus();
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
@@ -116,13 +116,14 @@ public partial class MainWindow {
         try{
             if(p.Local){
                 if(IsCloudModel(cfg.Model))return new("Modelo remoto bloqueado.",false);
-                using var tags=await providerHttp.GetAsync("http://127.0.0.1:11434/api/tags");
+                if(!await EnsureLocalService(CancellationToken.None,false))return new("Ollama não está iniciado. Abra Configurações > Inteligência > Preparar IA local.",false,true);
+                using var tags=await localDiscovery.GetAsync(LocalBase+"/api/tags");
                 tags.EnsureSuccessStatusCode();using var models=JsonDocument.Parse(await tags.Content.ReadAsStringAsync());
                 bool installed=models.RootElement.GetProperty("models").EnumerateArray().Any(m=>m.TryGetProperty("name",out var n)&&n.GetString()==cfg.Model&&m.TryGetProperty("size",out var size)&&size.TryGetInt64(out var bytes)&&bytes>0&&(!m.TryGetProperty("remote_host",out var remote)||remote.ValueKind==JsonValueKind.Null||remote.ValueKind==JsonValueKind.String&&string.IsNullOrEmpty(remote.GetString())));
-                if(!installed)return new("Modelo local não encontrado. A Nova não baixa modelos nem usa Ollama Cloud.",false);
+                if(!installed)return new("Modelo local não encontrado. Use Preparar IA local. A Nova não usa Ollama Cloud.",false);
             }
             if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
-            using var req=new HttpRequestMessage(HttpMethod.Post,p.Endpoint);
+            using var req=new HttpRequestMessage(HttpMethod.Post,p.Local?LocalBase+"/api/chat":p.Endpoint);
             if(p.Anthropic){
                 req.Headers.Add("x-api-key",cfg.Key);req.Headers.Add("anthropic-version","2023-06-01");
                 req.Content=JsonContent.Create(new{model=cfg.Model,max_tokens=CodingOutput,system=history[0].content,messages=history.Skip(1).ToArray()});
@@ -136,7 +137,7 @@ public partial class MainWindow {
                 if(id<2){body["reasoning_effort"]=id==1?"medium":"low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
             }
-            using var res=await providerHttp.SendAsync(req);
+            using var res=await (p.Local?localChatHttp:providerHttp).SendAsync(req);
             if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
             int status=(int)res.StatusCode;
             if(!res.IsSuccessStatusCode){
@@ -176,7 +177,7 @@ public partial class MainWindow {
             if(groqToolsAttempted&&candidate==id){failures.Add(AiProviders[candidate].Name+" indisponível; tentando alternativa.");continue;}
             if(candidate is 0 or 1 or 12&&chatBlockedUntil>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
             if(providerCooldown.TryGetValue(candidate,out var until)&&until>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+until.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
-            if(candidate==5&&!AiConfigured(5))await DiscoverLocalModel();
+            if(candidate==5&&!AiConfigured(5)){if(await EnsureLocalService(CancellationToken.None,false))await DiscoverLocalModel();}
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             if(!AiConfigured(candidate)){if(!automatic)failures.Add("Configure "+AiProviders[candidate].Name+" em Inteligência.");continue;}
             if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,candidate!=id)){if(!automatic||candidate==id)return "Envio cancelado.";continue;}

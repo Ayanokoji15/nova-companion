@@ -8,7 +8,7 @@ public partial class MainWindow {
     private readonly List<Message> ideMessages=new();
     private void OpenIdeOnStartup(object sender,RoutedEventArgs e){
         if(startupIdeOpened)return;startupIdeOpened=true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;ShowChat(this,new RoutedEventArgs());RefreshSmartStatus();}}));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;ShowChat(this,new RoutedEventArgs());LoadOfflineChoice();RefreshSmartStatus();}}));
     }
     private void LaunchCodeIde(object sender,RoutedEventArgs e){
         if(closed||CodePage.Visibility==Visibility.Visible)return;
@@ -21,7 +21,7 @@ public partial class MainWindow {
         ideWindow.SyncModel();
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.30 | Nova Code";
+        Title="Nova Companion • v0.9.31 | Nova Code";
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
@@ -29,7 +29,7 @@ public partial class MainWindow {
         bool returning=CodePage.Visibility==Visibility.Visible;
         CodePage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Visible;
         if(returning&&!busy&&!listening&&!awaitingSpeech)UpdateConnectionStatus();
-        Title="Nova Companion • v0.9.30";
+        Title="Nova Companion • v0.9.31";
     }
     private void WorkspaceShortcuts(object sender,KeyEventArgs e){
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
@@ -39,6 +39,7 @@ public partial class MainWindow {
     }
     protected override void OnClosing(CancelEventArgs e){
         base.OnClosing(e);
+        if(!e.Cancel&&offlineSetup!=null){offlineSetup.Cancel();e.Cancel=true;return;}
         if(!e.Cancel&&ideWindow!=null&&!ideWindow.ConfirmAppClose())e.Cancel=true;
     }
     private void CancelIdeAgent(){webCancelGeneration++;CancelPublicSearch();CancelAccountRequests();}

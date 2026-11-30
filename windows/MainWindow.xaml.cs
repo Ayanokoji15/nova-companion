@@ -229,5 +229,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){closed=true;CancelPublicSearch();CancelAccountRequests();CloseExperience();CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){closed=true;StopOfflineRuntime();CancelPublicSearch();CancelAccountRequests();CloseExperience();CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }

@@ -10,3 +10,7 @@ v0.9.30 — Nova Smart API (candidata Windows)
 Conectar OpenRouter gera chave pelo OAuth oficial, após autorização. Nova reutiliza chaves salvas e pode importar variáveis de ambiente conhecidas com consentimento; não cria contas ou chaves de outros provedores. Detecta Ollama local instalado sem baixar modelos. Rota automática prioriza OpenRouter e mantém fallback local; opção para alternar a partir de um modelo gratuito escolhido. Rotas pagas e plano ChatGPT permanecem manuais, com suas confirmações. Cotas não são ilimitadas. Validação de build e testes reais pendentes.
 
 Experiência inicial: abre no chat; navegação por tarefas; cartões Automático, ChatGPT e Local; detalhes técnicos recolhidos; exemplos e ajuda sem API. A autorização inicial continua necessária.
+
+
+v0.9.31 — IA local assistida (candidata)
+Configurações > Inteligência > Local: escolha Leve, Equilibrado ou Avançado; autorize instalação pelo WinGet e download. Progresso e cancelamento; configurações salvas. Pacote Standard continua sem modelos. Build manual com offline=true gera pacote separado com Ollama portátil e Qwen 1.5B, verificação SHA-256 e teste de inferência. Pacote offline precisa ser extraído integralmente e ativado pelo usuário. Não inclui voz offline. Compilação e testes pendentes.

@@ -21,7 +21,14 @@ public partial class MainWindow {
     }
     private async void UseEasyLocal(object sender,RoutedEventArgs e){
         if(busy||closed)return;busy=true;
-        try{if(await DiscoverLocalModel()&&!closed){ChatModel.SelectedIndex=5;RefreshAiPanel();ShowChat(sender,e);}else if(!closed)MessageBox.Show(this,"Instale e inicie o Ollama, baixe um modelo de conversa e volte aqui. A Nova não instala programas automaticamente.","IA local",MessageBoxButton.OK,MessageBoxImage.Information);}
+        try{
+            if(HasOfflineBundle&&!portableLocal){
+                if(MessageBox.Show(this,"Iniciar o Ollama incluído no pacote Offline? O serviço ficará restrito a este computador e será encerrado ao sair da Nova.","Nova Offline",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+                portableLocal=true;
+            }
+            if(await EnsureLocalService(CancellationToken.None,true)&&await DiscoverLocalModel(true)&&!closed){SaveLocalChoice(ReadAiConfig(5).Model);ChatModel.SelectedIndex=5;RefreshAiPanel();ShowChat(sender,e);}
+            else if(!closed)OfflineStatus.Text="Nenhum modelo encontrado. Clique em Preparar IA local.";
+        }catch{if(!closed)OfflineStatus.Text="Não foi possível iniciar a IA local. Tente Preparar IA local.";}
         finally{busy=false;UpdateConnectionStatus();}
     }
     private void RefreshSmartStatus(){
@@ -36,10 +43,10 @@ public partial class MainWindow {
         var lines=AiRoutingPolicy.Chain(2).Where(AiConfigured).Select(id=>AiProviders[id].Name+" • "+(providerCooldown.TryGetValue(id,out var end)&&end>now?"em espera até "+end.ToLocalTime().ToString("HH:mm:ss"):id is 0 or 1 or 12&&chatBlockedUntil>now?"em espera até "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss"):"configurado")).ToArray();
         SmartApiStatus.Text=lines.Length==0?"Nenhuma credencial ou modelo detectado. Conecte OpenRouter ou detecte Ollama.":string.Join("\n",lines)+"\nConfigurado não significa cota ou conexão validada.";
     }
-    private async Task<bool> DiscoverLocalModel(){
-        if(AiConfigured(5))return true;
+    private async Task<bool> DiscoverLocalModel(bool force=false){
+        if(!force&&AiConfigured(5))return true;
         try{
-            using var res=await localDiscovery.GetAsync("http://127.0.0.1:11434/api/tags");
+            using var res=await localDiscovery.GetAsync(LocalBase+"/api/tags");
             if(!res.IsSuccessStatusCode||closed)return false;
             using var doc=JsonDocument.Parse(await res.Content.ReadAsStringAsync());
             var candidates=new List<(string Name,long Bytes)>();
@@ -51,13 +58,13 @@ public partial class MainWindow {
                 candidates.Add((name,bytes));
             }
             if(candidates.Count==0)return false;
-            var chosen=candidates.OrderBy(m=>m.Bytes).ThenBy(m=>m.Name,StringComparer.Ordinal).First();
+            var chosen=candidates.FirstOrDefault(m=>m.Name==ReadAiConfig(5).Model);if(string.IsNullOrEmpty(chosen.Name))chosen=candidates.OrderBy(m=>m.Bytes).ThenBy(m=>m.Name,StringComparer.Ordinal).First();
             providerConfigs[5]=new AiConfig(chosen.Name,"");RefreshSmartStatus();return true;
         }catch{return false;}
     }
     private async void DetectSmartLocal(object sender,RoutedEventArgs e){
         if(busy||closed)return;busy=true;
-        try{bool found=await DiscoverLocalModel();if(closed)return;RefreshAiPanel();ProviderHint.Text=found?"Modelo Ollama local: "+ReadAiConfig(5).Model+" (detecção nesta sessão).":"Nenhum modelo local detectado. Instale/inicie Ollama e baixe um modelo de conversa. Nenhum download automático.";}
+        try{bool found=await DiscoverLocalModel();if(closed)return;RefreshAiPanel();ProviderHint.Text=found?"Modelo Ollama local: "+ReadAiConfig(5).Model+" (detecção nesta sessão).":"Nenhum modelo local detectado. Use Preparar IA local para instalar e baixar um modelo.";}
         finally{busy=false;}
     }
     private static string ReadExistingKey(params string[] names){
