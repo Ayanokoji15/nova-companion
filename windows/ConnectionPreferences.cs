@@ -11,7 +11,7 @@ public partial class MainWindow {
     private void LoadConnectionPreferences(){
         var p=new ConnectionPreferences(true,true,0);
         try{if(IO.File.Exists(ConnectionPath))p=JsonSerializer.Deserialize<ConnectionPreferences>(IO.File.ReadAllText(ConnectionPath))??p;}catch{}
-        Online.IsChecked=p.Online;WebSearch.IsChecked=p.WebSearch;ChatModel.SelectedIndex=Math.Clamp(p.Model,0,1);
+        Online.IsChecked=p.Online;WebSearch.IsChecked=p.WebSearch;ChatModel.SelectedIndex=Math.Clamp(p.Model,0,AiProviders.Length-1);
         connectionPreferencesReady=true;
         SaveConnectionPreferences();UpdateConnectionStatus();
     }
@@ -33,7 +33,9 @@ public partial class MainWindow {
         SaveConnectionPreferences();UpdateConnectionStatus();
     }
     private string ConnectionStatus(){
+        if(AiIndex==5)return AiConfigured(5)?"IA local • Ollama configurado":"IA local • configure o modelo";
         if(Online.IsChecked!=true)return "Offline • escolhido";
+        if(AiIndex>=2)return HasChatProvider?"IA • "+AiProviders[AiIndex].Name:"IA • configure "+AiProviders[AiIndex].Name;
         if(string.IsNullOrWhiteSpace(ApiKey.Password))return "IA online • falta chave Groq";
         if(chatBlockedUntil>DateTimeOffset.UtcNow)return "Offline • limite da API atingido";
         if(!NetworkInterface.GetIsNetworkAvailable())return "Offline • sem conexão";
