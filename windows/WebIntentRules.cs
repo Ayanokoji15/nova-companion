@@ -43,13 +43,15 @@ internal static class WebIntentRules {
         if(urls.Length==1)return Resolve(urls[0])??"";
         if(urls.Length>1)return "";
         var tail=t[(verb.Index+verb.Length)..];
+        if(!explicitSite&&Regex.IsMatch(tail,@"^\s*(?:o |a )?(?:pasta|arquivo|programa|aplicativo|jogo|google chrome)\b"))return null;
         var matches=MatchSites(tail);
         if(!explicitSite&&matches.Length==0&&!Regex.IsMatch(text,@"\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:/[^\s,]*)?"))return null;
         if(!explicitSite&&matches.Length==1&&Regex.IsMatch(tail,@"^\s*(?:o |a )?(roblox|steam|discord)(?: pra mim| para mim| por favor)?\s*$"))return null;
+        var domains=Regex.Matches(text,@"\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:/[^\s,]*)?").Select(m=>m.Value).Distinct().ToArray();
+        if(domains.Length==1)return Resolve(domains[0])??"";
+        if(domains.Length>1)return "";
         if(matches.Length==1)return matches[0];
-        if(matches.Length>1)return "";
-        var domain=Regex.Match(text,@"\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:/[^\s,]*)?");
-        return domain.Success?Resolve(domain.Value)??"":"";
+        return "";
     }
     internal static string? Followup(string text){
         var t=Normalize(text);
