@@ -57,5 +57,7 @@ public partial class MainWindow {
         if(!AiRoutingPolicy.FreeRouterModel(model.Id))return;
         ChatModel.SelectedIndex=17;ProviderModel.Text=model.Id;ProviderHint.Text="Modelo gratuito selecionado. Informe a chave OpenRouter ou use a chave já conectada e clique Salvar provedor.";
     }
-    private void ClearCodingContext(object sender,RoutedEventArgs e){if(!busy)CodingProject.Clear();}
+    private void SaveCodingContext(object sender,RoutedEventArgs e){if(busy)return;try{WriteAccount("coding-project.dpapi",CodingProject.Text);CodingContextStatus.Text="Contexto salvo localmente e protegido pelo Windows.";}catch{CodingContextStatus.Text="Não foi possível salvar.";}}
+    private void LoadCodingContext(object sender,RoutedEventArgs e){if(busy)return;try{CodingProject.Text=ReadAccount<string>("coding-project.dpapi")??"";CodingContextStatus.Text="Contexto recuperado. Ative o modo programação para enviá-lo ao provedor."; }catch{CodingContextStatus.Text="Não foi possível recuperar.";}}
+    private void ClearCodingContext(object sender,RoutedEventArgs e){if(busy)return;CodingProject.Clear();try{System.IO.File.Delete(AccountFile("coding-project.dpapi"));CodingContextStatus.Text="Contexto de projeto apagado; histórico do chat não alterado.";}catch{CodingContextStatus.Text="Texto limpo; não consegui apagar a cópia salva.";}}
 }
