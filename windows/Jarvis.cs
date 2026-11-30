@@ -54,6 +54,7 @@ public partial class MainWindow {
     private IntPtr JarvisWindowProc(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){if(msg==0x0312&&w.ToInt32()==StopHotkey){handled=true;EmergencyStop(this,new RoutedEventArgs());}return IntPtr.Zero;}
     private void CloseJarvis(){jarvisJob?.Cancel();if(jarvisSource!=null){try{UnregisterHotKey(jarvisSource.Handle,StopHotkey);jarvisSource.RemoveHook(JarvisWindowProc);}catch{}jarvisSource=null;}}
     private void EmergencyStop(object sender,RoutedEventArgs e){
+        ideWindow?.RequestCancel();
         jarvisStopped=true;jarvisJob?.Cancel();webCancelGeneration++;CancelPublicSearch();CancelAccountRequests();RevokeAutomation();SpontaneousEnabled.IsChecked=false;
         EndConversation(this,new RoutedEventArgs());StopLiveVisionCore();StopVoiceEngine();
         JarvisState.Text="PARADO • permissões revogadas";Status.Text="Parada de emergência";LogJarvis("Parada de emergência");

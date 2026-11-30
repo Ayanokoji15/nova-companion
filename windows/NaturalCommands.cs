@@ -24,7 +24,7 @@ public partial class MainWindow {
         return m.Success?m.Groups[1].Value.Trim():null;
     }
     private string SelectedChatModel=>ChatModel.SelectedIndex==1?"openai/gpt-oss-120b":"openai/gpt-oss-20b";
-    private void ChangeChatModel(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(providerReady&&busy){webCancelGeneration++;CancelPublicSearch();}chatError="";onlineLastFailed=false;if(connectionPreferencesReady){SaveConnectionPreferences();UpdateConnectionStatus();}if(providerReady)RefreshAiPanel();}
+    private void ChangeChatModel(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(providerReady&&busy){webCancelGeneration++;CancelPublicSearch();}chatError="";onlineLastFailed=false;if(connectionPreferencesReady){SaveConnectionPreferences();UpdateConnectionStatus();}if(providerReady)RefreshAiPanel();ideWindow?.SyncModel();
     private async Task<string> ReadGroqCode(HttpResponseMessage res){
         try{using var doc=JsonDocument.Parse(await res.Content.ReadAsStringAsync());var err=doc.RootElement.GetProperty("error");if(err.TryGetProperty("code",out var code)&&code.ValueKind==JsonValueKind.String){var s=code.GetString()??"";if(Regex.IsMatch(s,@"^[a-zA-Z0-9_-]{1,80}$"))return s;}}catch{}return "";
     }

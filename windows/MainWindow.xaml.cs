@@ -169,9 +169,9 @@ public partial class MainWindow : Window
         using var json=System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var choice=json.RootElement.GetProperty("choices")[0];var answer=choice.GetProperty("message").GetProperty("content").GetString();if(string.IsNullOrWhiteSpace(answer))throw new InvalidOperationException("Resposta vazia");return choice.TryGetProperty("finish_reason",out var finish)&&finish.GetString()=="length"?answer+"\n[Resposta interrompida pelo limite de tokens.]":answer;
     }
-    private void ShowChat(object sender,RoutedEventArgs e){VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Visible;}
-    private void ShowSettings(object sender,RoutedEventArgs e){VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Visible;}
-    private void ShowActions(object sender,RoutedEventArgs e){VisionPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Visible;}
+    private void ShowChat(object sender,RoutedEventArgs e){HideCodePage();VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Visible;}
+    private void ShowSettings(object sender,RoutedEventArgs e){HideCodePage();VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Visible;}
+    private void ShowActions(object sender,RoutedEventArgs e){HideCodePage();VisionPage.Visibility=Visibility.Collapsed;ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Visible;}
     private void QuickAction(object sender,RoutedEventArgs e){if(busy)return;ShowChat(sender,e);Input.Text=(sender as System.Windows.Controls.Button)?.Tag?.ToString()??"";Submit();}
     private static bool IsDollarQuery(string text){
         var t=text.ToLowerInvariant();

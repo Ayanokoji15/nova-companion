@@ -9,7 +9,7 @@ using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Highlighting;
 using IO=System.IO;
 namespace NovaCompanion;
-public partial class CodeIdeWindow:Window {
+public partial class CodeIdeWindow:UserControl {
     private readonly Func<string,(string[] Files,bool Limited)> scan;
     private readonly Func<string,bool> allowed,hasLink;
     private readonly Func<string,string?,Task<string>> ask;
@@ -21,8 +21,12 @@ public partial class CodeIdeWindow:Window {
     private string[] files=Array.Empty<string>();
     private string lastAnswer="";
     private bool working;
-    public bool SettingsRequested {get;private set;}
-    private void OpenIdeSettings(object sender,RoutedEventArgs e){if(working)return;SettingsRequested=true;Close();}
+    private readonly Action showChat,showSettings,emergency;
+    private readonly Func<int> readModel;
+    private bool agentWorking;
+    private Window HostWindow=>Window.GetWindow(this)??throw new InvalidOperationException("IDE sem janela principal.");
+    private void OpenIdeSettings(object sender,RoutedEventArgs e)=>showSettings();
+    private void EmergencyIde(object sender,RoutedEventArgs e)=>emergency();
     private CancellationTokenSource? commandCancel;
     private sealed class OpenFile {
         public required string Relative;
@@ -36,12 +40,19 @@ public partial class CodeIdeWindow:Window {
     }
     private readonly List<OpenFile> open=new();
     private OpenFile? Current=>open.FirstOrDefault(f=>ReferenceEquals(f.Tab,Editors.SelectedItem));
-    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,int selected,Action<int> choose){
-        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;
-        InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=selected;modelReady=true;AiLabel.Text="Contexto supervisionado";
-        PreviewKeyDown+=(_,e)=>{if(e.Key==Key.S&&Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;SaveFile(this,new RoutedEventArgs());}};
+    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,Func<int> selected,Action<int> choose,Action chat,Action settings,Action stop){
+        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;readModel=selected;showChat=chat;showSettings=settings;emergency=stop;
+        InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=readModel();modelReady=true;AiLabel.Text="Contexto supervisionado";
+        PreviewKeyDown+=(_,e)=>{
+            if(Keyboard.Modifiers==ModifierKeys.Control){
+                if(e.Key==Key.S){e.Handled=true;SaveFile(this,new RoutedEventArgs());}
+                else if(e.Key==Key.O){e.Handled=true;OpenProject(this,new RoutedEventArgs());}
+                else if(e.Key==Key.W){e.Handled=true;CloseFile(this,new RoutedEventArgs());}
+            }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.F){e.Handled=true;FileFilter.Focus();}
+        };
     }
-    private void SelectIdeModel(object sender,SelectionChangedEventArgs e){if(!modelReady||ModelPicker.SelectedIndex<0)return;if(working)return;chooseModel(ModelPicker.SelectedIndex);}
+    private void SelectIdeModel(object sender,SelectionChangedEventArgs e){if(!modelReady||ModelPicker.SelectedIndex<0||working)return;chooseModel(ModelPicker.SelectedIndex);SyncModel();}
+    public void SyncModel(){if(!modelReady||working)return;modelReady=false;try{ModelPicker.SelectedIndex=readModel();}finally{modelReady=true;}}
     private void Log(string text){Output.AppendText("\n"+text);if(Output.Text.Length>64000)Output.Text=Output.Text[^64000..];Output.ScrollToEnd();}
     private string Resolve(string relative,bool existing=true){
         if(root==null||IO.Path.IsPathRooted(relative)||relative.Contains(':'))throw new InvalidOperationException("Caminho inválido.");
@@ -53,16 +64,16 @@ public partial class CodeIdeWindow:Window {
         if(existing||IO.File.Exists(full)){if((IO.File.GetAttributes(full)&IO.FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Link bloqueado.");}
         return full;
     }
-    private bool DiscardDirty()=>!open.Any(f=>f.Dirty)||MessageBox.Show(this,"Descartar alterações NÃO salvas?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes;
+    private bool DiscardDirty()=>!open.Any(f=>f.Dirty)||MessageBox.Show(HostWindow,"Descartar alterações NÃO salvas?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes;
     private async void OpenProject(object sender,RoutedEventArgs e){
         if(working||!DiscardDirty())return;
         var picker=new Microsoft.Win32.OpenFolderDialog{Title="Abra uma pasta específica do projeto"};
-        if(picker.ShowDialog(this)!=true)return;
+        if(picker.ShowDialog(HostWindow)!=true)return;
         try{
             string selected=IO.Path.GetFullPath(picker.FolderName);
             var drive=new IO.DriveInfo(IO.Path.GetPathRoot(selected)!);
             if(drive.DriveType!=IO.DriveType.Fixed||IO.Path.TrimEndingDirectorySeparator(selected)==IO.Path.TrimEndingDirectorySeparator(drive.RootDirectory.FullName)||hasLink(selected))throw new InvalidOperationException("Escolha uma pasta local, não a raiz ou um link.");
-            root=selected;open.Clear();Editors.Items.Clear();files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
+            root=selected;open.Clear();Editors.Items.Clear();WelcomePane.Visibility=Visibility.Visible;Breadcrumb.Text="Abra um arquivo no explorador";CursorStatus.Text="UTF-8";files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
         }catch(Exception ex){IdeStatus.Text=ex.Message;}
     }
     private async Task Index(){if(root==null||working)return;working=true;try{var r=root;var result=await Task.Run(()=>scan(r));files=result.Files;PopulateTree();IdeStatus.Text=files.Length+" arquivos"+(result.Limited?" • listagem parcial":"");}catch{IdeStatus.Text="Falha ao listar arquivos.";}finally{working=false;}}
@@ -98,7 +109,7 @@ public partial class CodeIdeWindow:Window {
     private void ActiveFileChanged(object sender,SelectionChangedEventArgs e){if(Editors==null||Breadcrumb==null)return;if(WelcomePane!=null)WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;Breadcrumb.Text=Current?.Relative??"Abra um arquivo no explorador";UpdateCursor();}
     private void NewFile(object sender,RoutedEventArgs e){
         if(working||root==null)return;var dialog=new Microsoft.Win32.SaveFileDialog{Title="Criar arquivo no projeto",InitialDirectory=root,AddExtension=false,OverwritePrompt=false,Filter="Código ou texto|*.*"};
-        if(dialog.ShowDialog(this)!=true)return;
+        if(dialog.ShowDialog(HostWindow)!=true)return;
         try{LoadFile(IO.Path.GetRelativePath(root,dialog.FileName),true);IdeStatus.Text="Novo arquivo em memória. Salve para criar.";}catch(Exception ex){IdeStatus.Text=ex.Message;}
     }
     private void Persist(OpenFile f,byte[] data,bool restore=false){
@@ -114,11 +125,14 @@ public partial class CodeIdeWindow:Window {
         }
         f.New=false;f.Original=data;f.SavedText=Decode(data);if(restore)f.Editor.Text=f.SavedText;UpdateTab(f);
     }
-    private async void SaveFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f||!f.Dirty)return;try{if(MessageBox.Show(this,"Salvar "+f.Relative+"? A versão anterior permanece nesta aba até o próximo salvamento.","Nova Code • salvar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;Persist(f,Encode(f,f.Editor.Text));Log("Salvo: "+f.Relative);await Index();}catch(Exception ex){IdeStatus.Text=ex.Message;}}
-    private void RestoreFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;try{if(f.Dirty){if(MessageBox.Show(this,"Descartar alterações não salvas desta aba?","Nova Code",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;f.Editor.Text=f.SavedText;return;}if(f.Undo==null){IdeStatus.Text="Nenhuma versão anterior nesta aba.";return;}if(MessageBox.Show(this,"Restaurar versão anterior de "+f.Relative+"?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Persist(f,f.Undo,true);Log("Restaurado: "+f.Relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
-    private void CloseFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;if(f.Dirty&&MessageBox.Show(this,"Descartar alterações desta aba?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;open.Remove(f);Editors.Items.Remove(f.Tab);WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;}
-    private void IdeClosing(object? sender,CancelEventArgs e){if(working){CancelOperation(this,new RoutedEventArgs());e.Cancel=true;IdeStatus.Text="Cancelamento solicitado. Feche após a operação encerrar.";return;}e.Cancel=!DiscardDirty();if(e.Cancel)SettingsRequested=false;}
-    private void ExitIde(object sender,RoutedEventArgs e)=>Close();
+    private async void SaveFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f||!f.Dirty)return;try{if(MessageBox.Show(HostWindow,"Salvar "+f.Relative+"? A versão anterior permanece nesta aba até o próximo salvamento.","Nova Code • salvar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;Persist(f,Encode(f,f.Editor.Text));Log("Salvo: "+f.Relative);await Index();}catch(Exception ex){IdeStatus.Text=ex.Message;}}
+    private void RestoreFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;try{if(f.Dirty){if(MessageBox.Show(HostWindow,"Descartar alterações não salvas desta aba?","Nova Code",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;f.Editor.Text=f.SavedText;return;}if(f.Undo==null){IdeStatus.Text="Nenhuma versão anterior nesta aba.";return;}if(MessageBox.Show(HostWindow,"Restaurar versão anterior de "+f.Relative+"?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Persist(f,f.Undo,true);Log("Restaurado: "+f.Relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
+    private void CloseFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;if(f.Dirty&&MessageBox.Show(HostWindow,"Descartar alterações desta aba?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;open.Remove(f);Editors.Items.Remove(f.Tab);WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;}
+    public bool ConfirmAppClose(){
+        if(working){RequestCancel();MessageBox.Show(HostWindow,"Há uma operação da Nova Code em andamento. Encerre a operação e tente fechar novamente.","Nova Code",MessageBoxButton.OK,MessageBoxImage.Information);return false;}
+        return DiscardDirty();
+    }
+    private void ExitIde(object sender,RoutedEventArgs e)=>showChat();
     private void FocusExplorer(object sender,RoutedEventArgs e)=>FileTree.Focus();
     private void FocusSearch(object sender,RoutedEventArgs e)=>FileFilter.Focus();
     private void FocusAgent(object sender,RoutedEventArgs e)=>AgentInput.Focus();
@@ -131,27 +145,28 @@ public partial class CodeIdeWindow:Window {
         if(IncludeFile.IsChecked==true){
             if(Current is not OpenFile f){IdeStatus.Text="Abra um arquivo para anexar.";return;}
             var value=f.Editor.Text;if(value.Length>18000){value=f.Editor.SelectedText;if(string.IsNullOrEmpty(value)||value.Length>18000){IdeStatus.Text="Selecione um trecho de até 18 mil caracteres.";return;}}
-            if(MessageBox.Show(this,"Enviar conteúdo selecionado de "+f.Relative+" ao provedor e alternativas autorizadas? Revise segredos e dados privados.","Nova Code • contexto",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+            if(MessageBox.Show(HostWindow,"Enviar conteúdo selecionado de "+f.Relative+" ao provedor e alternativas autorizadas? Revise segredos e dados privados.","Nova Code • contexto",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
             context=f.Relative+"\n"+value;
         }
-        IncludeFile.IsChecked=false;working=true;ModelPicker.IsEnabled=false;AgentInput.Clear();AgentChat.AppendText("\nVOCÊ\n"+prompt+"\n\nNOVA\n");IdeStatus.Text="Consultando IA...";
-        try{lastAnswer=await ask(prompt,context);AgentChat.AppendText(lastAnswer+"\n");if(AgentChat.Text.Length>180000)AgentChat.Text=AgentChat.Text[^180000..];AgentChat.ScrollToEnd();IdeStatus.Text="Resposta recebida. Revise antes de aplicar.";}catch{IdeStatus.Text="Consulta não concluída.";}finally{working=false;ModelPicker.IsEnabled=true;}
+        IncludeFile.IsChecked=false;working=true;agentWorking=true;ModelPicker.IsEnabled=false;AgentInput.Clear();AgentChat.AppendText("\nVOCÊ\n"+prompt+"\n\nNOVA\n");IdeStatus.Text="Consultando IA...";
+        try{lastAnswer=await ask(prompt,context);AgentChat.AppendText(lastAnswer+"\n");if(AgentChat.Text.Length>180000)AgentChat.Text=AgentChat.Text[^180000..];AgentChat.ScrollToEnd();IdeStatus.Text="Resposta recebida. Revise antes de aplicar.";}catch{IdeStatus.Text="Consulta não concluída.";}finally{agentWorking=false;working=false;ModelPicker.IsEnabled=true;SyncModel();}
     }
     private void ReviewSuggestion(object sender,RoutedEventArgs e){
         if(working||Current is not OpenFile f)return;
         var fence=new string((char)96,3);
         var matches=System.Text.RegularExpressions.Regex.Matches(lastAnswer,@"(?ms)^\s*"+fence+@"[^\r\n]*\r?\n(.*?)^\s*"+fence+@"[ \t]*$");
         var suggested=matches.Count==1?matches[0].Groups[1].Value:"";
-        var w=new Window{Owner=this,Title="Revisar alteração • "+f.Relative,Width=1050,Height=650,Background=Background,Foreground=Foreground,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var w=new Window{Owner=HostWindow,Title="Revisar alteração • "+f.Relative,Width=1050,Height=650,Background=Background,Foreground=Foreground,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         var grid=new Grid{Margin=new Thickness(12)};grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.RowDefinitions.Add(new RowDefinition());grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition());
         var label=new TextBlock{Text="ESQUERDA: atual   |   DIREITA: proposta integral. Revise ou edite. Aplicar altera somente a aba, não o disco.",TextWrapping=TextWrapping.Wrap,Foreground=Foreground,Margin=new Thickness(4)};Grid.SetColumnSpan(label,2);grid.Children.Add(label);
         TextBox Pane(string content,bool ro)=>new(){Text=content,IsReadOnly=ro,AcceptsReturn=true,FontFamily=new FontFamily("Consolas"),TextWrapping=TextWrapping.NoWrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,Background=new SolidColorBrush(Color.FromRgb(23,26,37)),Foreground=Foreground,Margin=new Thickness(4)};
         var before=Pane(f.Editor.Text,true);var after=Pane(suggested,false);Grid.SetRow(before,1);Grid.SetRow(after,1);Grid.SetColumn(after,1);grid.Children.Add(before);grid.Children.Add(after);
         var apply=new Button{Content="Aplicar proposta à aba",Padding=new Thickness(12),Margin=new Thickness(4)};apply.Click+=(_,_)=>{if(string.IsNullOrWhiteSpace(after.Text)||Encoding.UTF8.GetByteCount(after.Text)>128000)return;if(MessageBox.Show(w,"Substituir o conteúdo integral desta aba pela proposta?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;f.Editor.Text=after.Text;w.Close();};Grid.SetRow(apply,2);Grid.SetColumnSpan(apply,2);grid.Children.Add(apply);w.Content=grid;w.ShowDialog();
     }
-    private void CancelOperation(object sender,RoutedEventArgs e){cancelAi();commandCancel?.Cancel();IdeStatus.Text="Cancelamento solicitado.";}
+    private void CancelOperation(object sender,RoutedEventArgs e)=>RequestCancel();
+    public void RequestCancel(){if(agentWorking)cancelAi();commandCancel?.Cancel();if(working)IdeStatus.Text=agentWorking||commandCancel!=null?"Cancelamento solicitado.":"Aguarde o término da indexação.";else IdeStatus.Text="Nenhuma operação em andamento.";}
     private async void RunTests(object sender,RoutedEventArgs e){
-        if(working||root==null)return;var picker=new Microsoft.Win32.OpenFileDialog{InitialDirectory=root,Filter="Projeto .NET|*.csproj;*.sln"};if(picker.ShowDialog(this)!=true)return;
+        if(working||root==null)return;var picker=new Microsoft.Win32.OpenFileDialog{InitialDirectory=root,Filter="Projeto .NET|*.csproj;*.sln"};if(picker.ShowDialog(HostWindow)!=true)return;
         try{var file=Resolve(IO.Path.GetRelativePath(root,picker.FileName));var exe=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"dotnet","dotnet.exe");if(!IO.File.Exists(exe)){Log("SDK .NET não encontrado. Nenhuma instalação automática.");return;}await RunCommand(exe,new[]{"test",file,"--no-restore"},true);}catch(Exception ex){Log(ex.Message);}
     }
     private async void GitStatus(object sender,RoutedEventArgs e){
@@ -160,7 +175,7 @@ public partial class CodeIdeWindow:Window {
     }
     private async Task RunCommand(string exe,string[] args,bool tests){
         if(root==null||hasLink(root))return;
-        if(MessageBox.Show(this,"Executar localmente:\n"+exe+"\n"+string.Join(" ",args)+"\nPasta: "+root+(tests?"\nTestes executam código do projeto com suas permissões, podem modificar arquivos e acessar a rede. Execute somente projetos confiáveis.":"\nConsulta local do Git.")+"\nAutorizar?","Nova Code • execução",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        if(MessageBox.Show(HostWindow,"Executar localmente:\n"+exe+"\n"+string.Join(" ",args)+"\nPasta: "+root+(tests?"\nTestes executam código do projeto com suas permissões, podem modificar arquivos e acessar a rede. Execute somente projetos confiáveis.":"\nConsulta local do Git.")+"\nAutorizar?","Nova Code • execução",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
         working=true;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));commandCancel=cts;
         try{var psi=new ProcessStartInfo(exe){WorkingDirectory=root,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};foreach(var arg in args)psi.ArgumentList.Add(arg);
             using var p=new Process{StartInfo=psi};p.Start();using var registration=cts.Token.Register(()=>{try{if(!p.HasExited)p.Kill(true);}catch{}});
