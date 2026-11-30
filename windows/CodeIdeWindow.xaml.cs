@@ -21,6 +21,8 @@ public partial class CodeIdeWindow:Window {
     private string[] files=Array.Empty<string>();
     private string lastAnswer="";
     private bool working;
+    public bool SettingsRequested {get;private set;}
+    private void OpenIdeSettings(object sender,RoutedEventArgs e){if(working)return;SettingsRequested=true;Close();}
     private CancellationTokenSource? commandCancel;
     private sealed class OpenFile {
         public required string Relative;
@@ -89,11 +91,11 @@ public partial class CodeIdeWindow:Window {
         var tab=new TabItem{Header=IO.Path.GetFileName(relative),Content=editor,ToolTip=relative};
         var f=new OpenFile{Relative=relative,Editor=editor,Tab=tab,Original=bytes,SavedText=content,New=create};open.Add(f);
         editor.TextChanged+=(_,_)=>UpdateTab(f);editor.TextArea.Caret.PositionChanged+=(_,_)=>UpdateCursor();
-        Editors.Items.Add(tab);Editors.SelectedItem=tab;UpdateTab(f);UpdateCursor();
+        Editors.Items.Add(tab);Editors.SelectedItem=tab;WelcomePane.Visibility=Visibility.Collapsed;UpdateTab(f);UpdateCursor();
     }
     private void UpdateTab(OpenFile f){f.Tab.Header=IO.Path.GetFileName(f.Relative)+(f.Dirty?" •":"");}
     private void UpdateCursor(){if(CursorStatus==null)return;if(Current is OpenFile f)CursorStatus.Text="Ln "+f.Editor.TextArea.Caret.Line+"  Col "+f.Editor.TextArea.Caret.Column+"  • UTF-8";else CursorStatus.Text="UTF-8";}
-    private void ActiveFileChanged(object sender,SelectionChangedEventArgs e){if(Editors==null||Breadcrumb==null)return;Breadcrumb.Text=Current?.Relative??"Abra um arquivo no explorador";UpdateCursor();}
+    private void ActiveFileChanged(object sender,SelectionChangedEventArgs e){if(Editors==null||Breadcrumb==null)return;if(WelcomePane!=null)WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;Breadcrumb.Text=Current?.Relative??"Abra um arquivo no explorador";UpdateCursor();}
     private void NewFile(object sender,RoutedEventArgs e){
         if(working||root==null)return;var dialog=new Microsoft.Win32.SaveFileDialog{Title="Criar arquivo no projeto",InitialDirectory=root,AddExtension=false,OverwritePrompt=false,Filter="Código ou texto|*.*"};
         if(dialog.ShowDialog(this)!=true)return;
@@ -114,8 +116,8 @@ public partial class CodeIdeWindow:Window {
     }
     private async void SaveFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f||!f.Dirty)return;try{if(MessageBox.Show(this,"Salvar "+f.Relative+"? A versão anterior permanece nesta aba até o próximo salvamento.","Nova Code • salvar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;Persist(f,Encode(f,f.Editor.Text));Log("Salvo: "+f.Relative);await Index();}catch(Exception ex){IdeStatus.Text=ex.Message;}}
     private void RestoreFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;try{if(f.Dirty){if(MessageBox.Show(this,"Descartar alterações não salvas desta aba?","Nova Code",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;f.Editor.Text=f.SavedText;return;}if(f.Undo==null){IdeStatus.Text="Nenhuma versão anterior nesta aba.";return;}if(MessageBox.Show(this,"Restaurar versão anterior de "+f.Relative+"?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Persist(f,f.Undo,true);Log("Restaurado: "+f.Relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
-    private void CloseFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;if(f.Dirty&&MessageBox.Show(this,"Descartar alterações desta aba?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;open.Remove(f);Editors.Items.Remove(f.Tab);}
-    private void IdeClosing(object? sender,CancelEventArgs e){if(working){CancelOperation(this,new RoutedEventArgs());e.Cancel=true;IdeStatus.Text="Cancelamento solicitado. Feche após a operação encerrar.";return;}e.Cancel=!DiscardDirty();}
+    private void CloseFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;if(f.Dirty&&MessageBox.Show(this,"Descartar alterações desta aba?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;open.Remove(f);Editors.Items.Remove(f.Tab);WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;}
+    private void IdeClosing(object? sender,CancelEventArgs e){if(working){CancelOperation(this,new RoutedEventArgs());e.Cancel=true;IdeStatus.Text="Cancelamento solicitado. Feche após a operação encerrar.";return;}e.Cancel=!DiscardDirty();if(e.Cancel)SettingsRequested=false;}
     private void ExitIde(object sender,RoutedEventArgs e)=>Close();
     private void FocusExplorer(object sender,RoutedEventArgs e)=>FileTree.Focus();
     private void FocusSearch(object sender,RoutedEventArgs e)=>FileFilter.Focus();
