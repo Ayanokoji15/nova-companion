@@ -105,3 +105,6 @@ Polimento: ícone próprio multirresolução, foco restaurado ao abrir editor, s
 
 ## v0.9.28 — Avatar padrão incluso (Windows)
 O pipeline de Windows exige pacote VRM padrão Nova de VTubeMe (CC BY 4.0, créditos incluídos) validado e com checksum antes de disponibilizar o artefato. O mesmo modelo integra ZIP comum, leve e completo; pacote separado mantido para reparo. A primeira instalação abre Chat com avatar, preservando inicialização normal da IDE nas sessões seguintes. Preferências e VRMs importados são preservados. Falhas gráficas mantêm fallback e opção de nova tentativa sem desativar permanentemente o avatar. Renderização pausa quando o painel está oculto. Requer WebView2 Runtime e GPU compatível. Voz offline completa permanece opcional. Android não alterado. Build e testes manuais pendentes.
+
+## v0.9.29 — Navegação fixa e retrato do avatar (Windows)
+Botão explícito de retorno ao Code fixado acima do avatar e independente da rolagem; retorno ao Chat destacado na IDE. Avatar com card compacto, câmera adaptativa aos dois eixos e luz neutra mais suave. Modelo VTubeMe e personalizações preservados. Evita encerrar voz quando não há sessão ativa. Testes manuais visuais e build pendentes.

@@ -17,6 +17,7 @@ new string[] {"Traduzir texto","Translate text","텍스트 번역","翻译文本
 new string[] {"Encerrar voz","End voice","음성 대화 종료","结束语音","Finalizar voz","音声終了","Terminer la voix","Sprachmodus beenden","Завершить голос","Termina voce"},
 new string[] {"Microfone","Microphone","마이크","麦克风","Micrófono","マイク","Microphone","Mikrofon","Микрофон","Microfono"},
 new string[] {"Enviar","Send","보내기","发送","Enviar","送信","Envoyer","Senden","Отправить","Invia"},
+new string[] {"← Voltar ao Nova Code","← Back to Nova Code","← Nova Code로 돌아가기","← 返回 Nova Code","← Volver a Nova Code","← Nova Code に戻る","← Retour à Nova Code","← Zurück zu Nova Code","← Назад в Nova Code","← Torna a Nova Code"},
 new string[] {"Voltar à conversa","Back to chat","대화로 돌아가기","返回对话","Volver al chat","会話に戻る","Retour au chat","Zurück zum Chat","Вернуться к чату","Torna alla chat"},
 new string[] {"Personalize a Nova do seu jeito.","Make Nova your own.","Nova를 원하는 대로 설정하세요.","按你的喜好设置 Nova。","Personaliza Nova a tu gusto.","Novaを自分好みに設定。","Personnalisez Nova.","Passe Nova an deine Wünsche an.","Настройте Nova под себя.","Personalizza Nova."},
 new string[] {"Geral","General","일반","常规","General","一般","Général","Allgemein","Общие","Generale"},
@@ -61,7 +62,7 @@ new string[] {"Documentos","Documents","문서","文档","Documentos","ドキュ
 new string[] {"Downloads","Downloads","다운로드","下载","Descargas","ダウンロード","Téléchargements","Downloads","Загрузки","Download"},
 new string[] {"Informações do computador","Computer information","컴퓨터 정보","电脑信息","Información del equipo","コンピューター情報","Informations système","Computerinformationen","Сведения о компьютере","Informazioni computer"},
 new string[] {"Offline • pronta","Offline • ready","오프라인 • 준비됨","离线 • 就绪","Sin conexión • lista","オフライン • 準備完了","Hors ligne • prête","Offline • bereit","Офлайн • готова","Offline • pronta"},
-new string[] {"v0.9.28  •  Modo gratuito","v0.9.28  •  Free mode","v0.9.28  •  무료 모드","v0.9.28  •  免费模式","v0.9.28  •  Modo gratuito","v0.9.28  •  無料モード","v0.9.28  •  Mode gratuit","v0.9.28  •  Kostenlos","v0.9.28  •  Бесплатный режим","v0.9.28  •  Modalità gratuita"}};
+new string[] {"v0.9.29  •  Modo gratuito","v0.9.29  •  Free mode","v0.9.29  •  무료 모드","v0.9.29  •  免费模式","v0.9.29  •  Modo gratuito","v0.9.29  •  無料モード","v0.9.29  •  Mode gratuit","v0.9.29  •  Kostenlos","v0.9.29  •  Бесплатный режим","v0.9.29  •  Modalità gratuita"}};
 private static readonly string[][] AudioLabels = new string[][] {
 new string[]{"Iniciar visão contínua","Start continuous vision","연속 화면 보기 시작","开始连续视觉","Iniciar visión continua","連続ビジョン開始","Démarrer la vision continue","Kontinuierliche Ansicht starten","Запустить непрерывный просмотр","Avvia visione continua"},
 new string[]{"Parar visão","Stop vision","화면 보기 중지","停止视觉","Detener visión","ビジョン停止","Arrêter la vision","Ansicht stoppen","Остановить просмотр","Ferma visione"},

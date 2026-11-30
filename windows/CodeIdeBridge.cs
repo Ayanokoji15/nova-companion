@@ -13,7 +13,7 @@ public partial class MainWindow {
     private void LaunchCodeIde(object sender,RoutedEventArgs e){
         if(closed||CodePage.Visibility==Visibility.Visible)return;
         if(listening){Status.Text="Encerre a escuta antes de abrir Nova Code.";return;}
-        if(!busy)EndConversation(this,new RoutedEventArgs());
+        if(!busy&&(conversation||awaitingSpeech||localLoading||localWakeCapture!=null||voiceJob!=null)){EndConversation(this,new RoutedEventArgs());UpdateConnectionStatus();}
         if(ideWindow==null){
             ideWindow=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),()=>AiIndex,i=>{if(!busy&&i>=0&&i<AiProviders.Length)ChatModel.SelectedIndex=i;},()=>ShowChat(this,new RoutedEventArgs()),()=>ShowSettings(this,new RoutedEventArgs()),()=>EmergencyStop(this,new RoutedEventArgs()),()=>busy||listening);
             CodePage.Content=ideWindow;
@@ -21,13 +21,15 @@ public partial class MainWindow {
         ideWindow.SyncModel();
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.28 | Nova Code";
+        Title="Nova Companion • v0.9.29 | Nova Code";
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
         if(CodePage==null||CompanionSidebar==null)return;
+        bool returning=CodePage.Visibility==Visibility.Visible;
         CodePage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.28";
+        if(returning&&!busy&&!listening&&!awaitingSpeech)UpdateConnectionStatus();
+        Title="Nova Companion • v0.9.29";
     }
     private void WorkspaceShortcuts(object sender,KeyEventArgs e){
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;

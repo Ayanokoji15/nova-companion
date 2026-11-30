@@ -7,14 +7,14 @@ const send=(type,detail='')=>host?.postMessage({type,detail});
 let renderer,vrm=null,head=null,paused=false,state={mood:'idle',level:0,motion:true,quality:1,framing:0};
 let loadId=0,frame=0,last=0,elapsed=0;let bounds=null,mouth=0,materials=[],lastTint='';const gaze=new THREE.Object3D();
 const scene=new THREE.Scene();scene.add(gaze);
-scene.background=new THREE.Color('#28243b');
+scene.background=new THREE.Color('#202638');
 const camera=new THREE.PerspectiveCamera(33,1,.03,30);
 camera.position.set(0,1.45,2);
 const clock=new THREE.Clock();
-scene.add(new THREE.HemisphereLight(0xfff5ee,0x777184,.85));
-const key=new THREE.DirectionalLight(0xffeadb,1.15);key.position.set(2,3,3);scene.add(key);
-const fill=new THREE.DirectionalLight(0xe4dfff,.38);fill.position.set(-2,1,2);scene.add(fill);
-const rim=new THREE.DirectionalLight(0xf1ddff,.65);rim.position.set(0,3,-2);scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xf3f5ff,0x9ba3bb,1.15));
+const key=new THREE.DirectionalLight(0xfff5ed,.9);key.position.set(1.5,2.1,4);scene.add(key);
+const fill=new THREE.DirectionalLight(0xe9edff,.72);fill.position.set(-2,1.6,3);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xd5cfff,.5);rim.position.set(0,2.5,-2);scene.add(rim);
 function size(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio,state.quality===0?1:state.quality===2?2:1.35));renderer.setSize(Math.max(1,innerWidth),Math.max(1,innerHeight),false);camera.aspect=Math.max(1,innerWidth)/Math.max(1,innerHeight);camera.updateProjectionMatrix();frameCamera();}
 function cleanup(model){if(!model)return;scene.remove(model.scene);VRMUtils.deepDispose(model.scene);}
 async function loadModel(){
@@ -30,19 +30,33 @@ async function loadModel(){
   cleanup(vrm);vrm=next;
   VRMUtils.rotateVRM0(vrm);
   scene.add(vrm.scene);
-  vrm.scene.updateMatrixWorld(true);
   head=vrm.humanoid.getNormalizedBoneNode('head');
-  const box=new THREE.Box3().setFromObject(vrm.scene);
-  const center=box.getCenter(new THREE.Vector3());const height=box.getSize(new THREE.Vector3()).y;
-  bounds={center,height,hp:head?.getWorldPosition(new THREE.Vector3())};frameCamera();
   for(const side of ['left','right']){const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');if(arm)arm.rotation.z=(side==='left'?-1:1)*1.12;}
+  vrm.update(0);vrm.scene.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(vrm.scene);
+  const center=box.getCenter(new THREE.Vector3());const dims=box.getSize(new THREE.Vector3());const height=Math.max(.1,dims.y);
+  bounds={center,height,width:dims.x,depth:dims.z,hp:head?.getWorldPosition(new THREE.Vector3()),top:box.max.y};frameCamera();
   materials=[];lastTint='';const found=new Set();vrm.scene.traverse(obj=>{for(const mat of (Array.isArray(obj.material)?obj.material:[obj.material])){if(mat?.color?.isColor&&!found.has(mat)){found.add(mat);materials.push({mat,original:mat.color.clone(),name:mat.name||'Material '+(materials.length+1)});}}});
   if(vrm.lookAt){gaze.position.copy(camera.position);vrm.lookAt.target=gaze;}
   vrm.update(0);host?.postMessage({type:'materials',names:materials.map(x=>x.name.slice(0,80))});
   status.textContent='';send('loaded');
  }catch(e){if(id===loadId){status.textContent='Modelo indisponível. Selecione um VRM em Configurações.';send('error',String(e).slice(0,180));}}
 }
-function frameCamera(){if(!bounds)return;const {center,height,hp}=bounds;const full=state.framing===1;const target=full?center:hp?hp.clone().add(new THREE.Vector3(0,-height*.095,0)):center;const distance=full?height*1.95:Math.max(.55,height*.62)*Math.max(1,.72/camera.aspect);camera.position.copy(target).add(new THREE.Vector3(0,height*.015,distance));camera.lookAt(target);camera.near=.01;camera.far=Math.max(20,height*10);camera.updateProjectionMatrix();}
+function frameCamera(){
+ if(!bounds)return;
+ const {center,height,width,depth,hp,top}=bounds;
+ const full=state.framing===1||!hp;
+ const aspect=Math.max(.1,camera.aspect);
+ const verticalTan=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
+ // Fit both axes with breathing room; never zoom into the face on a narrow sidebar.
+ const portraitHeight=height*.39;
+ const target=full?center.clone():new THREE.Vector3(hp.x,top-portraitHeight*.54,hp.z);
+ const viewHeight=full?height*1.15:portraitHeight;
+ const viewWidth=full?Math.max(width,height*.35)*1.12:height*.43;
+ const distance=Math.max(viewHeight/(2*verticalTan),viewWidth/(2*verticalTan*aspect))+(full?depth*.5:height*.055);
+ camera.position.copy(target).add(new THREE.Vector3(0,0,distance));camera.lookAt(target);
+ camera.near=.01;camera.far=Math.max(20,height*15);camera.updateProjectionMatrix();
+}
 function expression(name,value){const em=vrm?.expressionManager;if(em?.getExpression(name))em.setValue(name,THREE.MathUtils.clamp(value,0,1));}
 function tick(now){
  frame=requestAnimationFrame(tick);
@@ -69,7 +83,7 @@ function tick(now){
 try{
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});
  renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.9;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
  document.body.prepend(renderer.domElement);size();renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;send('error','Contexto gráfico perdido');});
  addEventListener('resize',size);
  host?.addEventListener('message',e=>{
