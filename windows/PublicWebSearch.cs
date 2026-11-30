@@ -24,7 +24,7 @@ public partial class MainWindow {
     }
     private static async Task<string> ReadPublic(string url,CancellationToken token){
         using var req=new HttpRequestMessage(HttpMethod.Get,url);
-        req.Headers.UserAgent.ParseAdd("NovaCompanion/0.9.19 (educational desktop assistant)");
+        req.Headers.UserAgent.ParseAdd("NovaCompanion/0.9.20 (educational desktop assistant)");
         using var res=await publicSearchHttp.SendAsync(req,HttpCompletionOption.ResponseContentRead,token);
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadAsStringAsync(token);
@@ -71,8 +71,10 @@ public partial class MainWindow {
         if(!new[]{"pt","en","zh","ko","ja","es","fr","de","ru","it"}.Contains(lang))lang="en";
         var escaped=Uri.EscapeDataString(query);
         var newsOnly=Regex.IsMatch(query,@"\b(not[ií]cias|manchetes|news|atualiza[çc][õo]es recentes)\b",RegexOptions.IgnoreCase);
-        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(14));
-        CancelPublicSearch();activePublicSearch=timeout;
+        using var userCancel=new CancellationTokenSource();
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(userCancel.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(14));
+        CancelPublicSearch();activePublicSearch=userCancel;
         try{
         var tasks=new List<Task<WebBatch>>();
         if(!newsOnly){
@@ -82,7 +84,7 @@ public partial class MainWindow {
         var region=lang=="pt"?"BR":"US";var locale=lang=="pt"?"pt-BR":lang;
         tasks.Add(SearchRss("Google News","https://news.google.com/rss/search?q="+escaped+"&hl="+locale+"&gl="+region+"&ceid="+region+":"+lang,newsOnly?6:3,true,timeout.Token));
         var batches=await Task.WhenAll(tasks);
-        if(closed||timeout.IsCancellationRequested||WebSearch.IsChecked!=true)return "Pesquisa interrompida.";
+        if(closed||userCancel.IsCancellationRequested||WebSearch.IsChecked!=true)return "Pesquisa interrompida.";
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hits=batches.SelectMany(b=>b.Hits).Where(h=>seen.Add(h.Url)).Take(10).ToArray();
         var notes=string.Join("; ",batches.Select(b=>b.Provider+": "+(b.Error??(b.Hits.Count==0?"sem resultados":b.Hits.Count+" resultados"))));
@@ -90,6 +92,6 @@ public partial class MainWindow {
         if(hits.Length==0)return "Não consegui obter resultados das fontes públicas. "+notes+". Você pode continuar no Google:\n"+browser;
         var lines=hits.Select((h,i)=>"**"+(i+1)+". "+h.Title+"**\n"+(h.Snippet.Length>0?h.Snippet+"\n":"")+"Fonte: "+h.Source+(h.Date!=null?" · "+h.Date:"")+"\n"+h.Url);
         return "Encontrei "+hits.Length+" referências públicas. São trechos ou manchetes, não páginas completas.\n\n"+string.Join("\n\n",lines)+"\n\nFontes consultadas: "+notes+".\nPesquisa completa no navegador:\n"+browser;
-        }finally{if(ReferenceEquals(activePublicSearch,timeout))activePublicSearch=null;}
+        }finally{if(ReferenceEquals(activePublicSearch,userCancel))activePublicSearch=null;}
     }
 }
