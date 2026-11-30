@@ -101,3 +101,4 @@ Nova Code abre uma janela dedicada inspirada no VS Code, com explorador em árvo
 
 ## v0.9.27 — Interface unificada (candidata Windows)
 Nova Code incorporada como UserControl na janela principal WPF, com navegação Chat/Code/Configurações e atalhos. Preserva abas, projeto e agente em memória entre módulos; modelos compartilham a seleção e parada de emergência solicita cancelamento da IDE. Fechamento respeita alterações não salvas e operações pendentes. A IDE mantém o espaço total da janela, com barra superior adaptável. Avatar flutuante opcional e diálogos continuam separados. Não altera integrações, permissões, persistência ou Android. Build e testes de interface pendentes.
+Polimento: ícone próprio multirresolução, foco restaurado ao abrir editor, sincronização do seletor durante operações locais e proteção do rascunho do agente quando a IA está ocupada.

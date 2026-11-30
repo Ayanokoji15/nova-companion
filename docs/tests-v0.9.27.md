@@ -12,4 +12,6 @@
 - [ ] Revisar sugestão e selecionar pasta: diálogos sobre janela principal.
 - [ ] Redimensionar, minimizar, restaurar e maximizar.
 - [ ] Regressão de Chat, Vision, JARVIS, avatar, voz e histórico.
+- [ ] Conferir novo ícone Nova na barra de tarefas e no executável.
+- [ ] Se o Chat estiver consultando IA, tentar usar o agente: texto deve permanecer no campo.
 Resultado: pendente de compilação e teste Windows.

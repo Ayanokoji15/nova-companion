@@ -15,13 +15,14 @@ public partial class MainWindow {
         if(listening){Status.Text="Encerre a escuta antes de abrir Nova Code.";return;}
         if(!busy)EndConversation(this,new RoutedEventArgs());
         if(ideWindow==null){
-            ideWindow=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),()=>AiIndex,i=>{if(!busy&&i>=0&&i<AiProviders.Length)ChatModel.SelectedIndex=i;},()=>ShowChat(this,new RoutedEventArgs()),()=>ShowSettings(this,new RoutedEventArgs()),()=>EmergencyStop(this,new RoutedEventArgs()));
+            ideWindow=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),()=>AiIndex,i=>{if(!busy&&i>=0&&i<AiProviders.Length)ChatModel.SelectedIndex=i;},()=>ShowChat(this,new RoutedEventArgs()),()=>ShowSettings(this,new RoutedEventArgs()),()=>EmergencyStop(this,new RoutedEventArgs()),()=>busy||listening);
             CodePage.Content=ideWindow;
         }
         ideWindow.SyncModel();
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
         Title="Nova Companion • v0.9.27 | Nova Code";
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
         if(CodePage==null||CompanionSidebar==null)return;

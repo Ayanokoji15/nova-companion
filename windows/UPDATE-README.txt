@@ -6,3 +6,4 @@ Trocar de seção preserva projeto, abas, alterações não salvas e chat do age
 A parada de emergência solicita cancelamento da IDE. Fechar o aplicativo confirma alterações não salvas.
 Avatar flutuante opcional e diálogos de revisão/seleção continuam separados por design.
 Confirme VERSAO.txt e o título da janela antes de testar. Build e teste manual de interface ainda não confirmados.
+Ícone Nova na janela e executável; mensagens de agente mantidas se outra consulta estiver ocupando a IA.

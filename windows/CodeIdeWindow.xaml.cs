@@ -23,6 +23,7 @@ public partial class CodeIdeWindow:UserControl {
     private bool working;
     private readonly Action showChat,showSettings,emergency;
     private readonly Func<int> readModel;
+    private readonly Func<bool> assistantBusy;
     private bool agentWorking;
     private Window HostWindow=>Window.GetWindow(this)??throw new InvalidOperationException("IDE sem janela principal.");
     private void OpenIdeSettings(object sender,RoutedEventArgs e)=>showSettings();
@@ -40,8 +41,8 @@ public partial class CodeIdeWindow:UserControl {
     }
     private readonly List<OpenFile> open=new();
     private OpenFile? Current=>open.FirstOrDefault(f=>ReferenceEquals(f.Tab,Editors.SelectedItem));
-    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,Func<int> selected,Action<int> choose,Action chat,Action settings,Action stop){
-        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;readModel=selected;showChat=chat;showSettings=settings;emergency=stop;
+    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,Func<int> selected,Action<int> choose,Action chat,Action settings,Action stop,Func<bool> isAssistantBusy){
+        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;readModel=selected;showChat=chat;showSettings=settings;emergency=stop;assistantBusy=isAssistantBusy;
         InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=readModel();modelReady=true;AiLabel.Text="Contexto supervisionado";
         PreviewKeyDown+=(_,e)=>{
             if(Keyboard.Modifiers==ModifierKeys.Control){
@@ -51,8 +52,9 @@ public partial class CodeIdeWindow:UserControl {
             }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.F){e.Handled=true;FileFilter.Focus();}
         };
     }
-    private void SelectIdeModel(object sender,SelectionChangedEventArgs e){if(!modelReady||ModelPicker.SelectedIndex<0||working)return;chooseModel(ModelPicker.SelectedIndex);SyncModel();}
-    public void SyncModel(){if(!modelReady||working)return;modelReady=false;try{ModelPicker.SelectedIndex=readModel();}finally{modelReady=true;}}
+    private void SelectIdeModel(object sender,SelectionChangedEventArgs e){if(!modelReady||ModelPicker.SelectedIndex<0||agentWorking)return;chooseModel(ModelPicker.SelectedIndex);SyncModel();}
+    public void SyncModel(){if(!modelReady||agentWorking)return;modelReady=false;try{ModelPicker.SelectedIndex=readModel();}finally{modelReady=true;}}
+    public void FocusWorkspace(){if(!IsVisible)return;if(Current is OpenFile f)f.Editor.Focus();else FileFilter.Focus();}
     private void Log(string text){Output.AppendText("\n"+text);if(Output.Text.Length>64000)Output.Text=Output.Text[^64000..];Output.ScrollToEnd();}
     private string Resolve(string relative,bool existing=true){
         if(root==null||IO.Path.IsPathRooted(relative)||relative.Contains(':'))throw new InvalidOperationException("Caminho inválido.");
@@ -141,6 +143,7 @@ public partial class CodeIdeWindow:UserControl {
     private void ClearAgent(object sender,RoutedEventArgs e){if(!working){AgentChat.Clear();lastAnswer="";clearAi();}}
     private async void AskAgent(object sender,RoutedEventArgs e){
         if(working||string.IsNullOrWhiteSpace(AgentInput.Text))return;
+        if(assistantBusy()){IdeStatus.Text="Nova ocupada em outra consulta. Seu texto foi mantido.";return;}
         var prompt=AgentInput.Text.Trim();if(prompt.Length>18000){IdeStatus.Text="Pedido excede 18 mil caracteres.";return;}string? context=null;
         if(IncludeFile.IsChecked==true){
             if(Current is not OpenFile f){IdeStatus.Text="Abra um arquivo para anexar.";return;}
