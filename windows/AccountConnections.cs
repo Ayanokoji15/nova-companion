@@ -57,7 +57,7 @@ public partial class MainWindow {
         if(ChatGptAccountStatus==null)return;
         ChatGptAccountStatus.Text=PlanAllowed(planProfile)?"Conta conectada localmente • "+planProfile!.Email+"\nFranquia do ChatGPT autorizada; disponibilidade será confirmada na consulta.":planProfile!=null?"Conta identificada, mas uso do plano não autorizado. Conecte novamente.":"Nenhuma conta ChatGPT conectada.";
         ChatGptSignOut.IsEnabled=planProfile!=null;
-        ChatGptRefreshModels.IsEnabled=PlanAllowed(planProfile);
+        ChatGptRefreshModels.IsEnabled=PlanAllowed(planProfile);RefreshSmartStatus();
     }
     private void AccountBrowser(string url)=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
     private void ManageChatGptUsage(object sender,RoutedEventArgs e){try{AccountBrowser("https://chatgpt.com/#settings/Usage");}catch{ChatGptAccountStatus.Text="Abra ChatGPT > Configurações > Uso pelo navegador.";} }
@@ -245,7 +245,7 @@ public partial class MainWindow {
             var cfg=new AiConfig(AiProviders[4].DefaultModel,key);
             IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(4))!);
             var path=ProviderPath(4);IO.File.WriteAllBytes(path+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(path+".tmp",path,true);
-            providerConfigs[4]=cfg;approvedFreeProviders.Remove(4);providerCooldown.Remove(4);ChatModel.SelectedIndex=2;RefreshAiPanel();ProviderHint.Text="Conta OpenRouter autorizada. Chave protegida neste PC. Nova Smart API selecionada.";
+            providerConfigs[4]=cfg;approvedFreeProviders.Remove(4);providerCooldown.Remove(4);ChatModel.SelectedIndex=2;RefreshAiPanel();ProviderHint.Text="Conta OpenRouter autorizada. Chave protegida neste PC. Nova Smart API selecionada.";ShowChat(this,new RoutedEventArgs());
         }catch{ProviderHint.Text="Conexão OpenRouter não confirmada. Tente novamente ou use uma chave própria.";}
         finally{accountOperation=null;busy=false;UpdateConnectionStatus();}
     }

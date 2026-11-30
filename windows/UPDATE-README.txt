@@ -8,3 +8,5 @@ Extraia todo o pacote e confira VERSAO.txt. Compilação e teste visual pendente
 
 v0.9.30 — Nova Smart API (candidata Windows)
 Conectar OpenRouter gera chave pelo OAuth oficial, após autorização. Nova reutiliza chaves salvas e pode importar variáveis de ambiente conhecidas com consentimento; não cria contas ou chaves de outros provedores. Detecta Ollama local instalado sem baixar modelos. Rota automática prioriza OpenRouter e mantém fallback local; opção para alternar a partir de um modelo gratuito escolhido. Rotas pagas e plano ChatGPT permanecem manuais, com suas confirmações. Cotas não são ilimitadas. Validação de build e testes reais pendentes.
+
+Experiência inicial: abre no chat; navegação por tarefas; cartões Automático, ChatGPT e Local; detalhes técnicos recolhidos; exemplos e ajuda sem API. A autorização inicial continua necessária.

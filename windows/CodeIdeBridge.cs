@@ -8,7 +8,7 @@ public partial class MainWindow {
     private readonly List<Message> ideMessages=new();
     private void OpenIdeOnStartup(object sender,RoutedEventArgs e){
         if(startupIdeOpened)return;startupIdeOpened=true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;if(firstAvatarLaunch&&Avatar3DEnabled.IsChecked==true)ShowChat(this,new RoutedEventArgs());else LaunchCodeIde(this,new RoutedEventArgs());}}));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;ShowChat(this,new RoutedEventArgs());RefreshSmartStatus();}}));
     }
     private void LaunchCodeIde(object sender,RoutedEventArgs e){
         if(closed||CodePage.Visibility==Visibility.Visible)return;

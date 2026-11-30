@@ -11,3 +11,8 @@
 - [ ] Abrir e fechar Nova Code e chat mantendo seleção; verificar avatar padrão da v0.9.29.
 - [ ] Reiniciar e verificar preferências; testar chaves inválidas e consentimentos recusados.
 Resultado: pendente de execução real.
+
+- [ ] Usuário novo abre no chat, encontra exemplos e botão Conectar IA, consegue configurar OpenRouter sem copiar chave.
+- [ ] Navegação Conversar, Programar, Ver minha tela, Ações e Configurações sempre acessível acima do avatar.
+- [ ] Modos simples e opções avançadas recolhidas; testar conta conectada, desconectada e IA local ausente.
+- [ ] Ajuda funciona offline sem executar ações; exemplos preenchem texto sem enviar.

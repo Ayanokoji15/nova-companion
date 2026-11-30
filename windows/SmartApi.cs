@@ -10,9 +10,29 @@ public partial class MainWindow {
     private void SmartFallbackChanged(object sender,RoutedEventArgs e){if(connectionPreferencesReady)SaveConnectionPreferences();}
     private void OpenSmartApi(object sender,RoutedEventArgs e){ShowSettings(sender,e);SettingsTabs.SelectedItem=IntelligenceTab;RefreshSmartStatus();}
     private void UseSmartApi(object sender,RoutedEventArgs e){if(busy)return;ChatModel.SelectedIndex=2;RefreshSmartStatus();}
+    private void StartSmartEasy(object sender,RoutedEventArgs e){
+        if(busy||closed)return;
+        if(AiRoutingPolicy.Chain(2).Any(AiConfigured)){ChatModel.SelectedIndex=2;SmartFallbackEnabled.IsChecked=true;RefreshSmartStatus();ShowChat(sender,e);return;}
+        ConnectOpenRouter(sender,e);
+    }
+    private void UseEasyPlan(object sender,RoutedEventArgs e){
+        if(busy||closed)return;if(!PlanAllowed(planProfile)){ConnectChatGpt(sender,e);return;}
+        ChatModel.SelectedIndex=13;RefreshSmartStatus();ShowChat(sender,e);
+    }
+    private async void UseEasyLocal(object sender,RoutedEventArgs e){
+        if(busy||closed)return;busy=true;
+        try{if(await DiscoverLocalModel()&&!closed){ChatModel.SelectedIndex=5;RefreshAiPanel();ShowChat(sender,e);}else if(!closed)MessageBox.Show(this,"Instale e inicie o Ollama, baixe um modelo de conversa e volte aqui. A Nova não instala programas automaticamente.","IA local",MessageBoxButton.OK,MessageBoxImage.Information);}
+        finally{busy=false;UpdateConnectionStatus();}
+    }
     private void RefreshSmartStatus(){
         if(!providerReady||SmartApiStatus==null||closed)return;
         var now=DateTimeOffset.UtcNow;
+        bool configured=AiRoutingPolicy.Chain(2).Any(AiConfigured);
+        SmartEasyStatus.Text=configured?"Há IAs configuradas. Você pode começar a conversar.":"Conecte uma conta gratuita OpenRouter para começar. Não é necessário copiar uma chave.";
+        SmartStartButton.Content=configured?"Começar a conversar":"Conectar e começar";
+        EasyPlanButton.Content=PlanAllowed(planProfile)?"Usar ChatGPT":"Entrar com ChatGPT";
+        ChatModeButton.Content=AiIndex==2?"IA: Automático":AiIndex==5?"IA: Local":AiIndex==13?"IA: ChatGPT":"IA: "+AiProviders[AiIndex].Name;
+        WelcomeConnect.Visibility=(!configured&&!PlanAllowed(planProfile)&&!AiConfigured(AiIndex))?Visibility.Visible:Visibility.Collapsed;
         var lines=AiRoutingPolicy.Chain(2).Where(AiConfigured).Select(id=>AiProviders[id].Name+" • "+(providerCooldown.TryGetValue(id,out var end)&&end>now?"em espera até "+end.ToLocalTime().ToString("HH:mm:ss"):id is 0 or 1 or 12&&chatBlockedUntil>now?"em espera até "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss"):"configurado")).ToArray();
         SmartApiStatus.Text=lines.Length==0?"Nenhuma credencial ou modelo detectado. Conecte OpenRouter ou detecte Ollama.":string.Join("\n",lines)+"\nConfigurado não significa cota ou conexão validada.";
     }

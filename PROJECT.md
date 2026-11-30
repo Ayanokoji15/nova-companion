@@ -112,3 +112,5 @@ Botão explícito de retorno ao Code fixado acima do avatar e independente da ro
 
 ## v0.9.30 — Nova Smart API (candidata Windows)
 Base v0.9.29 (avatar e navegação preservados). Rota gratuita automática OpenRouter primeiro, detecção de modelo Ollama instalado, importação opcional de chaves existentes de variáveis de ambiente para DPAPI, estado de configuração/cooldown, fallback opcional habilitado para IA gratuita escolhida. O OAuth OpenRouter existente ativa Smart API; ChatGPT continua uso explícito do plano. Sem captura de cookies/senhas, criação automática de contas ou credenciais sem consentimento, sem fallback para modelos pagos e sem promessa de cota infinita. Verificar funcionamento real de login, modelos e cotas. Android não modificado.
+
+Polimento UX: iniciar no chat, navegação baseada em tarefas, ações principais acima do avatar, exemplos de mensagens e guia local; configurações IA simplificadas com detalhes técnicos recolhidos. A interface nova permanece em português e requer teste visual.

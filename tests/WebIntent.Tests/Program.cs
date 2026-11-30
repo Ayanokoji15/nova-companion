@@ -70,8 +70,6 @@ Equal("free router",AiRoutingPolicy.FreeRouterModel("openrouter/free").ToString(
 Equal("premium catalog manual",string.Join(",",AiRoutingPolicy.Chain(19)),"19");
 Equal("premium catalog paid",AiRoutingPolicy.IsPaid(19).ToString(),"True");
 Equal("Samba model selection",AiRoutingPolicy.RestoreModel(18,true).ToString(),"18");
-Console.WriteLine($"{tests-failures}/{tests} tests passed.");
-return failures==0?0:1;
 Equal("smart fallback preserves selected",AiRoutingPolicy.SmartChain(0,true)[0].ToString(),"0");
 Equal("smart fallback excludes paid and plan",AiRoutingPolicy.SmartChain(0,true).Any(i=>AiRoutingPolicy.IsPaid(i)||i==13).ToString(),"False");
 Equal("smart fallback local last",AiRoutingPolicy.SmartChain(0,true)[^1].ToString(),"5");
@@ -80,3 +78,5 @@ Equal("manual when disabled",string.Join(",",AiRoutingPolicy.SmartChain(0,false)
 Equal("paid remains manual",string.Join(",",AiRoutingPolicy.SmartChain(8,true)),"8");
 Equal("connected plan remains manual",string.Join(",",AiRoutingPolicy.SmartChain(13,true)),"13");
 Equal("local remains local",string.Join(",",AiRoutingPolicy.SmartChain(5,true)),"5");
+Console.WriteLine($"{tests-failures}/{tests} tests passed.");
+return failures==0?0:1;
