@@ -5,6 +5,7 @@ public partial class MainWindow {
     // Follow-ups are session-only and expire. They never authorize a navigation without confirmation.
     private DateTimeOffset websiteClarificationUntil=DateTimeOffset.MinValue;
     private string? lastSearchQuery;
+    private int webCancelGeneration;
     private string? WebsiteIntent(string text){
         var result=WebIntentRules.Website(text);
         if(result!=null){websiteClarificationUntil=result.Length==0?DateTimeOffset.UtcNow.AddMinutes(2):DateTimeOffset.MinValue;return result;}
@@ -17,6 +18,7 @@ public partial class MainWindow {
     }
     private string OpenWebsiteConfirmed(string url){
         if(string.IsNullOrEmpty(url))return "Qual site você quer abrir? Diga apenas o nome ou endereço HTTPS. Exemplo: ChatGPT.";
+        if(WebSearch.IsChecked!=true)return "Ative Pesquisa na internet nas configurações.";
         if(!JarvisAllowed)return "Ative as automações locais em Nova JARVIS para abrir o navegador.";
         var safe=WebIntentRules.Resolve(url);if(safe==null)return "Endereço HTTPS não reconhecido.";
         if(MessageBox.Show(this,"Abrir no navegador padrão?\n"+safe,"Nova • navegador",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Abertura cancelada.";
