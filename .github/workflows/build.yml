@@ -79,13 +79,17 @@ jobs:
         run: |
           if (!(Test-Path out/windows/NovaCompanion.exe)) { throw 'Executable missing' }
           if (!(Test-Path out/windows/avatar3d/index.html)) { throw 'Renderer missing' }
+          $version = ([xml](Get-Content windows/NovaCompanion.csproj -Raw)).Project.PropertyGroup.Version
+          $exeVersion = (Get-Item out/windows/NovaCompanion.exe).VersionInfo.ProductVersion
+          if (!$exeVersion.StartsWith("$version", [System.StringComparison]::Ordinal)) { throw "Executable version mismatch: $exeVersion expected $version" }
+          @("Nova Companion $version", "Commit: ${{ github.sha }}", "Branch: ${{ github.ref_name }}", "Build: ${{ github.run_id }}") | Set-Content -Encoding utf8 out/windows/VERSAO.txt
           Copy-Item windows/UPDATE-README.txt out/windows/LEIA-ME.txt
           Get-ChildItem out/windows -File -Recurse | Measure-Object Length -Sum
           $base = (Resolve-Path out/windows).Path
           Get-ChildItem $base -File -Recurse | ForEach-Object { $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); $relative = $_.FullName.Substring($base.Length+1).Replace('\','/'); "$hash  $relative" } | Set-Content -Encoding utf8 (Join-Path $base 'SHA256SUMS.txt')
       - uses: actions/upload-artifact@v4
         with:
-          name: Nova-Update-Windows-x64
+          name: Nova-Update-Windows-x64-${{ github.ref_name }}
           path: out/windows/
           if-no-files-found: error
           retention-days: 7
@@ -107,7 +111,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Nova-Update-Windows-x64
+          name: Nova-Update-Windows-x64-${{ github.ref_name }}
           path: complete
       - uses: actions/download-artifact@v4
         with:
