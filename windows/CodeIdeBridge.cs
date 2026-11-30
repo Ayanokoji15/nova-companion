@@ -2,14 +2,21 @@ using System.Windows;
 namespace NovaCompanion;
 public partial class MainWindow {
     private CodeIdeWindow? ideWindow;
+    private bool startupIdeOpened;
+    private void OpenIdeOnStartup(object sender,RoutedEventArgs e){
+        if(startupIdeOpened)return;startupIdeOpened=true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed)LaunchCodeIde(this,new RoutedEventArgs());}));
+    }
     private readonly List<Message> ideMessages=new();
     private void LaunchCodeIde(object sender,RoutedEventArgs e){
-        if(busy||listening||closed||ideWindow!=null)return;
+        if(closed||ideWindow!=null)return;
+        if(busy||listening){Status.Text="Encerre a consulta ou a escuta antes de abrir Nova Code.";return;}
         EndConversation(this,new RoutedEventArgs());
         ideMessages.Clear();
-        var w=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),AiIndex,i=>{if(!busy&&i>=0&&i<AiProviders.Length)ChatModel.SelectedIndex=i;}){Owner=this};
+        var w=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),AiIndex,i=>{if(!busy&&i>=0&&i<AiProviders.Length)ChatModel.SelectedIndex=i;}){Owner=this,WindowState=WindowState.Maximized};
         ideWindow=w;
         try{w.ShowDialog();}finally{ideWindow=null;ideMessages.Clear();UpdateConnectionStatus();}
+        if(w.SettingsRequested&&!closed)ShowSettings(this,new RoutedEventArgs());
     }
     private void CancelIdeAgent(){webCancelGeneration++;CancelPublicSearch();CancelAccountRequests();}
     private async Task<string> AskIdeAgent(string prompt,string? context){
