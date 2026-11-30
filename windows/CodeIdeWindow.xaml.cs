@@ -15,6 +15,8 @@ public partial class CodeIdeWindow:Window {
     private readonly Func<string,string?,Task<string>> ask;
     private readonly Action cancelAi;
     private readonly Action clearAi;
+    private readonly Action<int> chooseModel;
+    private bool modelReady;
     private string? root;
     private string[] files=Array.Empty<string>();
     private string lastAnswer="";
@@ -32,11 +34,12 @@ public partial class CodeIdeWindow:Window {
     }
     private readonly List<OpenFile> open=new();
     private OpenFile? Current=>open.FirstOrDefault(f=>ReferenceEquals(f.Tab,Editors.SelectedItem));
-    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string model){
-        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;
-        InitializeComponent();AiLabel.Text=model+" • contexto supervisionado";
+    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,int selected,Action<int> choose){
+        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;
+        InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=selected;modelReady=true;AiLabel.Text="Contexto supervisionado";
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.S&&Keyboard.Modifiers==ModifierKeys.Control){e.Handled=true;SaveFile(this,new RoutedEventArgs());}};
     }
+    private void SelectIdeModel(object sender,SelectionChangedEventArgs e){if(!modelReady||ModelPicker.SelectedIndex<0)return;if(working)return;chooseModel(ModelPicker.SelectedIndex);}
     private void Log(string text){Output.AppendText("\n"+text);if(Output.Text.Length>64000)Output.Text=Output.Text[^64000..];Output.ScrollToEnd();}
     private string Resolve(string relative,bool existing=true){
         if(root==null||IO.Path.IsPathRooted(relative)||relative.Contains(':'))throw new InvalidOperationException("Caminho inválido.");
@@ -129,8 +132,8 @@ public partial class CodeIdeWindow:Window {
             if(MessageBox.Show(this,"Enviar conteúdo selecionado de "+f.Relative+" ao provedor e alternativas autorizadas? Revise segredos e dados privados.","Nova Code • contexto",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
             context=f.Relative+"\n"+value;
         }
-        IncludeFile.IsChecked=false;working=true;AgentInput.Clear();AgentChat.AppendText("\nVOCÊ\n"+prompt+"\n\nNOVA\n");IdeStatus.Text="Consultando IA...";
-        try{lastAnswer=await ask(prompt,context);AgentChat.AppendText(lastAnswer+"\n");if(AgentChat.Text.Length>180000)AgentChat.Text=AgentChat.Text[^180000..];AgentChat.ScrollToEnd();IdeStatus.Text="Resposta recebida. Revise antes de aplicar.";}catch{IdeStatus.Text="Consulta não concluída.";}finally{working=false;}
+        IncludeFile.IsChecked=false;working=true;ModelPicker.IsEnabled=false;AgentInput.Clear();AgentChat.AppendText("\nVOCÊ\n"+prompt+"\n\nNOVA\n");IdeStatus.Text="Consultando IA...";
+        try{lastAnswer=await ask(prompt,context);AgentChat.AppendText(lastAnswer+"\n");if(AgentChat.Text.Length>180000)AgentChat.Text=AgentChat.Text[^180000..];AgentChat.ScrollToEnd();IdeStatus.Text="Resposta recebida. Revise antes de aplicar.";}catch{IdeStatus.Text="Consulta não concluída.";}finally{working=false;ModelPicker.IsEnabled=true;}
     }
     private void ReviewSuggestion(object sender,RoutedEventArgs e){
         if(working||Current is not OpenFile f)return;
