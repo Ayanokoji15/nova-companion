@@ -29,7 +29,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.complete
     uses: ./.github/workflows/voice-pack.yml
   avatar-pack:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.avatar_pack || inputs.complete))
+    if: github.event_name == 'workflow_dispatch' && (inputs.avatar_pack || inputs.complete)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -59,6 +59,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Run web intent regression tests
+        run: dotnet run --project tests/WebIntent.Tests/WebIntent.Tests.csproj -c Release
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -78,6 +80,8 @@ jobs:
           if (!(Test-Path out/windows/avatar3d/index.html)) { throw 'Renderer missing' }
           Copy-Item windows/UPDATE-README.txt out/windows/LEIA-ME.txt
           Get-ChildItem out/windows -File -Recurse | Measure-Object Length -Sum
+          $base = (Resolve-Path out/windows).Path
+          Get-ChildItem $base -File -Recurse | ForEach-Object { $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); $relative = $_.FullName.Substring($base.Length+1).Replace('\','/'); "$hash  $relative" } | Set-Content -Encoding utf8 (Join-Path $base 'SHA256SUMS.txt')
       - uses: actions/upload-artifact@v4
         with:
           name: Nova-Update-Windows-x64
