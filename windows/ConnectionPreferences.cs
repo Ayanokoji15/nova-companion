@@ -23,6 +23,7 @@ public partial class MainWindow {
         }catch{Status.Text="Não foi possível salvar preferências de conexão.";}
     }
     private void ConnectionChanged(object sender,RoutedEventArgs e){
+        if(WebSearch?.IsChecked==false)CancelPublicSearch();
         if(!connectionPreferencesReady)return;
         if(ReferenceEquals(sender,Online)){
             VisionPermissionsChanged(sender,e);
