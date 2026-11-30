@@ -47,12 +47,12 @@ public partial class MainWindow {
         if(id<2||id==12)return new(AiProviders[id].DefaultModel,ApiKey.Password.Trim());
         if(id==18)return new(AiProviders[id].DefaultModel,ReadAiConfig(16).Key);
         if(id==11)return new(AiProviders[id].DefaultModel,ReadAiConfig(3).Key);
-        if(providerConfigs.TryGetValue(id,out var cached))return cached;
+        if(providerConfigs.TryGetValue(id,out var cached))return id==17&&string.IsNullOrWhiteSpace(cached.Key)?cached with{Key=ReadAiConfig(4).Key}:cached;
         AiConfig cfg=new(AiProviders[id].DefaultModel,"");
         try{if(IO.File.Exists(ProviderPath(id)))cfg=JsonSerializer.Deserialize<AiConfig>(ProtectedData.Unprotect(IO.File.ReadAllBytes(ProviderPath(id)),null,DataProtectionScope.CurrentUser))??cfg;}catch{}
         if(id is 3 or 4 or 14 or 15 or 16)cfg=cfg with{Model=AiProviders[id].DefaultModel};
-        if(id==17){if(!AiRoutingPolicy.FreeRouterModel(cfg.Model))cfg=cfg with{Model=""};if(string.IsNullOrWhiteSpace(cfg.Key))cfg=cfg with{Key=ReadAiConfig(4).Key};}
-        providerConfigs[id]=cfg;return cfg;
+        if(id==17&&!AiRoutingPolicy.FreeRouterModel(cfg.Model))cfg=cfg with{Model=""};
+        providerConfigs[id]=cfg;return id==17&&string.IsNullOrWhiteSpace(cfg.Key)?cfg with{Key=ReadAiConfig(4).Key}:cfg;
     }
     private void InitMultiAi(){InitAccounts();providerReady=true;RefreshAiPanel();}
     private void RefreshAiPanel(){
@@ -67,19 +67,20 @@ public partial class MainWindow {
     private void SaveProvider(object sender,RoutedEventArgs e){
         if(busy||!CanEditProvider(AiIndex))return;
         int id=AiIndex;var p=AiProviders[id];var model=p.Paid||p.Local||id==17?ProviderModel.Text.Trim():p.DefaultModel;var key=p.Local?"":ProviderKey.Password.Trim();
-        if(!ValidProviderModel(model)||(!p.Local&&key.Length==0)){ProviderHint.Text="Informe uma chave e um ID de modelo válido, quando necessário.";return;}
+        if(id==17&&key==ReadAiConfig(4).Key)key="";
+        if(!ValidProviderModel(model)||(!p.Local&&key.Length==0&&!(id==17&&!string.IsNullOrWhiteSpace(ReadAiConfig(4).Key)))){ProviderHint.Text="Informe uma chave e um ID de modelo válido, quando necessário.";return;}
         if(p.Local&&IsCloudModel(model)){ProviderHint.Text="Escolha um modelo instalado localmente, sem sufixo cloud.";return;}
         if(id==17&&!AiRoutingPolicy.FreeRouterModel(model)){ProviderHint.Text="Somente IDs com :free são aceitos neste modo.";return;}
         if(id is 3 or 14 or 15 or 16){if(MessageBox.Show(this,"Confirme que a chave pertence a uma conta gratuita/experimental SEM cobrança ou método de pagamento habilitado. A Nova não consegue verificar seu plano pela chave.","Nova • cota gratuita",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;}
         try{
             var cfg=new AiConfig(model,key);IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(id))!);
             var path=ProviderPath(id);var temp=path+".tmp";IO.File.WriteAllBytes(temp,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(temp,path,true);
-            providerConfigs[id]=cfg;approvedFreeProviders.Remove(id);if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Configuração protegida e salva neste usuário Windows.";
+            providerConfigs[id]=cfg;approvedFreeProviders.Remove(id);if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Configuração protegida e salva neste usuário Windows.";
         }catch{ProviderHint.Text="Não foi possível salvar a configuração.";}
     }
     private void ForgetProvider(object sender,RoutedEventArgs e){
-        if(busy||AiIndex<3||AiIndex>=11)return;
-        int id=AiIndex;try{IO.File.Delete(ProviderPath(id));providerConfigs.Remove(id);approvedFreeProviders.Remove(id);providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Credencial removida do computador.";}catch{ProviderHint.Text="Não consegui remover a credencial.";}
+        if(busy||!CanEditProvider(AiIndex))return;
+        int id=AiIndex;try{IO.File.Delete(ProviderPath(id));providerConfigs.Remove(id);approvedFreeProviders.Remove(id);providerCooldown.Remove(id);if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==4){approvedFreeProviders.Remove(17);providerCooldown.Remove(17);}RefreshAiPanel();ProviderHint.Text="Credencial removida do computador.";}catch{ProviderHint.Text="Não consegui remover a credencial.";}
     }
     private static bool CanEditProvider(int id)=>(id>=3&&id<=10)||id is 14 or 15 or 16 or 17 or 19;
     private static bool ValidProviderModel(string model)=>Regex.IsMatch(model??"",@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$");
@@ -129,7 +130,7 @@ public partial class MainWindow {
                 var body=new Dictionary<string,object>{{"model",cfg.Model},{"messages",history},{"stream",false}};
                 if(p.Local)body["options"]=new{num_predict=CodingOutput,num_ctx=CodingActive?8192:4096};
                 else if(id==6||id<2||id==12)body["max_completion_tokens"]=CodingActive?4096:id==12?2048:1024;
-                else body["max_tokens"]=CodingActive||id is 3 or 11?4096:1024;
+                else body["max_tokens"]=(CodingActive||id is 3 or 11)?4096:1024;
                 if(id==10)body["thinking"]=new{type="disabled"};
                 if(id<2){body["reasoning_effort"]=id==1?"medium":"low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
