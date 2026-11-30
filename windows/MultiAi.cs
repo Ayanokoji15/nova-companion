@@ -14,14 +14,16 @@ public partial class MainWindow {
         new("Groq 20B","https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-20b"),
         new("Groq 120B","https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-120b"),
         new("Gratuito automático","",""),
-        new("Gemini gratuito","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite"),
+        new("Gemini 3.8 Flash","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.8-flash"),
         new("OpenRouter Free","https://openrouter.ai/api/v1/chat/completions","openrouter/free"),
         new("Ollama local","http://127.0.0.1:11434/api/chat","",Local:true),
         new("OpenAI GPT","https://api.openai.com/v1/chat/completions","gpt-5.4-mini",Paid:true),
         new("Grok / xAI","https://api.x.ai/v1/chat/completions","grok-4.3",Paid:true),
         new("Claude / Anthropic","https://api.anthropic.com/v1/messages","claude-sonnet-5-5",Paid:true,Anthropic:true),
         new("Gemini premium","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-4-argon",Paid:true),
-        new("DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true)
+        new("DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true),
+        new("Gemini 3.5 Flash-Lite","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite"),
+        new("Qwen 3.8 27B","https://api.groq.com/openai/v1/chat/completions","qwen/qwen3.8-27b")
     };
     private sealed record AiConfig(string Model,string Key);
     private static readonly HttpClient providerHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(55),MaxResponseContentBufferSize=2_000_000};
@@ -34,7 +36,8 @@ public partial class MainWindow {
     private string ProviderPath(int id)=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"ai-"+id+".dpapi");
     private int AiIndex=>Math.Clamp(ChatModel.SelectedIndex,0,AiProviders.Length-1);
     private AiConfig ReadAiConfig(int id){
-        if(id<2)return new(AiProviders[id].DefaultModel,ApiKey.Password.Trim());
+        if(id<2||id==12)return new(AiProviders[id].DefaultModel,ApiKey.Password.Trim());
+        if(id==11)return new(AiProviders[id].DefaultModel,ReadAiConfig(3).Key);
         if(providerConfigs.TryGetValue(id,out var cached))return cached;
         AiConfig cfg=new(AiProviders[id].DefaultModel,"");
         try{if(IO.File.Exists(ProviderPath(id)))cfg=JsonSerializer.Deserialize<AiConfig>(ProtectedData.Unprotect(IO.File.ReadAllBytes(ProviderPath(id)),null,DataProtectionScope.CurrentUser))??cfg;}catch{}
@@ -46,13 +49,13 @@ public partial class MainWindow {
         if(!providerReady)return;
         int id=AiIndex;var p=AiProviders[id];var cfg=ReadAiConfig(id);
         ProviderKey.Password=id>=3?cfg.Key:"";ProviderModel.Text=cfg.Model;
-        ProviderKey.IsEnabled=id>=3&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local;
-        ProviderSave.IsEnabled=id>=3;ProviderForget.IsEnabled=id>=3;
-        ProviderHint.Text=id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
+        ProviderKey.IsEnabled=id>=3&&id!=11&&id!=12&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local;
+        ProviderSave.IsEnabled=id>=3&&id!=11&&id!=12;ProviderForget.IsEnabled=id>=3&&id!=11&&id!=12;
+        ProviderHint.Text=id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Configure cada opção gratuita separadamente. O modo automático só usa provedores gratuitos autorizados na sessão.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Requer Ollama já instalado e um modelo local já baixado. Nenhum download automático.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
         ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
-        if(busy||AiIndex<3)return;
+        if(busy||AiIndex<3||AiIndex>=11)return;
         int id=AiIndex;var p=AiProviders[id];var model=p.Paid||p.Local?ProviderModel.Text.Trim():p.DefaultModel;var key=p.Local?"":ProviderKey.Password.Trim();
         if(!ValidProviderModel(model)||(!p.Local&&key.Length==0)){ProviderHint.Text="Informe uma chave e um ID de modelo válido, quando necessário.";return;}
         if(p.Local&&IsCloudModel(model)){ProviderHint.Text="Escolha um modelo instalado localmente, sem sufixo cloud.";return;}
@@ -60,11 +63,11 @@ public partial class MainWindow {
         try{
             var cfg=new AiConfig(model,key);IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(id))!);
             var path=ProviderPath(id);var temp=path+".tmp";IO.File.WriteAllBytes(temp,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(temp,path,true);
-            providerConfigs[id]=cfg;approvedFreeProviders.Remove(id);providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Configuração protegida e salva neste usuário Windows.";
+            providerConfigs[id]=cfg;approvedFreeProviders.Remove(id);if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Configuração protegida e salva neste usuário Windows.";
         }catch{ProviderHint.Text="Não foi possível salvar a configuração.";}
     }
     private void ForgetProvider(object sender,RoutedEventArgs e){
-        if(busy||AiIndex<3)return;
+        if(busy||AiIndex<3||AiIndex>=11)return;
         int id=AiIndex;try{IO.File.Delete(ProviderPath(id));providerConfigs.Remove(id);approvedFreeProviders.Remove(id);providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Credencial removida do computador.";}catch{ProviderHint.Text="Não consegui remover a credencial.";}
     }
     private static bool ValidProviderModel(string model)=>Regex.IsMatch(model??"",@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$");
@@ -75,9 +78,9 @@ public partial class MainWindow {
     private bool HasChatProvider=>AiIndex==2?AiRoutingPolicy.Chain(2).Any(AiConfigured):AiConfigured(AiIndex);
     private bool CanUseSelectedChat=>AiIndex==5||Online.IsChecked==true;
     private bool ConfirmFreeProvider(int id,bool fallback){
-        if(id<2||AiProviders[id].Local)return true;
+        if(id<2||id==12||AiProviders[id].Local)return true;
         if(approvedFreeProviders.Contains(id))return true;
-        var note=id==3?" Confirme que o projeto Google não possui faturamento habilitado. Não é possível verificar isso pela chave.":" A rota openrouter/free é restrita a modelos gratuitos.";
+        var note=id is 3 or 11?" Confirme que o projeto Google não possui faturamento habilitado. Não é possível verificar isso pela chave.":" A rota openrouter/free é restrita a modelos gratuitos.";
         if(MessageBox.Show(this,(fallback?"Alternar automaticamente para ":"Enviar conversa a ")+AiProviders[id].Name+"? Até 12 mensagens recentes e o perfil ativo serão enviados a esse provedor."+note+"\nAutorizar nesta sessão?","Nova • provedor gratuito",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return false;
         approvedFreeProviders.Add(id);return true;
     }
@@ -111,8 +114,8 @@ public partial class MainWindow {
                 if(!p.Local)req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",cfg.Key);
                 var body=new Dictionary<string,object>{{"model",cfg.Model},{"messages",history},{"stream",false}};
                 if(p.Local)body["options"]=new{num_predict=1024,num_ctx=4096};
-                else if(id==6||id<2)body["max_completion_tokens"]=1024;
-                else body["max_tokens"]=1024;
+                else if(id==6||id<2||id==12)body["max_completion_tokens"]=id==12?2048:1024;
+                else body["max_tokens"]=id is 3 or 11?4096:1024;
                 if(id==10)body["thinking"]=new{type="disabled"};
                 if(id<2){body["reasoning_effort"]=id==1?"medium":"low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
