@@ -72,7 +72,7 @@ public partial class MainWindow {
     private bool AiConfigured(int id){
         var c=ReadAiConfig(id);return ValidProviderModel(c.Model)&&(AiProviders[id].Local||!string.IsNullOrWhiteSpace(c.Key));
     }
-    private bool HasChatProvider=>AiIndex==2?new[]{0,3,4,5}.Any(AiConfigured):AiConfigured(AiIndex);
+    private bool HasChatProvider=>AiIndex==2?AiRoutingPolicy.Chain(2).Any(AiConfigured):AiConfigured(AiIndex);
     private bool CanUseSelectedChat=>AiIndex==5||Online.IsChecked==true;
     private bool ConfirmFreeProvider(int id,bool fallback){
         if(id<2||AiProviders[id].Local)return true;
@@ -114,7 +114,7 @@ public partial class MainWindow {
                 else if(id==6||id<2)body["max_completion_tokens"]=1024;
                 else body["max_tokens"]=1024;
                 if(id==10)body["thinking"]=new{type="disabled"};
-                if(id<2){body["reasoning_effort"]="low";body["include_reasoning"]=false;}
+                if(id<2){body["reasoning_effort"]=id==1?"medium":"low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
             }
             using var res=await providerHttp.SendAsync(req);
@@ -144,7 +144,7 @@ public partial class MainWindow {
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             if(id==2&&!AiConfigured(candidate))continue;
             if(id==2&&(AiProviders[candidate].Paid||AiRoutingPolicy.IsPaid(candidate)))continue;
-            if(id==2&&candidate==0&&chatBlockedUntil>DateTimeOffset.UtcNow)continue;
+            if(id==2&&candidate<2&&chatBlockedUntil>DateTimeOffset.UtcNow)continue;
             if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,id==2)){if(id!=2)return "Envio cancelado.";continue;}
             if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
             Status.Text="Consultando "+AiProviders[candidate].Name+"...";
