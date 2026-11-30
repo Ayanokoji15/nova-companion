@@ -44,7 +44,7 @@ Equal("invalid userinfo",WebIntentRules.Resolve("https://user@example.org"),null
 Equal("cancel explicit",WebIntentRules.IsCancel("Nova, cancele a pesquisa").ToString(),"True");
 Equal("cancel false",WebIntentRules.IsCancel("Como parar a pesquisa?").ToString(),"False");
 Equal("local file",WebIntentRules.Search("Procure arquivo no computador"),null);
-Equal("free route",string.Join(",",AiRoutingPolicy.Chain(2)),"1,0,3,4,5");
+Equal("free route",string.Join(",",AiRoutingPolicy.Chain(2)),"3,11,12,1,0,4,5");
 Equal("free route excludes premium",AiRoutingPolicy.Chain(2).Any(AiRoutingPolicy.IsPaid).ToString(),"False");
 Equal("premium never falls back",string.Join(",",AiRoutingPolicy.Chain(8)),"8");
 Equal("invalid selection",AiRoutingPolicy.Chain(99).Length.ToString(),"0");
@@ -54,9 +54,12 @@ Equal("zero disables premium",AiRoutingPolicy.CanSendPaid(6,0,0,true).ToString()
 Equal("valid paid request",AiRoutingPolicy.CanSendPaid(6,0,10,true).ToString(),"True");
 Equal("invalid budget fails closed",AiRoutingPolicy.RequestLimit("abc").ToString(),"0");
 Equal("limit capped",AiRoutingPolicy.RequestLimit("99").ToString(),"30");
-Equal("strong model default",AiRoutingPolicy.DefaultModel.ToString(),"1");
-Equal("legacy default migration",AiRoutingPolicy.RestoreModel(0,false).ToString(),"1");
+Equal("strong model default",AiRoutingPolicy.DefaultModel.ToString(),"2");
+Equal("legacy default migration",AiRoutingPolicy.RestoreModel(0,false).ToString(),"2");
 Equal("preserve explicit economy",AiRoutingPolicy.RestoreModel(0,true).ToString(),"0");
 Equal("preserve chosen premium",AiRoutingPolicy.RestoreModel(8,true).ToString(),"8");
+Equal("legacy 120B migration",AiRoutingPolicy.RestoreModel(1,false).ToString(),"2");
+Equal("Qwen selectable",string.Join(",",AiRoutingPolicy.Chain(12)),"12");
+Equal("Flash Lite selectable",string.Join(",",AiRoutingPolicy.Chain(11)),"11");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
