@@ -61,5 +61,8 @@ Equal("preserve chosen premium",AiRoutingPolicy.RestoreModel(8,true).ToString(),
 Equal("legacy 120B migration",AiRoutingPolicy.RestoreModel(1,false).ToString(),"2");
 Equal("Qwen selectable",string.Join(",",AiRoutingPolicy.Chain(12)),"12");
 Equal("Flash Lite selectable",string.Join(",",AiRoutingPolicy.Chain(11)),"11");
+Equal("ChatGPT plan manual only",string.Join(",",AiRoutingPolicy.Chain(13)),"13");
+Equal("ChatGPT plan excluded from automatic",AiRoutingPolicy.Chain(2).Contains(13).ToString(),"False");
+Equal("ChatGPT plan selection persisted",AiRoutingPolicy.RestoreModel(13,true).ToString(),"13");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
