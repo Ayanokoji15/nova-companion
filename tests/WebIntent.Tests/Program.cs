@@ -44,5 +44,15 @@ Equal("invalid userinfo",WebIntentRules.Resolve("https://user@example.org"),null
 Equal("cancel explicit",WebIntentRules.IsCancel("Nova, cancele a pesquisa").ToString(),"True");
 Equal("cancel false",WebIntentRules.IsCancel("Como parar a pesquisa?").ToString(),"False");
 Equal("local file",WebIntentRules.Search("Procure arquivo no computador"),null);
+Equal("free route",string.Join(",",AiRoutingPolicy.Chain(2)),"0,3,4,5");
+Equal("free route excludes premium",AiRoutingPolicy.Chain(2).Any(AiRoutingPolicy.IsPaid).ToString(),"False");
+Equal("premium never falls back",string.Join(",",AiRoutingPolicy.Chain(8)),"8");
+Equal("invalid selection",AiRoutingPolicy.Chain(99).Length.ToString(),"0");
+Equal("paid consent required",AiRoutingPolicy.CanSendPaid(8,0,10,false).ToString(),"False");
+Equal("paid limit respected",AiRoutingPolicy.CanSendPaid(8,10,10,true).ToString(),"False");
+Equal("zero disables premium",AiRoutingPolicy.CanSendPaid(6,0,0,true).ToString(),"False");
+Equal("valid paid request",AiRoutingPolicy.CanSendPaid(6,0,10,true).ToString(),"True");
+Equal("invalid budget fails closed",AiRoutingPolicy.RequestLimit("abc").ToString(),"0");
+Equal("limit capped",AiRoutingPolicy.RequestLimit("99").ToString(),"30");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
