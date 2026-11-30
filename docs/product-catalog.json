@@ -1,0 +1,220 @@
+{
+  "version": "0.9.24",
+  "primary": "nova-code",
+  "statusDefinitions": {
+    "implemented": "Código existente; não implica compilação ou validação",
+    "experimental": "Integração experimental; requer teste real",
+    "development": "Funcionalidade parcial",
+    "planned": "Planejado, sem integração confirmada"
+  },
+  "modules": [
+    {
+      "id": "nova-code",
+      "name": "Nova Code",
+      "description": "IDE, programação e desenvolvimento de projetos",
+      "status": "development",
+      "features": [
+        "Explorador local e prévia de código",
+        "Contexto de programação",
+        "Editor com abas, diff, terminal e Git (planejados)"
+      ]
+    },
+    {
+      "id": "nova-intelligence",
+      "name": "Nova Intelligence",
+      "description": "Chat, raciocínio, pesquisa e seleção de provedores",
+      "status": "experimental"
+    },
+    {
+      "id": "nova-creative",
+      "name": "Nova Creative",
+      "description": "Imagem e design",
+      "status": "planned"
+    },
+    {
+      "id": "nova-studio",
+      "name": "Nova Studio",
+      "description": "Áudio, música e vídeo",
+      "status": "planned"
+    },
+    {
+      "id": "nova-jarvis",
+      "name": "Nova JARVIS",
+      "description": "Automação supervisionada e visão",
+      "status": "implemented"
+    },
+    {
+      "id": "nova-companion",
+      "name": "Nova Companion",
+      "description": "Voz, memória e avatar",
+      "status": "implemented"
+    }
+  ],
+  "catalog": [
+    {
+      "name": "ChatGPT",
+      "category": "intelligence",
+      "status": "experimental",
+      "note": "Conta conectada e API; disponibilidade de modelos depende da conta"
+    },
+    {
+      "name": "Google Gemini",
+      "category": "intelligence",
+      "status": "experimental",
+      "note": "API com chave; cota e faturamento dependem do projeto"
+    },
+    {
+      "name": "Meta Llama",
+      "category": "intelligence",
+      "status": "planned",
+      "note": "Avaliar catálogo de modelos e execução local"
+    },
+    {
+      "name": "Mistral Le Chat",
+      "category": "intelligence",
+      "status": "experimental",
+      "note": "API Mistral Experiment; não inclui assinatura Le Chat"
+    },
+    {
+      "name": "Poe Multi-Bot",
+      "category": "intelligence",
+      "status": "planned",
+      "note": "Avaliar acesso oficial"
+    },
+    {
+      "name": "Cohere Command",
+      "category": "intelligence",
+      "status": "planned",
+      "note": "Avaliar API e limites"
+    },
+    {
+      "name": "Perplexity",
+      "category": "intelligence",
+      "status": "planned",
+      "note": "Avaliar API de pesquisa"
+    },
+    {
+      "name": "Grok",
+      "category": "intelligence",
+      "status": "experimental",
+      "note": "API xAI; cobrança separada"
+    },
+    {
+      "name": "Microsoft Copilot",
+      "category": "intelligence",
+      "status": "planned",
+      "note": "Avaliar integração oficial"
+    },
+    {
+      "name": "NotebookLM",
+      "category": "intelligence",
+      "status": "planned",
+      "note": "Avaliar integração oficial"
+    },
+    {
+      "name": "Claude",
+      "category": "code",
+      "status": "experimental",
+      "note": "API Anthropic; assinatura não equivale a crédito API"
+    },
+    {
+      "name": "DeepSeek",
+      "category": "code",
+      "status": "experimental",
+      "note": "API com modelo configurável; plano gratuito do chat não implica API grátis"
+    },
+    {
+      "name": "Qwen",
+      "category": "code",
+      "status": "experimental",
+      "note": "Groq, Cerebras e catálogos compatíveis"
+    },
+    {
+      "name": "GitHub Copilot",
+      "category": "code",
+      "status": "planned",
+      "note": "Avaliar opções oficiais para integração"
+    },
+    {
+      "name": "Cursor",
+      "category": "code",
+      "status": "planned",
+      "note": "Referência de experiência IDE; não é modelo integrado"
+    },
+    {
+      "name": "Midjourney",
+      "category": "creative",
+      "status": "planned",
+      "note": "Avaliar acesso oficial"
+    },
+    {
+      "name": "FLUX",
+      "category": "creative",
+      "status": "planned",
+      "note": "Avaliar modelos locais e APIs"
+    },
+    {
+      "name": "Ideogram",
+      "category": "creative",
+      "status": "planned",
+      "note": "Avaliar API"
+    },
+    {
+      "name": "Leonardo AI",
+      "category": "creative",
+      "status": "planned",
+      "note": "Avaliar API"
+    },
+    {
+      "name": "DALL-E",
+      "category": "creative",
+      "status": "planned",
+      "note": "Avaliar modelos atuais de imagem OpenAI"
+    },
+    {
+      "name": "ElevenLabs",
+      "category": "studio",
+      "status": "planned",
+      "note": "Avaliar API e cotas"
+    },
+    {
+      "name": "Suno",
+      "category": "studio",
+      "status": "planned",
+      "note": "Avaliar acesso oficial"
+    },
+    {
+      "name": "Runway",
+      "category": "studio",
+      "status": "planned",
+      "note": "Avaliar API e modelos atuais"
+    }
+  ],
+  "platforms": [
+    {
+      "name": "Windows",
+      "status": "development",
+      "download": null
+    },
+    {
+      "name": "Android",
+      "status": "development",
+      "download": null
+    },
+    {
+      "name": "macOS",
+      "status": "planned",
+      "download": null
+    },
+    {
+      "name": "Linux",
+      "status": "planned",
+      "download": null
+    },
+    {
+      "name": "Web",
+      "status": "planned",
+      "download": null
+    }
+  ]
+}
