@@ -27,7 +27,7 @@ public partial class MainWindow {
     private static string B64Url(byte[] bytes)=>Convert.ToBase64String(bytes).TrimEnd('=').Replace('+','-').Replace('/','_');
     private static string RandomOAuth()=>B64Url(RandomNumberGenerator.GetBytes(32));
     private static string QueryString(IEnumerable<KeyValuePair<string,string>> fields)=>string.Join("&",fields.Select(x=>Uri.EscapeDataString(x.Key)+"="+Uri.EscapeDataString(x.Value)));
-    private static string Field(JsonElement e,string key)=>e.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"":"";
+    private static string AccountField(JsonElement e,string key)=>e.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"":"";
     private static bool PlanAllowed(PlanProfile? p)=>p!=null&&p.Scope.Split(' ',StringSplitOptions.RemoveEmptyEntries).Contains(OaiPlanScope)&&p.Scope.Split(' ',StringSplitOptions.RemoveEmptyEntries).Contains("resource.invoke")&&!string.IsNullOrWhiteSpace(p.Access);
     private void WriteAccount<T>(string name,T data){
         IO.Directory.CreateDirectory(AccountDirectory);
@@ -62,7 +62,7 @@ public partial class MainWindow {
     private void AccountBrowser(string url)=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
     private void ManageChatGptUsage(object sender,RoutedEventArgs e){try{AccountBrowser("https://chatgpt.com/#settings/Usage");}catch{ChatGptAccountStatus.Text="Abra ChatGPT > Configurações > Uso pelo navegador.";} }
     private void ManageChatGptConnection(object sender,RoutedEventArgs e){try{AccountBrowser("https://chatgpt.com/#settings/Security");}catch{ChatGptAccountStatus.Text="Abra ChatGPT > Configurações > Segurança e login.";} }
-    private async Task<Dictionary<string,string>> OAuthCallback(Func<string,string,string,string> authorizationUrl,bool router,CancellationToken token){
+    private async Task<Dictionary<string,string>> OAuthCallback(Func<string,string,string,string> authorizationUrl,CancellationToken token){
         // Listen only during an explicit login attempt, never on a public interface.
         var verifier=RandomOAuth();var state=RandomOAuth();
         var challenge=B64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
@@ -94,8 +94,8 @@ public partial class MainWindow {
     private async Task<string> DiscoveryEndpoint(string property,CancellationToken token){
         using var req=new HttpRequestMessage(HttpMethod.Get,OaiIssuer+"/.well-known/openid-configuration");
         using var doc=await AccountJson(req,token);
-        var url=Field(doc.RootElement,property);
-        if(Field(doc.RootElement,"issuer")!=OaiIssuer||!Uri.TryCreate(url,UriKind.Absolute,out var u)||u.Scheme!="https"||u.Host!="auth.openai.com"||u.UserInfo.Length!=0||!u.IsDefaultPort)throw new InvalidOperationException("Configuração de identidade inválida.");
+        var url=AccountField(doc.RootElement,property);
+        if(AccountField(doc.RootElement,"issuer")!=OaiIssuer||!Uri.TryCreate(url,UriKind.Absolute,out var u)||u.Scheme!="https"||u.Host!="auth.openai.com"||u.UserInfo.Length!=0||!u.IsDefaultPort)throw new InvalidOperationException("Configuração de identidade inválida.");
         return url;
     }
     private async Task<(string Subject,string Email)> VerifyIdentity(string idToken,string client,string nonce,CancellationToken token){
@@ -133,20 +133,20 @@ public partial class MainWindow {
                 if(registration==null)query["agent_name_hint"]="Nova Companion";
                 else if(old!=null&&!string.IsNullOrWhiteSpace(old.IdToken))query["id_token_hint"]=old.IdToken;
                 return OaiIssuer+"/api/accounts/authorize?"+QueryString(query);
-            },false,cts.Token);
+            },cts.Token);
             var client=string.IsNullOrEmpty(callback["client_id"])?registration:callback["client_id"];
             if(string.IsNullOrWhiteSpace(client)||client=="dynamic_agent_client"||(registration!=null&&client!=registration))throw new InvalidOperationException("Registro de cliente inválido.");
             WriteAccount("chatgpt-client.dpapi",client);
             using var response=await OaiExchange(new(){{"grant_type","authorization_code"},{"client_id",client},{"code",callback["code"]},{"code_verifier",callback["verifier"]},{"redirect_uri",callback["redirect_uri"]},{"resource",OaiResource}},cts.Token);
-            var j=response.RootElement;var idToken=Field(j,"id_token");
+            var j=response.RootElement;var idToken=AccountField(j,"id_token");
             var identity=await VerifyIdentity(idToken,client,nonce,cts.Token);
             if(old!=null&&old.Subject!=identity.Subject)throw new InvalidOperationException("Outra conta retornou. Desconecte a anterior primeiro.");
             var savedSubject=ReadAccount<string>("chatgpt-subject.dpapi");
             if(savedSubject!=null&&savedSubject!=identity.Subject)throw new InvalidOperationException("Identidade diferente da conta registrada.");
-            var p=new PlanProfile(client,identity.Subject,identity.Email,Field(j,"access_token"),Field(j,"refresh_token"),idToken,Field(j,"scope"),Expiry(j));
-            if(!Field(j,"token_type").Equals("Bearer",StringComparison.OrdinalIgnoreCase)||string.IsNullOrEmpty(p.Access))throw new InvalidOperationException("Credencial inválida.");
+            var p=new PlanProfile(client,identity.Subject,identity.Email,AccountField(j,"access_token"),AccountField(j,"refresh_token"),idToken,AccountField(j,"scope"),Expiry(j));
+            if(!AccountField(j,"token_type").Equals("Bearer",StringComparison.OrdinalIgnoreCase)||string.IsNullOrEmpty(p.Access))throw new InvalidOperationException("Credencial inválida.");
             WriteAccount("chatgpt-subject.dpapi",identity.Subject);WriteAccount("chatgpt.dpapi",p);planProfile=p;planContextApproved=false;
-            if(PlanAllowed(p)){await LoadPlanModels(p,cts.Token);ChatModel.SelectedIndex=13;}
+            if(PlanAllowed(p)){ChatGptModel.ItemsSource=null;ChatModel.SelectedIndex=13;try{await LoadPlanModels(p,cts.Token);}catch{RefreshAccountStatus();ChatGptAccountStatus.Text+="\nLista de modelos indisponível. Use Atualizar modelos.";return;}}
             RefreshAccountStatus();
         }catch(OperationCanceledException){ChatGptAccountStatus.Text="Conexão cancelada ou tempo limite. Nenhum login confirmado nesta tentativa.";}
         catch{ChatGptAccountStatus.Text="Não foi possível concluir ou verificar a conexão. Confira o navegador, a elegibilidade e a rede. Não envie senhas ou tokens ao suporte.";}
@@ -159,8 +159,8 @@ public partial class MainWindow {
         if(string.IsNullOrEmpty(p.Refresh))return null;
         using var doc=await OaiExchange(new(){{"grant_type","refresh_token"},{"client_id",p.ClientId},{"refresh_token",p.Refresh},{"resource",OaiResource}},token);
         var j=doc.RootElement;
-        var scope=Field(j,"scope");var access=Field(j,"access_token");var refresh=Field(j,"refresh_token");
-        if(string.IsNullOrEmpty(access)||string.IsNullOrEmpty(refresh)||!Field(j,"token_type").Equals("Bearer",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Renovação incompleta.");
+        var scope=AccountField(j,"scope");var access=AccountField(j,"access_token");var refresh=AccountField(j,"refresh_token");
+        if(string.IsNullOrEmpty(access)||string.IsNullOrEmpty(refresh)||!AccountField(j,"token_type").Equals("Bearer",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Renovação incompleta.");
         var next=p with{Access=access,Refresh=refresh,Scope=string.IsNullOrEmpty(scope)?p.Scope:scope,Expires=Expiry(j)};
         WriteAccount("chatgpt.dpapi",next);planProfile=next;return PlanAllowed(next)?next:null;
     }
@@ -169,7 +169,7 @@ public partial class MainWindow {
         req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",p.Access);
         using var doc=await AccountJson(req,token);
         var old=(ChatGptModel.SelectedItem as PlanModel)?.Slug;
-        var models=doc.RootElement.GetProperty("models").EnumerateArray().Where(m=>Field(m,"visibility")=="list"&&ValidProviderModel(Field(m,"slug"))).Select(m=>new PlanModel(Field(m,"slug"),Field(m,"display_name"))).Take(150).ToArray();
+        var models=doc.RootElement.GetProperty("models").EnumerateArray().Where(m=>AccountField(m,"visibility")=="list"&&ValidProviderModel(AccountField(m,"slug"))).Select(m=>new PlanModel(AccountField(m,"slug"),AccountField(m,"display_name"))).Take(150).ToArray();
         ChatGptModel.ItemsSource=models;ChatGptModel.SelectedItem=models.FirstOrDefault(m=>m.Slug==old)??models.FirstOrDefault();
         if(models.Length==0)throw new InvalidOperationException("Nenhum modelo liberado para esta conta.");
     }
@@ -181,6 +181,8 @@ public partial class MainWindow {
         finally{accountOperation=null;busy=false;}
     }
     private void CancelAccountOperation(object sender,RoutedEventArgs e){accountOperation?.Cancel();}
+    private void CancelAccountRequests(){accountOperation?.Cancel();}
+    private void ResetChatGptRegistration(object sender,RoutedEventArgs e){if(busy||closed||planProfile!=null)return;if(MessageBox.Show(this,"Esquecer o registro local anterior e permitir outra conta? Revogue a conexão anterior nas configurações do ChatGPT se necessário.","Nova • trocar conta",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;try{using var guard=LockAccount();if(ReadAccount<PlanProfile>("chatgpt.dpapi")!=null)return;IO.File.Delete(AccountFile("chatgpt-client.dpapi"));IO.File.Delete(AccountFile("chatgpt-subject.dpapi"));ChatGptAccountStatus.Text="Registro local removido. Agora conecte outra conta.";}catch{ChatGptAccountStatus.Text="Não foi possível alterar o registro local.";}}
     private async void DisconnectChatGpt(object sender,RoutedEventArgs e){
         if(busy||closed)return;
         if(MessageBox.Show(this,"Desconectar a conta desta instalação? A Nova tentará revogar a sessão e apagará as credenciais locais. Para remover a autorização do aplicativo, confira também as configurações do ChatGPT.","Nova • desconectar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
@@ -219,9 +221,9 @@ public partial class MainWindow {
                 if(closed||generation!=webCancelGeneration||Online.IsChecked!=true)return "Consulta interrompida.";
                 if(!line.StartsWith("data: "))continue;
                 var data=line[6..];if(data=="[DONE]")break;
-                using var evt=JsonDocument.Parse(data);var j=evt.RootElement;var type=Field(j,"type");
-                if(type=="response.output_text.delta"){output.Append(Field(j,"delta"));if(output.Length>100_000)return "Resposta excedeu o limite de exibição.";}
-                else if(type=="response.refusal.delta")output.Append(Field(j,"delta"));
+                using var evt=JsonDocument.Parse(data);var j=evt.RootElement;var type=AccountField(j,"type");
+                if(type=="response.output_text.delta"){output.Append(AccountField(j,"delta"));if(output.Length>100_000)return "Resposta excedeu o limite de exibição.";}
+                else if(type=="response.refusal.delta")output.Append(AccountField(j,"delta"));
                 else if(type=="response.completed"){completed=true;break;}
                 else if(type is "response.failed" or "response.incomplete" or "error")return "A resposta do ChatGPT não foi concluída. Confira o uso do plano; não houve fallback para API paga.";
             }
@@ -234,9 +236,9 @@ public partial class MainWindow {
         if(MessageBox.Show(this,"Conectar sua conta OpenRouter pelo navegador oficial? A Nova receberá uma chave autorizada por você e usará somente a rota openrouter/free. Revogue a chave no OpenRouter quando desejar.","Nova • OpenRouter",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         busy=true;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(4));accountOperation=cts;
         try{
-            var callback=await OAuthCallback((redirect,state,challenge)=>"https://openrouter.ai/auth?"+QueryString(new Dictionary<string,string>{{"callback_url",redirect},{"state",state},{"code_challenge",challenge},{"code_challenge_method","S256"},{"key_label","Nova Companion Free"}}),true,cts.Token);
+            var callback=await OAuthCallback((redirect,state,challenge)=>"https://openrouter.ai/auth?"+QueryString(new Dictionary<string,string>{{"callback_url",redirect},{"state",state},{"code_challenge",challenge},{"code_challenge_method","S256"},{"key_label","Nova Companion Free"}}),cts.Token);
             using var req=new HttpRequestMessage(HttpMethod.Post,"https://openrouter.ai/api/v1/auth/keys"){Content=JsonContent.Create(new{code=callback["code"],code_verifier=callback["verifier"],code_challenge_method="S256"})};
-            using var response=await AccountJson(req,cts.Token);var key=Field(response.RootElement,"key");if(string.IsNullOrWhiteSpace(key))throw new InvalidOperationException();
+            using var response=await AccountJson(req,cts.Token);var key=AccountField(response.RootElement,"key");if(string.IsNullOrWhiteSpace(key))throw new InvalidOperationException();
             var cfg=new AiConfig(AiProviders[4].DefaultModel,key);
             IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(4))!);
             var path=ProviderPath(4);IO.File.WriteAllBytes(path+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(path+".tmp",path,true);
