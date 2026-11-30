@@ -5,6 +5,8 @@ using System.Xml;
 using System.Xml.Linq;
 namespace NovaCompanion;
 public partial class MainWindow {
+    private CancellationTokenSource? activePublicSearch;
+    private void CancelPublicSearch(){activePublicSearch?.Cancel();}
     private sealed record WebHit(string Title,string Snippet,string Url,string Source,string? Date=null);
     private sealed record WebBatch(string Provider,List<WebHit> Hits,string? Error=null);
     // Separate public-data client: no API credentials or user cookies are sent to search engines.
@@ -63,13 +65,15 @@ public partial class MainWindow {
     private async Task<string> SearchPublic(string query){
         if(WebSearch.IsChecked!=true)return "Pesquisa externa desativada.";
         query=query.Trim();if(query.Length==0||query.Length>250)return "Informe um assunto de até 250 caracteres.";
-        if(closed||jarvisStopped)return "Pesquisa interrompida.";
+        if(closed)return "Pesquisa interrompida.";
         Status.Text="Consultando fontes públicas em paralelo...";
         string lang=LanguageCode=="auto"?"pt":LanguageCode.Split('-')[0];
         if(!new[]{"pt","en","zh","ko","ja","es","fr","de","ru","it"}.Contains(lang))lang="en";
         var escaped=Uri.EscapeDataString(query);
         var newsOnly=Regex.IsMatch(query,@"\b(not[ií]cias|manchetes|news|atualiza[çc][õo]es recentes)\b",RegexOptions.IgnoreCase);
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(14));
+        CancelPublicSearch();activePublicSearch=timeout;
+        try{
         var tasks=new List<Task<WebBatch>>();
         if(!newsOnly){
             tasks.Add(SearchRss("Bing RSS","https://www.bing.com/search?format=rss&q="+escaped+"&setlang="+lang,5,false,timeout.Token));
@@ -78,7 +82,7 @@ public partial class MainWindow {
         var region=lang=="pt"?"BR":"US";var locale=lang=="pt"?"pt-BR":lang;
         tasks.Add(SearchRss("Google News","https://news.google.com/rss/search?q="+escaped+"&hl="+locale+"&gl="+region+"&ceid="+region+":"+lang,newsOnly?6:3,true,timeout.Token));
         var batches=await Task.WhenAll(tasks);
-        if(closed||jarvisStopped||WebSearch.IsChecked!=true)return "Pesquisa interrompida.";
+        if(closed||timeout.IsCancellationRequested||WebSearch.IsChecked!=true)return "Pesquisa interrompida.";
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hits=batches.SelectMany(b=>b.Hits).Where(h=>seen.Add(h.Url)).Take(10).ToArray();
         var notes=string.Join("; ",batches.Select(b=>b.Provider+": "+(b.Error??(b.Hits.Count==0?"sem resultados":b.Hits.Count+" resultados"))));
@@ -86,5 +90,6 @@ public partial class MainWindow {
         if(hits.Length==0)return "Não consegui obter resultados das fontes públicas. "+notes+". Você pode continuar no Google:\n"+browser;
         var lines=hits.Select((h,i)=>"**"+(i+1)+". "+h.Title+"**\n"+(h.Snippet.Length>0?h.Snippet+"\n":"")+"Fonte: "+h.Source+(h.Date!=null?" · "+h.Date:"")+"\n"+h.Url);
         return "Encontrei "+hits.Length+" referências públicas. São trechos ou manchetes, não páginas completas.\n\n"+string.Join("\n\n",lines)+"\n\nFontes consultadas: "+notes+".\nPesquisa completa no navegador:\n"+browser;
+        }finally{if(ReferenceEquals(activePublicSearch,timeout))activePublicSearch=null;}
     }
 }
