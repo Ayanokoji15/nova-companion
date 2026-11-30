@@ -177,8 +177,8 @@ public partial class MainWindow {
                 return "Abertura solicitada: "+s.Arg+".";
             case "web":
                 if(WebSearch.IsChecked!=true)throw new InvalidOperationException("Ative pesquisa pública para abrir sites.");
-                if(!Uri.TryCreate(s.Arg,UriKind.Absolute,out var uri)||uri.Scheme!=Uri.UriSchemeHttps||!string.IsNullOrEmpty(uri.UserInfo)||uri.IsLoopback)throw new InvalidOperationException("Use um endereço HTTPS público.");
-                Process.Start(new ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true});return "Endereço enviado ao navegador.";
+                var address=WebIntentRules.Resolve(s.Arg);if(address==null)throw new InvalidOperationException("Use um endereço HTTPS público.");
+                Process.Start(new ProcessStartInfo(address){UseShellExecute=true});return "Endereço enviado ao navegador.";
             case "list":
                 if(jarvisRoot==null||!IO.Directory.Exists(jarvisRoot)||HasReparseAncestor(jarvisRoot))throw new InvalidOperationException("Selecione uma pasta de trabalho.");
                 var entries=IO.Directory.EnumerateFileSystemEntries(jarvisRoot).Take(31).Select(x=>IO.Path.GetFileName(x)).ToArray();return entries.Length==0?"Pasta vazia.":"Arquivos e pastas:\n"+string.Join("\n",entries.Take(30))+(entries.Length>30?"\n(mais itens omitidos)":"");
