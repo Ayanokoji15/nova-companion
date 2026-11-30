@@ -42,7 +42,7 @@ internal static class WebIntentRules {
         if(urls.Length>1)return "";
         var tail=t[(verb.Index+verb.Length)..];
         var matches=MatchSites(tail);
-        if(!explicitSite&&!Regex.IsMatch(tail,@"\b(google|youtube|chat ?gpt|war thunder live|warthunder live|github|wikipedia|bing|gmail)\b")&&matches.Length==0)return null;
+        if(!explicitSite&&matches.Length==0&&!Regex.IsMatch(text,@"\b(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?:/[^\s,]*)?"))return null;
         if(!explicitSite&&matches.Length==1&&Regex.IsMatch(tail,@"^\s*(?:o |a )?(roblox|steam|discord)(?: pra mim| para mim| por favor)?\s*$"))return null;
         if(matches.Length==1)return matches[0];
         if(matches.Length>1)return "";
@@ -59,12 +59,13 @@ internal static class WebIntentRules {
         var t=Normalize(text);
         if(Regex.IsMatch(t,@"\b(nao pesquise|nao pesquisar|nao procure|nao busque|nao quero que pesquise|nao precisa pesquisar)\b"))return null;
         if(Regex.IsMatch(t,@"^(?:nova )?(?:como|por que|porque|o que) \b"))return null;
+        var news=Regex.Match(text,@"^(?:(?:Nova|Ah|Oi)[, ]+)*(?:quais (?:são |sao )?as|me (?:mostre|diga|fale) (?:as )?)\s*(?:últimas|ultimas|recentes)?\s*not[ií]cias\s+(?:sobre|de|do|da)\s+(.+)$",RegexOptions.IgnoreCase);if(news.Success)return "notícias recentes "+news.Groups[1].Value.Trim().TrimEnd('?','!','.');
         var m=Regex.Match(text,@"\b(?:pesquise|pesquisar|procure|procurar|busque|buscar|encontre|consulte|faça (?:uma )?pesquisa|faca (?:uma )?pesquisa)\b[\s,:]*(.*)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);
         if(!m.Success)return null;
         var prefix=Normalize(text[..m.Index]);
         if(prefix.Length>0&&!Regex.IsMatch(prefix,@"\b(nova|consegue|pode|poderia|quero|gostaria|por favor|favor|preciso|agora|entao|oi|ah)\b"))return null;
-        var q=Regex.Replace(m.Groups[1].Value,@"^(?:(?:para mim|pra mim|na internet|na web|no google|sobre|por favor)\b[\s,:]*)+","",RegexOptions.IgnoreCase);
-        q=Regex.Replace(q,@"(?:[\s,.]+(?:na internet|na web|no google|pra mim|para mim|por favor))+\s*[,.!?]*$","",RegexOptions.IgnoreCase).Trim().TrimEnd('?','!','.');
+        var q=Regex.Replace(m.Groups[1].Value,@"^(?:(?:para mim|pra mim|na internet|na web|no google|no navegador|pelo navegador|sobre|por favor)\b[\s,:]*)+","",RegexOptions.IgnoreCase);
+        q=Regex.Replace(q,@"(?:[\s,.]+(?:na internet|na web|no google|no navegador|pelo navegador|pra mim|para mim|por favor))+\s*[,.!?]*$","",RegexOptions.IgnoreCase).Trim().TrimEnd('?','!','.');
         return q;
     }
     internal static bool BrowserSearch(string text)=>Regex.IsMatch(Normalize(text),@"\b(no google|no navegador|pelo navegador)\b");
