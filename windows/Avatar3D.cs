@@ -105,7 +105,7 @@ public partial class MainWindow {
         if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         else if(floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
-    private void AvatarFailure(string message){StopAvatar3D();Avatar3DStatus.Text=message; if(Avatar3DEnabled.IsChecked==true)Avatar3DEnabled.IsChecked=false;}
+    private void AvatarFailure(string message){StopAvatar3D();if(Avatar3DEnabled.IsChecked==true)Avatar3DEnabled.IsChecked=false;Avatar3DStatus.Text=message;}
     private void LoadAvatarModel(){
         if(avatarWebReady&&avatarWeb?.CoreWebView2!=null){
             avatarLoaded=false;avatarWeb.CoreWebView2.PostWebMessageAsJson("{\"type\":\"load\"}");
