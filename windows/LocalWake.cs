@@ -11,19 +11,19 @@ public partial class MainWindow {
     private readonly object localLock=new();
     private readonly System.Windows.Threading.DispatcherTimer localGateTimer=new(){Interval=TimeSpan.FromMilliseconds(80)};
     private int localMode,previousLocalMode;
-    private bool localLoading,localAwake,localFreeTalk;
+    private bool localLoading,localAwake,localFreeTalk,localDictation;
     private long localDeadline;
     private int localGeneration,localPending;
     private void InitLocalWake(){localGateTimer.Tick+=(_,_)=>UpdateLocalGate();}
     private void UpdateLocalGate(){
         if(localWakeCapture==null)return;
-        int mode=voiceMicMuted||listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):busy||Environment.TickCount64-voiceEnded<650?0:1;
+        int mode=localDictation?(testCapture!=null||closed?0:1):voiceMicMuted||listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):busy||Environment.TickCount64-voiceEnded<650?0:1;
         if(localFreeTalk&&mode==1&&System.Threading.Volatile.Read(ref localMode)!=1)Status.Text="Conversa local • ouvindo";
         System.Threading.Volatile.Write(ref localMode,mode);
         if(localAwake&&Environment.TickCount64>localDeadline){localAwake=false;LocalWakeStatus.Text=localFreeTalk?"Conversa local • ouvindo":"Escuta local • aguardando "+AssistantName;}
     }
-    private async void StartLocalWake(object sender,RoutedEventArgs e)=>await StartLocalWakeCore(false);
-    private async Task StartLocalWakeCore(bool freeTalk,bool authorized=false){
+    private async void StartLocalWake(object sender,RoutedEventArgs e){if(localDictation){Status.Text="Finalize o ditado primeiro.";return;}await StartLocalWakeCore(false);}
+    private async Task StartLocalWakeCore(bool freeTalk,bool authorized=false,bool dictation=false){
         if(localWakeCapture!=null){StopLocalWake();if(!freeTalk)return;}
         if(localLoading||closed||busy||listening||conversation||testCapture!=null)return;
         var path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
@@ -31,7 +31,7 @@ public partial class MainWindow {
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){LocalWakeStatus.Text="Reconhecimento local inicial disponível em português.";return;}
         if(!authorized&&MessageBox.Show(freeTalk?"Iniciar conversa contínua local? O Vosk não envia áudio à internet. O texto reconhecido pode ser encaminhado à IA escolhida. O microfone volta a ouvir após a resposta; use Parar voz para encerrar.":"Ativar escuta local contínua do microfone? O reconhecimento Vosk não envia áudio à internet. Apenas comandos reconhecidos podem ser encaminhados à IA se ela estiver ativada. Pare pela opção Encerrar voz ou Desativar escuta local.","Nova • escuta local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         if(freeTalk)Voice.IsChecked=true;
-        localLoading=true;UpdateVoiceSessionUi();int generation=++localGeneration;LocalWakeStatus.Text="Carregando modelo local...";
+        localDictation=dictation;localLoading=true;if(dictation){Mic.Content="Finalizar ditado";Status.Text="Carregando ditado local...";}UpdateVoiceSessionUi();int generation=++localGeneration;LocalWakeStatus.Text="Carregando modelo local...";
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
             if(closed||generation!=localGeneration||busy||listening||conversation||testCapture!=null){model.Dispose();if(!closed&&generation==localGeneration)LocalWakeStatus.Text="O microfone ficou ocupado. Tente novamente.";return;}
@@ -53,16 +53,16 @@ public partial class MainWindow {
                         }
                     }
                     if(!string.IsNullOrWhiteSpace(result))Dispatcher.BeginInvoke(new Action(()=>{try{if(generation==localGeneration)HandleLocalSpeech(result,mode);}finally{if(generation==localGeneration)System.Threading.Interlocked.Exchange(ref localPending,0);}}));
-                }catch{Dispatcher.BeginInvoke(new Action(()=>{if(generation==localGeneration){StopLocalWake();LocalWakeStatus.Text="Falha no reconhecimento local.";}}));}
+                }catch{Dispatcher.BeginInvoke(new Action(()=>{if(generation==localGeneration){bool wasDictation=localDictation;StopLocalWake();LocalWakeStatus.Text="Falha no reconhecimento local.";if(wasDictation)Status.Text="Falha no ditado local. Confira o pacote Vosk.";}}));}
             };
             capture.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(localWakeCapture,capture)){StopLocalWake();LocalWakeStatus.Text="Microfone local interrompido.";}}));
-            capture.StartRecording();if(freeTalk)Status.Text="Conversa local • ouvindo";LocalWakeButton.Content="Desativar escuta local";LocalWakeStatus.Text=freeTalk?"Conversa local • ouvindo":"Escuta local • aguardando "+AssistantName;LocalWakeIndicator.Visibility=Visibility.Visible;UpdateLocalGate();localGateTimer.Start();
-        }catch{StopLocalWake();if(!closed)LocalWakeStatus.Text="Não foi possível iniciar Vosk. Verifique pacote, DLLs e microfone.";}
-        finally{localLoading=false;UpdateVoiceSessionUi();}
+            capture.StartRecording();if(dictation){listening=true;Status.Text="Ditando • clique em Finalizar ditado para parar";LocalWakeStatus.Text="Ditado local (sem envio à IA)";UpdateLocalGate();localGateTimer.Start();return;}if(freeTalk)Status.Text="Conversa local • ouvindo";LocalWakeButton.Content="Desativar escuta local";LocalWakeStatus.Text=freeTalk?"Conversa local • ouvindo":"Escuta local • aguardando "+AssistantName;LocalWakeIndicator.Visibility=Visibility.Visible;UpdateLocalGate();localGateTimer.Start();
+        }catch{if(generation==localGeneration){StopLocalWake();if(!closed){LocalWakeStatus.Text="Não foi possível iniciar Vosk. Verifique pacote, DLLs e microfone.";if(dictation)Status.Text="Não foi possível iniciar o ditado local. Confira pacote e microfone.";}}}
+        finally{localLoading=false;if(dictation&&localWakeCapture==null&&generation==localGeneration)StopLocalWake();UpdateVoiceSessionUi();}
     }
     private static string NormalizeWake(string text)=>string.Concat(text.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant().Trim();
     private void HandleLocalSpeech(string result,int mode){
-        if(closed||localWakeCapture==null||listening)return;
+        if(closed||localWakeCapture==null)return;if(localDictation){AppendDictation(result);return;}if(listening)return;
         var normalized=NormalizeWake(result);
         if(mode==2){if(awaitingSpeech&&HeadsetInterrupt.IsChecked==true&&IsStopWord(normalized)){InterruptVoice(this,new RoutedEventArgs());localAwake=true;localDeadline=Environment.TickCount64+15000;LocalWakeStatus.Text="Escuta local • pode falar";}return;}
         if(busy||awaitingSpeech||Environment.TickCount64-voiceEnded<650)return;
@@ -78,7 +78,13 @@ public partial class MainWindow {
         if(NormalizeWake(result).TrimEnd('.','!','?') is "encerrar voz" or "parar conversa"){EndConversation(this,new RoutedEventArgs());return;}
         ShowChat(this,new RoutedEventArgs());Input.Text=result;discardAudio=false;Submit();
     }
+    private void FinishLocalDictation(){
+        if(!localDictation)return;string? tail=null;
+        try{lock(localLock){if(localRecognizer!=null){using var doc=JsonDocument.Parse(localRecognizer.FinalResult());tail=doc.RootElement.GetProperty("text").GetString();}}}catch{}
+        StopLocalWake();if(!string.IsNullOrWhiteSpace(tail))AppendDictation(tail);Status.Text="Ditado finalizado. Revise e envie quando quiser.";
+    }
     private void StopLocalWake(){
+        if(localDictation){localDictation=false;listening=false;if(Mic!=null)Mic.Content=T("Microfone");}
         localGeneration++;localFreeTalk=false;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);localAwake=false;
         WaveInEvent? capture;lock(localLock){capture=localWakeCapture;localWakeCapture=null;try{localRecognizer?.Dispose();}catch{}localRecognizer=null;try{localStopRecognizer?.Dispose();}catch{}localStopRecognizer=null;try{localModel?.Dispose();}catch{}localModel=null;}
         try{capture?.StopRecording();}catch{}try{capture?.Dispose();}catch{}
