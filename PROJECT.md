@@ -142,3 +142,7 @@ Preserva a v0.9.35 (Claude e correção do layout Vosk). Propostas multi-arquivo
 
 ## v0.9.37 — Nova Analyze
 REA 7.0.0 via stdio MCP, lista fixa de inspeção .NET, fronteiras nativas declaradas e inventário. Arquivo escolhido e confirmado, resultados locais, explicação separada com evidência revisada e IA de programação. Sem execução de alvo ou ferramentas arbitrárias. Pacote REA opcional integrado ao completo, Node portátil e teste de integração real, limite de 990 MB do ZIP; não inclui Ollama nem backends externos. Compatibilidade e tamanho dependem da build. O processo REA de terceiros não é sandboxed.
+
+
+## v0.9.38 — Universal e MCP Hub
+Conector de provedores Chat Completions HTTPS ou loopback HTTP com perfis DPAPI, sem chave universal mágica; APIs próprias existentes permanecem. MCP local stdio com registro manual de executáveis confiáveis, descoberta, chamada explícita e evidência para IA após revisão; não é sandbox nem agente autônomo. Correção de compilação e validação de caminho da REA. Limite de download completo REA permanece 990 MB.

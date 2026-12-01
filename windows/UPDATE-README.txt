@@ -32,3 +32,6 @@ v0.9.36 — refinamento de Nova Code e voz: alterações pontuais com âncoras �
 
 
 v0.9.37 — Nova Analyze: REA MCP local, três ferramentas estáticas autorizadas, evidência revisável, explicação com IA opcional. O pacote completo REA tem Node e REA 7.0.0 quando a build e teste MCP passam; ZIP limitado a 990 MB. Standard e completo comum continuam disponíveis. Modelos Ollama separados; pacote de vários GB não é recomendado para o limite de 1 GB. Não há execução automática de alvos, análise dinâmica ou garantia de sandbox do processo REA. Testes de UI pendentes.
+
+
+v0.9.38 — Nova Universal: até 12 perfis de APIs compatíveis com Chat Completions, credenciais DPAPI, seleção no chat/editor, autorização por consulta e sem fallback pago. MCP Hub: até 20 configurações locais stdio, descoberta de ferramentas, parâmetros JSON, revisão e autorização por chamada, encerramento do subprocesso e explicação opcional de evidência. REA corrige Thickness e checagem de links. Servidores remotos HTTP/SSE, execução autônoma de ferramentas pela IA e APIs proprietárias não compatíveis não estão incluídos. Build e teste real pendentes.

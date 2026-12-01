@@ -109,5 +109,12 @@ Equal("universal local HTTP",UniversalApiRules.ValidEndpoint("http://127.0.0.1:1
 Equal("universal remote HTTP denied",UniversalApiRules.ValidEndpoint("http://example.com/v1/chat/completions").ToString(),"False");
 Equal("universal credentials in URL denied",UniversalApiRules.ValidEndpoint("https://user:pass@example.com/v1/chat/completions").ToString(),"False");
 Equal("universal query denied",UniversalApiRules.ValidEndpoint("https://example.com/v1/chat/completions?key=secret").ToString(),"False");
+Equal("MCP old stdio protocol",McpHubRules.SupportedProtocol("2024-11-05").ToString(),"True");
+Equal("MCP unknown protocol denied",McpHubRules.SupportedProtocol("unknown").ToString(),"False");
+Equal("MCP arguments parsed",McpHubRules.ParseArgs("[\"server.mjs\",\"mcp\"]",out var launchArgs).ToString(),"True");
+Equal("MCP argument count",launchArgs.Length.ToString(),"2");
+Equal("MCP malformed args denied",McpHubRules.ParseArgs("{}",out _).ToString(),"False");
+Equal("MCP object accepted",McpHubRules.ParseObject("{\"path\":\"demo\"}",out _).ToString(),"True");
+Equal("MCP array denied",McpHubRules.ParseObject("[]",out _).ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
