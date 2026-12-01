@@ -13,7 +13,7 @@ public partial class MainWindow {
         var panel=new DockPanel{Margin=new Thickness(18)};
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
         TextBlock Note(string value)=>new(){Text=value,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,5)};
-        top.Children.Add(new TextBlock{Text="Nova Analyze",FontSize=28,FontWeight=FontWeights.SemiBold});
+        top.Children.Add(new TextBlock{Text="Analisar software • REA",FontSize=28,FontWeight=FontWeights.SemiBold});
         top.Children.Add(Note("Análise estática local de softwares próprios ou autorizados. O alvo não será executado. A REA pode gravar evidências em cache local. Nenhum envio à IA sem autorização."));
         string? node=null,entry=null,target=null;
         var bundled=IO.Path.Combine(AppContext.BaseDirectory,"rea-runtime");

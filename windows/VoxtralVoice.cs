@@ -31,7 +31,7 @@ public partial class MainWindow {
         var config=VoxtralConfig();var w=new Window{Owner=this,Title="Nova Voice • Voxtral",Width=570,Height=420,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
         var p=new StackPanel{Margin=new Thickness(18)};
         void Note(string text)=>p.Children.Add(new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,6)});
-        p.Children.Add(new TextBlock{Text="Voz Mistral",FontSize=26,FontWeight=FontWeights.SemiBold});
+        p.Children.Add(new TextBlock{Text="Voz premium online",FontSize=26,FontWeight=FontWeights.SemiBold});
         Note("Opcional: transcrição Voxtral 3 por turno e síntese de fala online. Pode gerar cobrança. Vosk e Piper continuam disponíveis sem API.");
         Note("Chave Mistral dedicada");var key=new PasswordBox{Password=config.Key,MaxLength=4096};p.Children.Add(key);
         Note("ID da voz (Gabriela, português: voice_480)");var voice=new TextBox{Text=config.Voice,MaxLength=100};p.Children.Add(voice);

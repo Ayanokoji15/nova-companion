@@ -22,7 +22,7 @@ public partial class MainWindow {
         var w=new Window{Owner=this,Title="Nova Universal • API personalizada",Width=660,Height=680,MinHeight=450,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
         var panel=new StackPanel{Margin=new Thickness(18)};
         TextBlock Label(string value){var t=new TextBlock{Text=value,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,5)};panel.Children.Add(t);return t;}
-        panel.Children.Add(new TextBlock{Text="API universal",FontSize=27,FontWeight=FontWeights.SemiBold});
+        panel.Children.Add(new TextBlock{Text="Adicionar outro serviço de IA",FontSize=27,FontWeight=FontWeights.SemiBold});
         Label("Conecte qualquer serviço que implemente OpenAI Chat Completions. Cada serviço exige suas próprias credenciais e pode cobrar. Nenhum envio ou fallback pago automático.");
         var picker=new ComboBox{DisplayMemberPath="Name",Margin=new Thickness(0,4,0,8)};panel.Children.Add(picker);
         var name=new TextBox{MaxLength=60};Label("Nome do perfil");panel.Children.Add(name);

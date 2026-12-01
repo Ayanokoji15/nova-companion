@@ -19,7 +19,7 @@ public partial class MainWindow {
         var dock=new DockPanel{Margin=new Thickness(16)};var header=new StackPanel();DockPanel.SetDock(header,Dock.Top);dock.Children.Add(header);
         TextBlock Note(string text)=>new(){Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,5)};
         Button Btn(Panel p,string title,Action action){var b=new Button{Content=title,Padding=new Thickness(9,5,9,5),Margin=new Thickness(0,3,5,3)};b.Click+=(_,_)=>action();p.Children.Add(b);return b;}
-        header.Children.Add(new TextBlock{Text="MCP Hub",FontSize=28,FontWeight=FontWeights.SemiBold});
+        header.Children.Add(new TextBlock{Text="Integrações avançadas • MCP",FontSize=28,FontWeight=FontWeights.SemiBold});
         header.Children.Add(Note("Conecte servidores MCP locais instalados e confiáveis. Nenhum servidor inicia sozinho. Cada chamada de ferramenta exige sua autorização. Servidores de terceiros têm as permissões da sua conta; não são isolados."));
         ReaMcpClient? client=null;CancellationTokenSource? operation=null;bool explaining=false,refresh=false;Guid editing=Guid.Empty;string result="";
         var quick=new WrapPanel();header.Children.Add(quick);Btn(quick,"Nova Analyze • REA",()=>{if(client==null&&operation==null)OpenReaAnalyze(this,new RoutedEventArgs());});
