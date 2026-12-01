@@ -175,6 +175,15 @@ Equal("Checkpoint wrong file rejected",NovaDemoRules.ValidCheckpoint("D:/demo","
 Equal("Checkpoint size cap",NovaDemoRules.ValidCheckpoint("D:/demo","a.html","D:/demo","a.html",new byte[128001]).ToString(),"False");
 Equal("Preview blocks scripts",NovaDemoRules.PreviewDocument("<script>alert(1)</script>").Contains("script-src 'none'").ToString(),"True");
 Equal("Preview blocks connections",NovaDemoRules.PreviewPolicy.Contains("connect-src 'none'").ToString(),"True");
+Equal("Security image normal",NovaSecurityRules.SafeImageDimensions(1920,1080).ToString(),"True");
+Equal("Security oversized image",NovaSecurityRules.SafeImageDimensions(8192,8192).ToString(),"False");
+Equal("Security pixel overflow",NovaSecurityRules.SafeImageDimensions(int.MaxValue,int.MaxValue).ToString(),"False");
+Equal("Security no API env",NovaSecurityRules.AllowedEnvironment("OPENAI_API_KEY").ToString(),"False");
+Equal("Security no node injection",NovaSecurityRules.AllowedEnvironment("NODE_OPTIONS").ToString(),"False");
+Equal("Security OS env",NovaSecurityRules.AllowedEnvironment("SystemRoot").ToString(),"True");
+Equal("Security OAuth state mismatch",NovaSecurityRules.FixedState("abc","abd").ToString(),"False");
+Equal("Security OAuth state equal",NovaSecurityRules.FixedState("abc","abc").ToString(),"True");
+Equal("Security OAuth code controls",NovaSecurityRules.ValidOAuthCode("abc\n").ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

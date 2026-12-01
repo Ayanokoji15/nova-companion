@@ -62,6 +62,8 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Run web intent regression tests
         run: dotnet run --project tests/WebIntent.Tests/WebIntent.Tests.csproj -c Release
+      - name: Audit Windows NuGet dependencies (direct and transitive)
+        run: dotnet restore windows/NovaCompanion.csproj -p:NuGetAudit=true -p:NuGetAuditMode=all "-p:WarningsAsErrors=NU1903%3BNU1904%3BNU1900%3BNU1905"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -69,6 +71,9 @@ jobs:
         working-directory: windows/avatar3d
         run: |
           npm install --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
+          npm audit --audit-level=high
+          if ($LASTEXITCODE -ne 0) { throw "Dependency audit failed; review advisories before packaging" }
           node --check src.js
           npm run build
           node collect-licenses.js

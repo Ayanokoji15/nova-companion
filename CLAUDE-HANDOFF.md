@@ -95,3 +95,7 @@ Complemento: comando aceita pedidos informais e educados, seleção explícita d
 
 ## v0.9.42 — foco TCC
 Projeto exemplo criado em pasta nova escolhida pelo usuário (template local, não IA); prévia estática de HTML com scripts, rede, navegação e downloads bloqueados; checkpoint explícito por arquivo com DPAPI, revisão antes de restaurar na aba; painel de comandos predefinidos, diagnóstico e roteiro TCC. Sem nova dependência. Testes de regras adicionados. Validar WebView2, UI e APIs no Windows. Sem terminal livre ou GitHub remoto.
+
+
+## v0.9.43 — reforço de segurança
+Proteção de gravações DPAPI e leituras limitadas, OAuth mais estrito, anexos com limites prévios, transporte HTTP sem redirecionamento/cookies, ambiente reduzido de processos, auditoria NuGet e npm bloqueando advisories altos/críticos. Testes de regras e política SECURITY.md. Não é sandbox, não é pentest e não atualiza dependências cegamente; CI deve identificar advisories para revisão. Mantém formato de armazenamento existente.

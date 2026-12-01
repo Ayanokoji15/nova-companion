@@ -14,15 +14,14 @@ internal sealed class ReaMcpClient:IDisposable {
         var psi=new ProcessStartInfo(executable){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardInputEncoding=new UTF8Encoding(false),StandardOutputEncoding=Encoding.UTF8,WorkingDirectory=directory};
         foreach(var arg in args)psi.ArgumentList.Add(arg);
         // Keep only ordinary OS variables, not API keys or Node injection options.
-        var allowed=new HashSet<string>(new[]{"PATH","SystemRoot","WINDIR","TEMP","TMP","USERPROFILE","APPDATA","LOCALAPPDATA","ProgramFiles","ProgramFiles(x86)","ProgramData","HOMEDRIVE","HOMEPATH","COMSPEC","PATHEXT","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS","USERNAME"},StringComparer.OrdinalIgnoreCase);
-        foreach(var key in psi.Environment.Keys.ToArray())if(!allowed.Contains(key))psi.Environment.Remove(key);
+        foreach(var key in psi.Environment.Keys.ToArray())if(!NovaSecurityRules.AllowedEnvironment(key))psi.Environment.Remove(key);
         process=Process.Start(psi)??throw new InvalidOperationException("Não foi possível iniciar REA.");
         _=DrainError();
     }
     private async Task DrainError(){try{var buffer=new char[2048];while(await process.StandardError.ReadAsync(buffer.AsMemory())>0){}}catch{}}
     private async Task<string> Line(CancellationToken token){
         while(true){
-            for(int i=0;i<pending.Length;i++)if(pending[i]=='\n'){string line=pending.ToString(0,i).TrimEnd('\r');pending.Remove(0,i+1);return line;}
+            for(int i=0;i<pending.Length;i++)if(pending[i]=='\n'){if(i>4_000_000)throw new InvalidOperationException("Resposta MCP acima do limite.");string line=pending.ToString(0,i).TrimEnd('\r');pending.Remove(0,i+1);return line;}
             if(pending.Length>4_000_000)throw new InvalidOperationException("Resposta REA acima do limite.");
             int n=await process.StandardOutput.ReadAsync(readBuffer.AsMemory(),token);
             if(n==0)throw new InvalidOperationException("REA encerrou sem resposta. Confira Node e instalação.");

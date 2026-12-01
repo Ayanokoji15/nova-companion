@@ -43,7 +43,7 @@ public partial class MainWindow {
             if(actual==0)throw new InvalidOperationException("PDF sem texto extraível. PDFs digitalizados ainda não têm OCR.");
         }else if(ext.Equals(".docx",StringComparison.OrdinalIgnoreCase)){
             using var zip=ZipFile.OpenRead(path);var entry=zip.GetEntry("word/document.xml")??throw new InvalidOperationException("DOCX inválido.");
-            if(entry.Length>8_000_000)throw new InvalidOperationException("Documento interno muito grande.");
+            if(zip.Entries.Count>2048||entry.Length>8_000_000)throw new InvalidOperationException("Documento interno muito grande.");
             using var stream=entry.Open();using var reader=XmlReader.Create(stream,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=8_000_000});
             var doc=System.Xml.Linq.XDocument.Load(reader);System.Xml.Linq.XNamespace w="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
             foreach(var paragraph in doc.Descendants(w+"p")){Append(string.Concat(paragraph.Descendants(w+"t").Select(t=>t.Value))+"\n");if(sb.Length>max){partial=true;break;}}
@@ -53,7 +53,10 @@ public partial class MainWindow {
         return new(IO.Path.GetFileName(path),textValue,null,partial);
     }
     private static PendingAttachment ReadImageAttachment(string path){
-        using var input=IO.File.OpenRead(path);var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=1280;image.StreamSource=input;image.EndInit();image.Freeze();
+        using var input=IO.File.OpenRead(path);
+        var metadata=BitmapDecoder.Create(input,BitmapCreateOptions.DelayCreation,BitmapCacheOption.OnDemand);
+        if(metadata.Frames.Count!=1||!NovaSecurityRules.SafeImageDimensions(metadata.Frames[0].PixelWidth,metadata.Frames[0].PixelHeight))throw new InvalidOperationException("Imagem excede o limite de resolução ou contém vários quadros.");
+        input.Position=0;var image=new BitmapImage();image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.DecodePixelWidth=1280;image.StreamSource=input;image.EndInit();image.Freeze();
         if(image.PixelHeight>4096||image.PixelWidth<=0||image.PixelHeight<=0)throw new InvalidOperationException("Imagem muito alta ou inválida.");
         var encoder=new JpegBitmapEncoder{QualityLevel=80};encoder.Frames.Add(BitmapFrame.Create(image));using var mem=new IO.MemoryStream();encoder.Save(mem);
         if(mem.Length>2_000_000)throw new InvalidOperationException("Imagem grande demais para análise.");

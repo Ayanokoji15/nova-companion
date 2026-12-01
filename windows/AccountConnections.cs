@@ -30,18 +30,15 @@ public partial class MainWindow {
     private static string AccountField(JsonElement e,string key)=>e.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"":"";
     private static bool PlanAllowed(PlanProfile? p)=>p!=null&&p.Scope.Split(' ',StringSplitOptions.RemoveEmptyEntries).Contains(OaiPlanScope)&&p.Scope.Split(' ',StringSplitOptions.RemoveEmptyEntries).Contains("resource.invoke")&&!string.IsNullOrWhiteSpace(p.Access);
     private void WriteAccount<T>(string name,T data){
-        IO.Directory.CreateDirectory(AccountDirectory);
-        var path=AccountFile(name);var temp=path+".tmp";
-        IO.File.WriteAllBytes(temp,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(data),null,DataProtectionScope.CurrentUser));
-        IO.File.Move(temp,path,true);
+        NovaProtectedStorage.WriteJson(AccountFile(name),data);
     }
     private T? ReadAccount<T>(string name) where T:class {
         var path=AccountFile(name);
         if(!IO.File.Exists(path))return null;
-        return JsonSerializer.Deserialize<T>(ProtectedData.Unprotect(IO.File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser));
+        return NovaProtectedStorage.ReadJson<T>(path);
     }
     private IO.FileStream LockAccount(){
-        IO.Directory.CreateDirectory(AccountDirectory);
+        NovaProtectedStorage.CheckPath(AccountFile("session.lock"));IO.Directory.CreateDirectory(AccountDirectory);NovaProtectedStorage.CheckPath(AccountFile("session.lock"));
         return new IO.FileStream(AccountFile("session.lock"),IO.FileMode.OpenOrCreate,IO.FileAccess.ReadWrite,IO.FileShare.None);
     }
     private string HostId(){
@@ -81,15 +78,15 @@ public partial class MainWindow {
                     header=Encoding.ASCII.GetString(buffer,0,used);if(header.Contains("\r\n\r\n",StringComparison.Ordinal))break;
                 }
                 var lines=header.Split("\r\n");var request=lines[0].Split(' ');
-                var host=lines.FirstOrDefault(l=>l.StartsWith("Host:",StringComparison.OrdinalIgnoreCase))?[5..].Trim();
+                var hosts=lines.Where(l=>l.StartsWith("Host:",StringComparison.OrdinalIgnoreCase)).ToArray();var host=hosts.Length==1?hosts[0][5..].Trim():null;
                 var valid=header.Contains("\r\n\r\n",StringComparison.Ordinal)&&request.Length==3&&request[0]=="GET"&&request[1].StartsWith("/auth/callback?",StringComparison.Ordinal)&&host=="127.0.0.1:"+port&&Uri.TryCreate("http://127.0.0.1:"+port+request[1],UriKind.Absolute,out _);
                 var q=valid?System.Web.HttpUtility.ParseQueryString(new Uri("http://127.0.0.1:"+port+request[1]).Query):null;
-                valid=valid&&q?.GetValues("state") is string[] states&&states.Length==1&&states[0]==state;
+                valid=valid&&q?.GetValues("state") is string[] states&&states.Length==1&&NovaSecurityRules.FixedState(states[0],state);
                 var body=Encoding.UTF8.GetBytes(valid?"Autorização recebida. Volte à Nova para verificar o resultado.":"Solicitação não reconhecida. Volte à Nova e mantenha a janela aberta.");
                 var response=Encoding.ASCII.GetBytes("HTTP/1.1 "+(valid?"200 OK":"400 Bad Request")+"\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: "+body.Length+"\r\n\r\n");
                 await stream.WriteAsync(response,shortWait.Token);await stream.WriteAsync(body,shortWait.Token);
                 if(!valid)continue;
-                if(!string.IsNullOrEmpty(q!["error"])||string.IsNullOrEmpty(q["code"]))throw new InvalidOperationException("Autorização recusada.");
+                if(!string.IsNullOrEmpty(q!["error"])||q.GetValues("code") is not {Length:1} codes||!NovaSecurityRules.ValidOAuthCode(codes[0])||q.GetValues("client_id") is {Length:>1})throw new InvalidOperationException("Autorização recusada.");
                 return new(){{"code",q["code"]!},{"client_id",q["client_id"]??""},{"verifier",verifier},{"redirect_uri",callback}};
             }catch(OperationCanceledException) when(!token.IsCancellationRequested){}catch(IO.IOException){}
         }
@@ -257,7 +254,7 @@ public partial class MainWindow {
             using var response=await AccountJson(req,cts.Token);var key=AccountField(response.RootElement,"key");if(closed||cts.IsCancellationRequested||string.IsNullOrWhiteSpace(key))throw new InvalidOperationException();
             var cfg=new AiConfig(AiProviders[4].DefaultModel,key);
             IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(4))!);
-            var path=ProviderPath(4);IO.File.WriteAllBytes(path+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(path+".tmp",path,true);
+            NovaProtectedStorage.WriteJson(ProviderPath(4),cfg);
             providerConfigs[4]=cfg;routerVerified=true;routerStateMessage="Autorização concluída. Rota gratuita selecionada.";approvedFreeProviders.Remove(4);providerCooldown.Remove(4);ChatModel.SelectedIndex=2;RefreshAiPanel();ProviderHint.Text="Conta OpenRouter autorizada. Chave protegida neste PC. Nova Smart API selecionada.";ShowChat(this,new RoutedEventArgs());
         }catch(OperationCanceledException){routerVerified=false;routerStateMessage="Login cancelado ou expirado. Tente novamente.";}catch{routerVerified=false;routerStateMessage="Conexão não confirmada. Tente novamente ou configure a chave manualmente.";}
         finally{accountOperation=null;busy=false;accountLoginKind=0;RefreshConnectionCards();UpdateConnectionStatus();}

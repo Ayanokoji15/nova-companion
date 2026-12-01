@@ -51,7 +51,7 @@ public partial class MainWindow {
         if(id==11)return new(AiProviders[id].DefaultModel,ReadAiConfig(3).Key);
         if(providerConfigs.TryGetValue(id,out var cached))return id==17&&string.IsNullOrWhiteSpace(cached.Key)?cached with{Key=ReadAiConfig(4).Key}:cached;
         AiConfig cfg=new(AiProviders[id].DefaultModel,"");
-        try{if(IO.File.Exists(ProviderPath(id)))cfg=JsonSerializer.Deserialize<AiConfig>(ProtectedData.Unprotect(IO.File.ReadAllBytes(ProviderPath(id)),null,DataProtectionScope.CurrentUser))??cfg;}catch{}
+        try{if(IO.File.Exists(ProviderPath(id)))cfg=NovaProtectedStorage.ReadJson<AiConfig>(ProviderPath(id))??cfg;}catch{}
         if(id is 3 or 4 or 14 or 15 or 16)cfg=cfg with{Model=AiProviders[id].DefaultModel};
         if(id==17&&!AiRoutingPolicy.FreeRouterModel(cfg.Model))cfg=cfg with{Model=""};
         providerConfigs[id]=cfg;return id==17&&string.IsNullOrWhiteSpace(cfg.Key)?cfg with{Key=ReadAiConfig(4).Key}:cfg;
@@ -76,7 +76,7 @@ public partial class MainWindow {
         if(id is 3 or 14 or 15 or 16){if(MessageBox.Show(this,"Confirme que a chave pertence a uma conta gratuita/experimental SEM cobrança ou método de pagamento habilitado. A Nova não consegue verificar seu plano pela chave.","Nova • cota gratuita",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;}
         try{
             var cfg=new AiConfig(model,key);IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(id))!);
-            var path=ProviderPath(id);var temp=path+".tmp";IO.File.WriteAllBytes(temp,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(temp,path,true);
+            NovaProtectedStorage.WriteJson(ProviderPath(id),cfg);
             providerConfigs[id]=cfg;if(id==4){routerVerified=false;routerStateMessage="Chave atualizada. Verifique a conexão.";}approvedFreeProviders.Remove(id);if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Configuração protegida e salva neste usuário Windows.";
         }catch{ProviderHint.Text="Não foi possível salvar a configuração.";}
     }

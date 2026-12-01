@@ -34,7 +34,7 @@ public partial class MainWindow{
             if(!provider.Paid&&!provider.Local&&MessageBox.Show(w,"Confirme que a conta não possui cobrança habilitada. A Nova não consegue verificar isso pela chave.","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
             try{
                 if(id is 0 or 1 or 12){ApiKey.Password=key;StoreKey(this,new RoutedEventArgs());}
-                else{var cfg=new AiConfig(name,provider.Local?"":key);var path=ProviderPath(id);System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);System.IO.File.WriteAllBytes(path+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));System.IO.File.Move(path+".tmp",path,true);providerConfigs[id]=cfg;approvedFreeProviders.Remove(id);providerCooldown.Remove(id);if(id==4){routerVerified=false;routerStateMessage="Chave atualizada. Verifique a conexão.";}}
+                else{var cfg=new AiConfig(name,provider.Local?"":key);NovaProtectedStorage.WriteJson(ProviderPath(id),cfg);providerConfigs[id]=cfg;approvedFreeProviders.Remove(id);providerCooldown.Remove(id);if(id==4){routerVerified=false;routerStateMessage="Chave atualizada. Verifique a conexão.";}}
                 status.Text=SelectProviderByRequest(id,true)??"Não selecionado.";RefreshAiPanel();w.DialogResult=true;
             }catch{status.Text="Não foi possível salvar.";}
         });

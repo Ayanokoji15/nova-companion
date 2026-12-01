@@ -145,7 +145,7 @@ public partial class MainWindow : Window
     private record Message(string role,string content);
     private readonly List<Message> messages = new();
     private static readonly string HistoryPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","history-v03.json");
-    private static readonly System.Net.Http.HttpClient http = new(){Timeout=TimeSpan.FromSeconds(90)};
+    private static readonly System.Net.Http.HttpClient http = new(new System.Net.Http.HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(90),MaxResponseContentBufferSize=4_000_000};
     public MainWindow()
     {
         InitializeComponent();
@@ -153,7 +153,7 @@ public partial class MainWindow : Window
         recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>(VoiceSilence.SelectedIndex==0?1000:VoiceSilence.SelectedIndex==1?1600:2500)&&(conversation||AutoSendVoice.IsChecked==true))StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>60000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;UpdateConnectionStatus();if(conversation)resumeTimer.Start();})); } catch { }
         mouthTimer.Tick+=(_,_)=>{};
-        try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
+        try{if(System.IO.File.Exists(KeyPath)){var bytes=NovaProtectedStorage.Read(KeyPath,NovaSecurityRules.CredentialLimit);try{ApiKey.Password=Encoding.UTF8.GetString(bytes);}finally{Array.Clear(bytes);}}}catch{Status.Text="Chave salva indisponível";}
         LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVoiceSessionUi();InitVision();InitVoiceEngine();InitLocalWake();InitJarvis();LoadConnectionPreferences();InitMultiAi();LoadAutomationPreferences();InitCompanion();InitExperience();
         ResetChatWelcome();
         InitChatSessions();InitNovaRoutines();
@@ -164,7 +164,7 @@ public partial class MainWindow : Window
         AddReadableText(p,text,name!="Você");if(!user)lastNovaReply=text;
         Chat.Document.Blocks.Add(p);Chat.ScrollToEnd();
     }
-    private void StoreKey(object sender,RoutedEventArgs e){try{if(string.IsNullOrWhiteSpace(ApiKey.Password))return;System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(KeyPath)!);System.IO.File.WriteAllBytes(KeyPath,ProtectedData.Protect(Encoding.UTF8.GetBytes(ApiKey.Password.Trim()),null,DataProtectionScope.CurrentUser));onlineLastFailed=false;chatBlockedUntil=DateTimeOffset.MinValue;UpdateConnectionStatus();}catch{Status.Text="Não foi possível guardar a chave";}RefreshSmartStatus();}
+    private void StoreKey(object sender,RoutedEventArgs e){try{if(string.IsNullOrWhiteSpace(ApiKey.Password))return;System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(KeyPath)!);NovaProtectedStorage.Write(KeyPath,Encoding.UTF8.GetBytes(ApiKey.Password.Trim()));onlineLastFailed=false;chatBlockedUntil=DateTimeOffset.MinValue;UpdateConnectionStatus();}catch{Status.Text="Não foi possível guardar a chave";}RefreshSmartStatus();}
     private void ForgetKey(object sender,RoutedEventArgs e){ApiKey.Clear();try{System.IO.File.Delete(KeyPath);onlineLastFailed=false;UpdateConnectionStatus();}catch{Status.Text="Não foi possível excluir a chave salva";}RefreshSmartStatus();}
     private void FloatChanged(object sender,RoutedEventArgs e){Topmost=FloatMode?.IsChecked==true;}
     private string LanguageCode => (Language.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()??"pt-BR";

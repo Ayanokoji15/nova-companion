@@ -20,7 +20,7 @@ public partial class MainWindow {
             var choice=HistoryChoice();archiveProtected=IO.File.Exists(ChatArchivePath);
             if(archiveProtected&&(choice=="on"||choice!="off"&&MessageBox.Show(this,"Restaurar suas conversas criptografadas neste computador e continuar salvando?","Nova",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)){
                 if(new IO.FileInfo(ChatArchivePath).Length>32_000_000)throw new InvalidOperationException();
-                var archive=JsonSerializer.Deserialize<ChatArchive>(ProtectedData.Unprotect(IO.File.ReadAllBytes(ChatArchivePath),null,DataProtectionScope.CurrentUser));
+                var archive=NovaProtectedStorage.ReadJson<ChatArchive>(ChatArchivePath,NovaSecurityRules.HistoryLimit);
                 if(archive?.Sessions!=null){foreach(var item in archive.Sessions.Where(v=>v!=null&&v.Id!=Guid.Empty&&v.Messages!=null).OrderByDescending(v=>v.Updated).DistinctBy(v=>v.Id).Take(30))chatSessions.Add(item with{Title=ChatSessionRules.Title(item.Title),Messages=CleanChatMessages(item.Messages)});activeChatId=archive.Active;archiveProtected=false;Memory.IsChecked=true;SaveHistoryChoice(true);}
             }else if(!IO.File.Exists(ChatArchivePath)&&IO.File.Exists(HistoryPath)&&MessageBox.Show(this,"Importar histórico antigo e protegê-lo com criptografia do Windows?","Nova",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes){
                 if(new IO.FileInfo(HistoryPath).Length>8_000_000)throw new InvalidOperationException();
@@ -37,7 +37,7 @@ public partial class MainWindow {
     private static ChatSession MakeSession()=>new(Guid.NewGuid(),"Nova conversa",DateTimeOffset.UtcNow,new());
     private bool PersistChatArchive(){
         if(Memory.IsChecked!=true||archiveProtected)return false;
-        try{var bytes=JsonSerializer.SerializeToUtf8Bytes(new ChatArchive(activeChatId,chatSessions.OrderByDescending(v=>v.Updated).Take(30).ToList()));if(bytes.Length>30_000_000)throw new InvalidOperationException();IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ChatArchivePath)!);IO.File.WriteAllBytes(ChatArchivePath+".tmp",ProtectedData.Protect(bytes,null,DataProtectionScope.CurrentUser));IO.File.Move(ChatArchivePath+".tmp",ChatArchivePath,true);return true;}
+        try{var bytes=JsonSerializer.SerializeToUtf8Bytes(new ChatArchive(activeChatId,chatSessions.OrderByDescending(v=>v.Updated).Take(30).ToList()));if(bytes.Length>30_000_000)throw new InvalidOperationException();IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ChatArchivePath)!);NovaProtectedStorage.Write(ChatArchivePath,bytes,NovaSecurityRules.HistoryLimit);return true;}
         catch{if(!closed)Status.Text="Não foi possível salvar as conversas.";return false;}
     }
     private void SnapshotChatSession(){
@@ -68,7 +68,7 @@ public partial class MainWindow {
         if(MessageBox.Show(this,"Restaurar as conversas salvas e substituir as conversas abertas desta sessão?","Nova",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         try{
             if(new IO.FileInfo(ChatArchivePath).Length>32_000_000)throw new InvalidOperationException();
-            var archive=JsonSerializer.Deserialize<ChatArchive>(ProtectedData.Unprotect(IO.File.ReadAllBytes(ChatArchivePath),null,DataProtectionScope.CurrentUser))??throw new InvalidOperationException();
+            var archive=NovaProtectedStorage.ReadJson<ChatArchive>(ChatArchivePath,NovaSecurityRules.HistoryLimit)??throw new InvalidOperationException();
             var restored=archive.Sessions.Where(v=>v!=null&&v.Id!=Guid.Empty&&v.Messages!=null).OrderByDescending(v=>v.Updated).DistinctBy(v=>v.Id).Take(30).Select(v=>v with{Title=ChatSessionRules.Title(v.Title),Messages=CleanChatMessages(v.Messages)}).ToList();
             chatSessions.Clear();chatSessions.AddRange(restored);var chosen=chatSessions.FirstOrDefault(v=>v.Id==archive.Active)??chatSessions.FirstOrDefault();if(chosen==null){chosen=MakeSession();chatSessions.Add(chosen);}
             restoringChat=true;archiveProtected=false;Memory.IsChecked=true;restoringChat=false;SaveHistoryChoice(true);ChatSearch.Clear();ActivateSession(chosen);
