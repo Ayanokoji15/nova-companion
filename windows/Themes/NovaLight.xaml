@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Tema claro: tokens de cor da Nova. Mesmos nomes nos dois temas; a interface usa DynamicResource. -->
+  <SolidColorBrush x:Key="Nova.Bg.App" Color="#F7F7F8"/>
+  <SolidColorBrush x:Key="Nova.Bg.Sidebar" Color="#EFEFF1"/>
+  <SolidColorBrush x:Key="Nova.Bg.Surface" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Nova.Bg.Raised" Color="#F0F0F3"/>
+  <SolidColorBrush x:Key="Nova.Bg.Hover" Color="#E2E2E8"/>
+  <SolidColorBrush x:Key="Nova.Bg.Inverse" Color="#151515"/>
+  <SolidColorBrush x:Key="Nova.Accent" Color="#6252AC"/>
+  <SolidColorBrush x:Key="Nova.Bg.Danger" Color="#FADCE3"/>
+  <SolidColorBrush x:Key="Nova.Bg.Success" Color="#D8F1E3"/>
+  <SolidColorBrush x:Key="Nova.Fg.Primary" Color="#151515"/>
+  <SolidColorBrush x:Key="Nova.Fg.Secondary" Color="#3A3A42"/>
+  <SolidColorBrush x:Key="Nova.Fg.Muted" Color="#6A6A75"/>
+  <SolidColorBrush x:Key="Nova.Fg.Subtle" Color="#8A8A95"/>
+  <SolidColorBrush x:Key="Nova.Fg.Accent" Color="#5145A1"/>
+  <SolidColorBrush x:Key="Nova.Fg.Success" Color="#1E7A4A"/>
+  <SolidColorBrush x:Key="Nova.Fg.OnInverse" Color="#F7F7F8"/>
+  <SolidColorBrush x:Key="Nova.Border.Subtle" Color="#DCDCE3"/>
+  <SolidColorBrush x:Key="Nova.Border.Strong" Color="#C4C4CE"/>
+  <SolidColorBrush x:Key="Nova.Bg.AccentSoft" Color="#E4DFF7"/>
+  <SolidColorBrush x:Key="Nova.Accent.Border" Color="#6252AC"/>
+  <SolidColorBrush x:Key="Nova.Focus" Color="#6252AC"/>
+  <SolidColorBrush x:Key="Nova.Fg.OnAccent" Color="#FFFFFF"/>
+</ResourceDictionary>
