@@ -108,12 +108,13 @@ public partial class MainWindow {
         if(id==17&&!AiRoutingPolicy.FreeRouterModel(cfg.Model))return new("Modelo não gratuito bloqueado.",false);
         if(p.Paid){
             if(paidAttempts>=PaidLimit)return new("Limite de solicitações pagas nesta sessão atingido. Nenhuma chamada enviada.",false);
-            if(MessageBox.Show(this,"Enviar mensagens recentes, contexto de programação se ativo e perfil para "+p.Name+"?\nModelo: "+cfg.Model+"\nEsta chamada pode gerar cobrança do provedor. Máximo de 4096 tokens de saída no modo programação ou 1024 no normal. Não há limite monetário verificável pela Nova.\nAutorizar somente esta requisição?","Nova • confirmar cobrança",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return new("Requisição paga cancelada.",false);
+            if(MessageBox.Show(this,"Enviar mensagens recentes, contexto de programação se ativo e perfil para "+p.Name+"?\nModelo: "+cfg.Model+"\nEsta chamada pode gerar cobrança do provedor. Até "+(p.Anthropic&&ideRequestActive?8192:CodingOutput)+" tokens de saída. Não há limite monetário verificável pela Nova.\nAutorizar somente esta requisição?","Nova • confirmar cobrança",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return new("Requisição paga cancelada.",false);
             if(closed||generation!=webCancelGeneration||Online.IsChecked!=true)return new("Consulta interrompida.",false);
             if(!AiRoutingPolicy.CanSendPaid(id,paidAttempts,PaidLimit,true))return new("Limite de requisições atingido.",false);
             paidAttempts++;ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit;
         }
         try{
+            int outputLimit=p.Anthropic&&ideRequestActive?8192:CodingOutput;
             if(p.Local){
                 if(IsCloudModel(cfg.Model))return new("Modelo remoto bloqueado.",false);
                 if(!await EnsureLocalService(AiTransportToken,false))return new("Ollama não está iniciado. Abra Configurações > Inteligência > Preparar IA local.",false,true);
@@ -126,7 +127,9 @@ public partial class MainWindow {
             using var req=new HttpRequestMessage(HttpMethod.Post,p.Local?LocalBase+"/api/chat":p.Endpoint);
             if(p.Anthropic){
                 req.Headers.Add("x-api-key",cfg.Key);req.Headers.Add("anthropic-version","2023-06-01");
-                req.Content=JsonContent.Create(new{model=cfg.Model,max_tokens=CodingOutput,system=history[0].content,messages=history.Skip(1).ToArray()});
+                var body=new Dictionary<string,object>{{"model",cfg.Model},{"max_tokens",outputLimit},{"system",history[0].content},{"messages",history.Skip(1).ToArray()}};
+                if(ideRequestActive&&history.Skip(1).Any(v=>v.role=="user"&&v.content.StartsWith("NOVA_PROJECT_V1",StringComparison.Ordinal)))body["output_config"]=ClaudeProjectFormat();
+                req.Content=JsonContent.Create(body);
             }else{
                 if(!p.Local)req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",cfg.Key);
                 var body=new Dictionary<string,object>{{"model",cfg.Model},{"messages",history},{"stream",false}};
@@ -137,7 +140,7 @@ public partial class MainWindow {
                 if(id<2){body["reasoning_effort"]=id==1?"medium":"low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
             }
-            using var res=await (p.Local?localChatHttp:providerHttp).SendAsync(req,AiTransportToken);
+            using var res=await (p.Local?localChatHttp:p.Anthropic?claudeCodeHttp:providerHttp).SendAsync(req,AiTransportToken);
             if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
             int status=(int)res.StatusCode;
             if(!res.IsSuccessStatusCode){
@@ -145,6 +148,7 @@ public partial class MainWindow {
                 return new(p.Name+" • HTTP "+status+". "+(status==429?"Cota ou limite atingido.":status==401||status==403?"Confira a chave e acesso.":"Não foi possível completar."),false,status==429||status>=500||status==402);
             }
             using var json=JsonDocument.Parse(await res.Content.ReadAsStringAsync());var root=json.RootElement;
+            if(p.Anthropic&&root.TryGetProperty("stop_reason",out var stop)&&stop.GetString() is "max_tokens" or "refusal")return new("Claude não concluiu a proposta. Reduza a tarefa ou escolha outro modelo. Nenhuma nova chamada automática.",false);
             string? answer=p.Anthropic?string.Join("\n",root.GetProperty("content").EnumerateArray().Where(x=>x.TryGetProperty("type",out var t)&&t.GetString()=="text").Select(x=>x.GetProperty("text").GetString())):p.Local?root.GetProperty("message").GetProperty("content").GetString():root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
             if(string.IsNullOrWhiteSpace(answer))return new(p.Name+" retornou uma resposta vazia.",false,!p.Paid);
             return new(answer,true);
@@ -155,15 +159,15 @@ public partial class MainWindow {
     private CancellationTokenSource? activeAiTransport;
     private CancellationToken AiTransportToken=>activeAiTransport?.Token??CancellationToken.None;
     private void CancelAiTransport()=>activeAiTransport?.Cancel();
-    private async Task<string> AskMultiAi(List<Message>? ideContext=null){
+    private async Task<string> AskMultiAi(List<Message>? ideContext=null,int? providerOverride=null){
         using var transport=new CancellationTokenSource(TimeSpan.FromMinutes(4));activeAiTransport=transport;
-        try{return await AskMultiAiCore(ideContext);}
+        try{return await AskMultiAiCore(ideContext,providerOverride);}
         finally{if(ReferenceEquals(activeAiTransport,transport))activeAiTransport=null;}
     }
-    private async Task<string> AskMultiAiCore(List<Message>? ideContext){
-        int id=AiIndex;int generation=webCancelGeneration;
+    private async Task<string> AskMultiAiCore(List<Message>? ideContext,int? providerOverride){
+        int id=providerOverride??AiIndex;int generation=webCancelGeneration;
         bool automatic=id==2||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id);
-        if(!HasChatProvider)return "Configure uma chave ou modelo na aba Inteligência antes de conversar.";
+        if(!(id==2||id==5||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id)||AiConfigured(id)))return "Configure uma chave ou modelo para "+AiProviders[id].Name+". No Nova Code, use Configurar Claude ou escolha outra IA.";
         bool groqToolsAttempted=false;
         if(id<2&&!CodingActive&&ideContext==null&&Online.IsChecked==true&&AiConfigured(id)&&chatBlockedUntil<=DateTimeOffset.UtcNow&&(!providerCooldown.TryGetValue(id,out var wait)||wait<=DateTimeOffset.UtcNow)){
             if(!automatic)return await AskWithTools(ApiKey.Password);

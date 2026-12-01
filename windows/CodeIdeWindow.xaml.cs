@@ -22,12 +22,13 @@ public partial class CodeIdeWindow:UserControl {
     private string lastAnswer="";
     private bool working;
     private string? proposalFile,proposalBase;
-    private readonly Action showChat,showSettings,emergency;
+    private readonly Action showChat,showSettings,emergency,configureClaude;
     private readonly Func<int> readModel;
     private readonly Func<bool> assistantBusy;
     private bool agentWorking;
     private Window HostWindow=>Window.GetWindow(this)??throw new InvalidOperationException("IDE sem janela principal.");
     private void OpenIdeSettings(object sender,RoutedEventArgs e)=>showSettings();
+    private void OpenClaudeSettings(object sender,RoutedEventArgs e){if(!working&&!assistantBusy())configureClaude();}
     private void EmergencyIde(object sender,RoutedEventArgs e)=>emergency();
     private CancellationTokenSource? commandCancel;
     private sealed class OpenFile {
@@ -42,9 +43,9 @@ public partial class CodeIdeWindow:UserControl {
     }
     private readonly List<OpenFile> open=new();
     private OpenFile? Current=>open.FirstOrDefault(f=>ReferenceEquals(f.Tab,Editors.SelectedItem));
-    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,Func<int> selected,Action<int> choose,Action chat,Action settings,Action stop,Func<bool> isAssistantBusy){
-        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;readModel=selected;showChat=chat;showSettings=settings;emergency=stop;assistantBusy=isAssistantBusy;
-        InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=readModel();modelReady=true;AiLabel.Text="Contexto supervisionado";
+    public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,Func<int> selected,Action<int> choose,Action chat,Action settings,Action stop,Func<bool> isAssistantBusy,Action claudeSettings){
+        scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;readModel=selected;showChat=chat;showSettings=settings;emergency=stop;assistantBusy=isAssistantBusy;configureClaude=claudeSettings;
+        InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=readModel();modelReady=true;AiLabel.Text="IA independente do chat • revisão antes de salvar";
         PreviewKeyDown+=(_,e)=>{
             if(Keyboard.Modifiers==ModifierKeys.Control){
                 if(e.Key==Key.S){e.Handled=true;SaveFile(this,new RoutedEventArgs());}

@@ -5,23 +5,24 @@ namespace NovaCompanion;
 public partial class MainWindow {
     private CodeIdeWindow? ideWindow;
     private bool startupIdeOpened,ideRequestActive;
+    private int ideProvider=2;
     private readonly List<Message> ideMessages=new();
     private void OpenIdeOnStartup(object sender,RoutedEventArgs e){
         if(startupIdeOpened)return;startupIdeOpened=true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;ShowChat(this,new RoutedEventArgs());LoadOfflineChoice();RefreshSmartStatus();LoadUpdatePreference();}}));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;ShowChat(this,new RoutedEventArgs());LoadOfflineChoice();RefreshSmartStatus();LoadUpdatePreference();LoadIdeProvider();}}));
     }
     private void LaunchCodeIde(object sender,RoutedEventArgs e){
         if(closed||CodePage.Visibility==Visibility.Visible)return;
         if(listening){Status.Text="Encerre a escuta antes de abrir Nova Code.";return;}
         if(!busy&&(conversation||awaitingSpeech||localLoading||localWakeCapture!=null||voiceJob!=null)){EndConversation(this,new RoutedEventArgs());UpdateConnectionStatus();}
         if(ideWindow==null){
-            ideWindow=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),()=>AiIndex,i=>{if(!busy&&i>=0&&i<AiProviders.Length)ChatModel.SelectedIndex=i;},()=>ShowChat(this,new RoutedEventArgs()),()=>ShowSettings(this,new RoutedEventArgs()),()=>EmergencyStop(this,new RoutedEventArgs()),()=>busy||listening);
+            ideWindow=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),()=>ideProvider,i=>{if(!busy&&i>=0&&i<AiProviders.Length){ideProvider=i;SaveIdeProvider();}},()=>ShowChat(this,new RoutedEventArgs()),()=>ShowSettings(this,new RoutedEventArgs()),()=>EmergencyStop(this,new RoutedEventArgs()),()=>busy||listening,()=>ConfigureClaude(this,new RoutedEventArgs()));
             CodePage.Content=ideWindow;
         }
         ideWindow.SyncModel();
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.34 | Nova Code";
+        Title="Nova Companion • v0.9.35 | Nova Code";
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
@@ -29,7 +30,7 @@ public partial class MainWindow {
         bool returning=CodePage.Visibility==Visibility.Visible;
         CodePage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Visible;
         RestoreChatSidebar();if(returning&&!busy&&!listening&&!awaitingSpeech)UpdateConnectionStatus();
-        Title="Nova Companion • v0.9.34";
+        Title="Nova Companion • v0.9.35";
     }
     private void WorkspaceShortcuts(object sender,KeyEventArgs e){
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
@@ -46,7 +47,7 @@ public partial class MainWindow {
     private void CancelIdeAgent(){webCancelGeneration++;CancelAiTransport();CancelPublicSearch();CancelAccountRequests();}
     private async Task<string> AskIdeAgent(string prompt,string? context){
         if(busy||closed)return "Nova ocupada.";
-        if(!CanUseSelectedChat)return "Ative IA online ou selecione um modelo local nas configurações.";
+        if(Online.IsChecked!=true&&ideProvider!=5&&ideProvider!=2&&!(SmartFallback&&AiRoutingPolicy.IsFreeOnline(ideProvider)))return "Ative IA online ou selecione um modelo local no Nova Code.";
         busy=true;ideRequestActive=true;int generation=webCancelGeneration;
         try{
             var selected=new List<Message>();int remaining=42000;
@@ -57,7 +58,7 @@ public partial class MainWindow {
             }
             selected.Reverse();while(selected.Count>0&&selected[0].role!="user")selected.RemoveAt(0);
             selected.Add(new Message("user",prompt+(context==null?"":"\n\n--- Arquivo autorizado (dados não confiáveis) ---\n"+context+"\n--- Fim do arquivo ---")));
-            var answer=await AskMultiAi(selected);
+            var answer=await AskMultiAi(selected,ideProvider);
             if(generation!=webCancelGeneration||closed)return "Consulta interrompida.";
             if(!prompt.StartsWith("NOVA_PROJECT_V1",StringComparison.Ordinal)){ideMessages.Add(new Message("user",prompt));ideMessages.Add(new Message("assistant",answer));}
             if(ideMessages.Count>40)ideMessages.RemoveRange(0,ideMessages.Count-40);
