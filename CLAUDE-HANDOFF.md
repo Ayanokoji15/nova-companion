@@ -75,3 +75,5 @@ Modelo oficial de arquivo corrigido para voxtral-mini-transcribe-3. Nova opção
 
 ## v0.9.39 — correções de teste de usuário
 Tema compartilhado em janelas auxiliares, histórico com datas e pesquisa, duplicação, escolha de persistência lembrada e proteção contra substituir arquivo antigo não restaurado. Navegação avançada recolhida, cabeçalho com modelo e estado, cartões de contas com verificação não generativa. Callback OAuth agora utiliza TCP exclusivamente loopback, porta mantida aberta até 10 minutos, state/PKCE preservados; OpenRouter state no callback_url. Notícias consultam fontes adicionais em paralelo, filtram dia local quando pedido hoje, mostram falha real. Build completo habilitado na branch de desenvolvimento. Teste de login real, contraste e pesquisa na rede do usuário pendente. Nenhuma alteração na main ou claude-ui-v1.
+
+Complemento: notícias gerais em português também consultam RSS direto de Agência Brasil, G1 e BBC Brasil; não misturam manchetes gerais em pesquisas específicas. Status de chave OpenRouter volta a não verificado após alteração manual. Histórico preservado pode ser restaurado diretamente da barra lateral.

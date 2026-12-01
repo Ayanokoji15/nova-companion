@@ -139,7 +139,7 @@ public partial class MainWindow {
             var old=ReadAccount<PlanProfile>("chatgpt.dpapi");
             var registration=old?.ClientId??ReadAccount<string>("chatgpt-client.dpapi");
             var host=HostId();var nonce=RandomOAuth();
-            ChatGptAccountStatus.Text="Conclua o login no navegador oficial.";SetAccountProgress(13);
+            planVerified=false;ChatGptAccountStatus.Text="Conclua o login no navegador oficial.";SetAccountProgress(13);
             var callback=await OAuthCallback((redirect,state,challenge)=>{
                 var query=new Dictionary<string,string>{{"client_id",registration??"dynamic_agent_client"},{"ext_agent_host_id",host},{"response_type","code"},{"redirect_uri",redirect},{"scope","openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"},{"resource",OaiResource},{"state",state},{"nonce",nonce},{"code_challenge_method","S256"},{"code_challenge",challenge}};
                 if(registration==null)query["agent_name_hint"]="Nova Companion";

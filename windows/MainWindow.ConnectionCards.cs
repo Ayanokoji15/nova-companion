@@ -11,7 +11,7 @@ public partial class MainWindow{
         if(!providerReady||EasyPlanState==null||RouterConnectionState==null||closed)return;
         bool plan=PlanAllowed(planProfile),router=AiConfigured(4);
         void State(TextBlock label,string text,bool ok){label.Text=text;label.SetResourceReference(TextBlock.ForegroundProperty,ok?"Nova.Fg.Success":"Nova.Fg.Secondary");}
-        State(EasyPlanState,accountLoginKind==13?"◌ Conectando… conclua no navegador":planVerified&&plan?"● Conectado • modelos verificados":plan?"◉ Conta autorizada • verificar conexão":ChatGptAccountStatus?.Text??"Não conectado",planVerified&&plan&&accountLoginKind==0);
+        State(EasyPlanState,accountLoginKind==13?"◌ Conectando… conclua no navegador":planVerified&&plan?"● Conectado • modelos verificados":plan?"◉ Conta autorizada • verificar conexão\n"+(ChatGptAccountStatus?.Text??""):ChatGptAccountStatus?.Text??"Não conectado",planVerified&&plan&&accountLoginKind==0);
         State(RouterConnectionState,accountLoginKind==4?"◌ Conectando… conclua no navegador":(routerVerified&&router?"● Conectado • chave autorizada":router?"◉ Chave salva • verificar conexão":"○ Não conectado")+(string.IsNullOrWhiteSpace(routerStateMessage)?"":"\n"+routerStateMessage),routerVerified&&router&&accountLoginKind==0);
         EasyPlanButton.Content=accountLoginKind==13?"Conectando…":plan?"✓ Usar ChatGPT":"Entrar com ChatGPT";EasyPlanButton.IsEnabled=accountLoginKind==0;
         AdvancedPlanConnect.Content=plan?"Reconectar ChatGPT":"Conectar ChatGPT";AdvancedPlanConnect.IsEnabled=accountLoginKind==0;

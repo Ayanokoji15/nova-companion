@@ -77,12 +77,12 @@ public partial class MainWindow {
         try{
             var cfg=new AiConfig(model,key);IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ProviderPath(id))!);
             var path=ProviderPath(id);var temp=path+".tmp";IO.File.WriteAllBytes(temp,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(cfg),null,DataProtectionScope.CurrentUser));IO.File.Move(temp,path,true);
-            providerConfigs[id]=cfg;approvedFreeProviders.Remove(id);if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Configuração protegida e salva neste usuário Windows.";
+            providerConfigs[id]=cfg;if(id==4){routerVerified=false;routerStateMessage="Chave atualizada. Verifique a conexão.";}approvedFreeProviders.Remove(id);if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}providerCooldown.Remove(id);RefreshAiPanel();ProviderHint.Text="Configuração protegida e salva neste usuário Windows.";
         }catch{ProviderHint.Text="Não foi possível salvar a configuração.";}
     }
     private void ForgetProvider(object sender,RoutedEventArgs e){
         if(busy||!CanEditProvider(AiIndex))return;
-        int id=AiIndex;try{IO.File.Delete(ProviderPath(id));providerConfigs.Remove(id);approvedFreeProviders.Remove(id);providerCooldown.Remove(id);if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==4){approvedFreeProviders.Remove(17);providerCooldown.Remove(17);}RefreshAiPanel();ProviderHint.Text="Credencial removida do computador.";}catch{ProviderHint.Text="Não consegui remover a credencial.";}
+        int id=AiIndex;try{IO.File.Delete(ProviderPath(id));providerConfigs.Remove(id);if(id==4){routerVerified=false;routerStateMessage="Chave removida.";}approvedFreeProviders.Remove(id);providerCooldown.Remove(id);if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==4){approvedFreeProviders.Remove(17);providerCooldown.Remove(17);}RefreshAiPanel();ProviderHint.Text="Credencial removida do computador.";}catch{ProviderHint.Text="Não consegui remover a credencial.";}
     }
     private static bool CanEditProvider(int id)=>(id>=3&&id<=10)||id is 14 or 15 or 16 or 17 or 19;
     private static bool ValidProviderModel(string model)=>Regex.IsMatch(model??"",@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$");

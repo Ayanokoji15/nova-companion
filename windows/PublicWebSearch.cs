@@ -83,14 +83,21 @@ public partial class MainWindow {
         }
         var region=lang=="pt"?"BR":"US";var locale=lang=="pt"?"pt-BR":lang;
         tasks.Add(SearchRss("Google News","https://news.google.com/rss/search?q="+escaped+"&hl="+locale+"&gl="+region+"&ceid="+region+":"+lang,newsOnly?6:3,true,timeout.Token));
-        if(newsOnly&&Regex.IsMatch(query,@"^\s*(?:(?:pesquise|busque|procure|quais s[aã]o|mostre|me mostre)\s+)?(?:as\s+)?(?:not[ií]cias|manchetes)(?:\s+(?:de\s+)?hoje|\s+atuais)?[?.!\s]*$",RegexOptions.IgnoreCase))tasks.Add(SearchRss("Google News • manchetes","https://news.google.com/rss?hl="+locale+"&gl="+region+"&ceid="+region+":"+lang,6,true,timeout.Token));
+        if(newsOnly&&Regex.IsMatch(query,@"^\s*(?:(?:pesquise|busque|procure|quais s[aã]o|mostre|me mostre)\s+)?(?:as\s+)?(?:not[ií]cias|manchetes)(?:\s+(?:de\s+)?hoje|\s+atuais)?[?.!\s]*$",RegexOptions.IgnoreCase)){
+            tasks.Add(SearchRss("Google News • manchetes","https://news.google.com/rss?hl="+locale+"&gl="+region+"&ceid="+region+":"+lang,6,true,timeout.Token));
+            if(lang=="pt"){
+                tasks.Add(SearchRss("Agência Brasil","https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml",6,true,timeout.Token));
+                tasks.Add(SearchRss("G1","https://g1.globo.com/rss/g1/",6,true,timeout.Token));
+                tasks.Add(SearchRss("BBC Brasil","https://feeds.bbci.co.uk/portuguese/rss.xml",6,true,timeout.Token));
+            }else if(lang=="en")tasks.Add(SearchRss("BBC News","https://feeds.bbci.co.uk/news/rss.xml",6,true,timeout.Token));
+        }
         var batches=await Task.WhenAll(tasks);
         if(closed||userCancel.IsCancellationRequested||WebSearch.IsChecked!=true)return "Pesquisa interrompida.";
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var hits=batches.SelectMany(b=>b.Hits).Where(h=>!newsOnly||!today||h.Date==DateTime.Now.ToString("dd/MM/yyyy")).Where(h=>seen.Add(h.Url)).Take(10).ToArray();
+        var eligible=batches.SelectMany(b=>b.Hits).Where(h=>!newsOnly||!today||h.Date==DateTime.Now.ToString("dd/MM/yyyy")).Where(h=>seen.Add(h.Url));var hits=(newsOnly?eligible.OrderByDescending(h=>DateTime.TryParseExact(h.Date,"dd/MM/yyyy",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var date)?date:DateTime.MinValue):eligible).Take(10).ToArray();
         var notes=string.Join("; ",batches.Select(b=>b.Provider+": "+(b.Error??(b.Hits.Count==0?"sem resultados":b.Hits.Count+" resultados"))));
         var browser=WebIntentRules.GoogleSearch(query);
-        if(hits.Length==0)return "Não consegui obter resultados das fontes públicas. "+notes+". Você pode continuar no Google:\n"+browser;
+        if(hits.Length==0)return (newsOnly&&today?"Não encontrei manchetes verificáveis publicadas hoje. ":"Não consegui obter resultados das fontes públicas. ")+notes+". Você pode continuar no Google:\n"+browser;
         var lines=hits.Select((h,i)=>"**"+(i+1)+". "+h.Title+"**\n"+(h.Snippet.Length>0?h.Snippet+"\n":"")+"Fonte: "+h.Source+(h.Date!=null?" · "+h.Date:"")+"\n"+h.Url);
         return "Encontrei "+hits.Length+" referências públicas. São trechos ou manchetes, não páginas completas.\n\n"+string.Join("\n\n",lines)+"\n\nFontes consultadas: "+notes+".\nPesquisa completa no navegador:\n"+browser;
         }finally{if(ReferenceEquals(activePublicSearch,userCancel))activePublicSearch=null;}
