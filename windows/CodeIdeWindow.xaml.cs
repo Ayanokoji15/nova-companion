@@ -75,11 +75,45 @@ public partial class CodeIdeWindow:UserControl {
         if(working||!DiscardDirty())return;
         var picker=new Microsoft.Win32.OpenFolderDialog{Title="Abra uma pasta específica do projeto"};
         if(picker.ShowDialog(HostWindow)!=true)return;
+        try{await OpenProjectRoot(picker.FolderName);}catch(Exception ex){IdeStatus.Text=ex.Message;}
+    }
+    private async Task OpenProjectRoot(string folder){
+        string selected=IO.Path.GetFullPath(folder);
+        var drive=new IO.DriveInfo(IO.Path.GetPathRoot(selected)!);
+        if(!IO.Directory.Exists(selected)||drive.DriveType!=IO.DriveType.Fixed||IO.Path.TrimEndingDirectorySeparator(selected)==IO.Path.TrimEndingDirectorySeparator(drive.RootDirectory.FullName)||hasLink(selected))throw new InvalidOperationException("Escolha uma pasta local, não a raiz ou um link.");
+        root=selected;lastStagedBatch=null;ClearProjectProposal();open.Clear();Editors.Items.Clear();WelcomePane.Visibility=Visibility.Visible;Breadcrumb.Text="Abra um arquivo no explorador";CursorStatus.Text="UTF-8";files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
+    }
+    private void CodeFileDragOver(object sender,DragEventArgs e){
+        if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;
+        e.Effects=working||assistantBusy()?DragDropEffects.None:DragDropEffects.Copy;e.Handled=true;
+    }
+    private async void CodeFileDrop(object sender,DragEventArgs e){
+        if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;e.Handled=true;
+        if(working||assistantBusy()){IdeStatus.Text="Finalize a operação atual antes de abrir arquivos.";return;}
+        if(e.Data.GetData(DataFormats.FileDrop) is not string[] paths||paths.Length==0)return;
         try{
-            string selected=IO.Path.GetFullPath(picker.FolderName);
-            var drive=new IO.DriveInfo(IO.Path.GetPathRoot(selected)!);
-            if(drive.DriveType!=IO.DriveType.Fixed||IO.Path.TrimEndingDirectorySeparator(selected)==IO.Path.TrimEndingDirectorySeparator(drive.RootDirectory.FullName)||hasLink(selected))throw new InvalidOperationException("Escolha uma pasta local, não a raiz ou um link.");
-            root=selected;lastStagedBatch=null;ClearProjectProposal();open.Clear();Editors.Items.Clear();WelcomePane.Visibility=Visibility.Visible;Breadcrumb.Text="Abra um arquivo no explorador";CursorStatus.Text="UTF-8";files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
+            if(paths.Length>12)throw new InvalidOperationException("Arraste até 12 arquivos de código ou uma pasta de projeto.");
+            if(paths.Length==1&&IO.Directory.Exists(paths[0])){
+                if(MessageBox.Show(HostWindow,"Abrir e indexar localmente a pasta selecionada? Nenhum arquivo será enviado à IA.","NOVA Code • projeto",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes||!DiscardDirty())return;
+                await OpenProjectRoot(paths[0]);return;
+            }
+            if(paths.Any(p=>!IO.File.Exists(p)))throw new InvalidOperationException("Arraste somente arquivos locais ou uma pasta por vez.");
+            var full=paths.Select(p=>IO.Path.GetFullPath(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            foreach(var p in full){var info=new IO.FileInfo(p);if(new IO.DriveInfo(IO.Path.GetPathRoot(p)!).DriveType!=IO.DriveType.Fixed||hasLink(info.DirectoryName!)||(info.Attributes&IO.FileAttributes.ReparsePoint)!=0||!allowed(p)||info.Length>128000)throw new InvalidOperationException("Arquivo bloqueado, não textual ou maior que 128 KB. Use apenas arquivos de código locais e sem links.");}
+            bool Inside(string folder,string file)=>file.StartsWith(IO.Path.TrimEndingDirectorySeparator(folder)+IO.Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+            if(root==null||!full.All(p=>Inside(root,p))){
+                var parent=IO.Path.GetDirectoryName(full[0])!;
+                if(!full.All(p=>Inside(parent,p)))throw new InvalidOperationException("Abra a pasta comum do projeto primeiro e arraste os arquivos que pertencem a ela.");
+                if(MessageBox.Show(HostWindow,"Abrir e indexar a pasta "+parent+"? Os arquivos não serão copiados nem enviados à IA.","NOVA Code • projeto",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes||!DiscardDirty())return;
+                await OpenProjectRoot(parent);
+            }
+            if(root==null)return;
+            var relative=full.Select(p=>IO.Path.GetRelativePath(root,p)).ToArray();
+            foreach(var file in relative)Resolve(file);
+            await Index();
+            int loaded=0;
+            foreach(var file in relative){try{LoadFile(file);loaded++;}catch(Exception ex){Log(file+": "+ex.Message);}}
+            IdeStatus.Text=loaded+" de "+relative.Length+" arquivos abertos no editor. Use Trabalhar no projeto para revisar o contexto.";
         }catch(Exception ex){IdeStatus.Text=ex.Message;}
     }
     private async Task Index(){if(root==null||working)return;working=true;try{var r=root;var result=await Task.Run(()=>scan(r));files=result.Files;PopulateTree();IdeStatus.Text=files.Length+" arquivos"+(result.Limited?" • listagem parcial":"");}catch{IdeStatus.Text="Falha ao listar arquivos.";}finally{working=false;}}
