@@ -54,7 +54,7 @@ public partial class MainWindow : Window
     }
     private void UpdateVoiceSessionUi(){
         if(VoiceSessionButton==null||VoiceSessionPanel==null)return;
-        bool active=conversation||localFreeTalk||localLoading;
+        bool active=conversation||localFreeTalk||(localLoading&&!localDictation);
         VoiceSessionButton.Content=active?"Parar voz":"Conversar por voz";
         VoiceSessionPanel.Visibility=active?Visibility.Visible:Visibility.Collapsed;
         if(active)voiceUiTimer.Start();else{voiceUiTimer.Stop();if(VoiceMicLevel!=null)VoiceMicLevel.Value=0;}
@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         if(testCapture!=null)StopMicTest();
         if(!resume){voxtralSession=false;voxtralRealtimeSession=false;}
         if(Online.IsChecked!=true||(voxtralSession?!VoxtralAvailable:string.IsNullOrWhiteSpace(ApiKey.Password))){conversation=false;UpdateVoiceSessionUi();MessageBox.Show("Ative a IA online e configure a chave do serviço de transcrição escolhido.");return;}
-        if(!resume){if(MessageBox.Show("Gravar até 120 segundos por turno e enviar áudio à Groq, inclusive antes da ativação por nome se habilitada? Se conversa contínua estiver marcada, o microfone será reativado após cada resposta até você encerrar.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;conversation=HandsFree.IsChecked==true;wakePending=conversation&&WakeOnly.IsChecked==true;wakeWord=string.IsNullOrWhiteSpace(WakeName.Text)?"Nova":WakeName.Text.Trim();}
+        if(!resume){if(MessageBox.Show("Gravar até 120 segundos e enviar áudio à Groq apenas para transcrever? O texto ficará no campo de mensagem e não será enviado à IA automaticamente.","NOVA • autorização de ditado",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;conversation=false;wakePending=false;}
         voxtralCapture=voxtralSession;audioKey=voxtralCapture?VoxtralConfig().Key:ApiKey.Password.Trim();audioLanguage=LanguageCode;discardAudio=false;finishing=false;heardSpeech=false;consecutiveVoiceFrames=0;noiseFloor=90;startedAt=lastSound=Environment.TickCount64;audioGeneration++;
         try{
             activePrompt=null;awaitingSpeech=false;speech?.SpeakAsyncCancelAll();
@@ -119,7 +119,7 @@ public partial class MainWindow : Window
             }
             if(closed||discardAudio||generation!=audioGeneration)return;
             if(string.IsNullOrWhiteSpace(result)){Status.Text="Não entendi a fala. Pode repetir?";if(conversation){busy=false;submitted=true;resumeTimer.Start();}return;}
-            if(NormalizeWake(result).TrimEnd('.','!','?') is "encerrar voz" or "parar conversa"){EndConversation(this,new RoutedEventArgs());return;}
+            if(conversation&&(NormalizeWake(result).TrimEnd('.','!','?') is "encerrar voz" or "parar conversa")){EndConversation(this,new RoutedEventArgs());return;}
             if(wakePending){
                 var match=System.Text.RegularExpressions.Regex.Match(result,@"^\s*(?:ei[ ,]+|olá[ ,]+)?"+System.Text.RegularExpressions.Regex.Escape(wakeWord)+@"(?=$|[\s,.!?;:])",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 if(!match.Success){busy=false;submitted=true;resumeTimer.Start();return;}
@@ -132,7 +132,7 @@ public partial class MainWindow : Window
                 }
                 result=remainder;
             }
-            ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();Status.Text="Revise a transcrição e envie";if(AutoSendVoice.IsChecked==true||conversation){busy=false;submitted=true;Submit();}
+            if(conversation){ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();busy=false;submitted=true;Submit();}else{AppendDictation(result);Status.Text="Ditado inserido. Revise e envie quando quiser.";}
         }catch(OperationCanceledException){if(!closed&&generation==audioGeneration)Status.Text="Transcrição cancelada ou tempo limite.";}catch{if(!closed)Status.Text="Falha na transcrição • use o modo local ou texto";}finally{if(ReferenceEquals(transcriptionCancel,transcribe))transcriptionCancel=null;if(!submitted){busy=false;if(conversation&&!closed&&(voiceMicMuted||generation!=audioGeneration&&discardAudio)){if(!voiceMicMuted)resumeTimer.Start();}else if(resumeVoiceAfterCancel&&generation==audioGeneration&&conversation&&!closed){resumeVoiceAfterCancel=false;resumeTimer.Start();}else conversation=false;}resumeVoiceAfterCancel=false;if(!closed)UpdateVoiceSessionUi();Array.Clear(bytes);}
     }
     private static readonly string PreferencesPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","settings-v051.json");
@@ -150,7 +150,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         resumeTimer.Tick+=(_,_)=>ResumeConversation();
-        recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>(VoiceSilence.SelectedIndex==0?1000:VoiceSilence.SelectedIndex==1?1600:2500)&&(conversation||AutoSendVoice.IsChecked==true))StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>60000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
+        recordTimer.Tick+=(_,_)=>StopRecording();silenceTimer.Tick+=(_,_)=>{var now=Environment.TickCount64;if(System.Threading.Volatile.Read(ref heardSpeech)&&now-System.Threading.Interlocked.Read(ref lastSound)>(VoiceSilence.SelectedIndex==0?1000:VoiceSilence.SelectedIndex==1?1600:2500) )StopRecording();else if(!System.Threading.Volatile.Read(ref heardSpeech)&&now-startedAt>60000&&conversation){discardAudio=true;conversation=false;StopRecording();}};
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;UpdateConnectionStatus();if(conversation)resumeTimer.Start();})); } catch { }
         mouthTimer.Tick+=(_,_)=>{};
         try{if(System.IO.File.Exists(KeyPath)){var bytes=NovaProtectedStorage.Read(KeyPath,NovaSecurityRules.CredentialLimit);try{ApiKey.Password=Encoding.UTF8.GetString(bytes);}finally{Array.Clear(bytes);}}}catch{Status.Text="Chave salva indisponível";}
@@ -170,20 +170,24 @@ public partial class MainWindow : Window
     private string LanguageCode => (Language.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()??"pt-BR";
     private string SpeechLanguage => LanguageCode=="auto"?CultureInfo.CurrentUICulture.Name:LanguageCode;
     private string Effort => (Intelligence.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag?.ToString()??"medium";
-    private void Listen(object sender,RoutedEventArgs e){StopLocalWake();StopVoiceEngine();
-        if(testCapture!=null)StopMicTest();
+    private async void Listen(object sender,RoutedEventArgs e){
+        if(localDictation){FinishLocalDictation();return;}
+        if(conversation||localFreeTalk||localLoading){MessageBox.Show(this,"Encerre a conversa por voz antes de iniciar o ditado.","NOVA • ditado");return;}
         if(busy)return;
         if(recorder!=null){StopRecording();return;}
-        if(!listening&&CloudSpeech.IsChecked==true){StartWhisper();return;}
+        StopLocalWake();StopVoiceEngine();if(testCapture!=null)StopMicTest();
+        if(!listening&&HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){await StartLocalWakeCore(false,true,true);return;}
+        if(!listening&&CloudSpeech.IsChecked==true&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){StartWhisper();return;}
         try{
             if(listening){recognizer?.RecognizeAsyncCancel();return;}
             if(recognizer!=null&&recognizer.RecognizerInfo.Culture.TwoLetterISOLanguageName!=CultureInfo.GetCultureInfo(SpeechLanguage).TwoLetterISOLanguageName){recognizer.Dispose();recognizer=null;} if(recognizer==null){var culture=CultureInfo.GetCultureInfo(SpeechLanguage);var info=SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.Name==culture.Name)??SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);if(info==null){ShowDictationHelp();return;}
             recognizer=new SpeechRecognitionEngine(info);recognizer.LoadGrammar(new DictationGrammar());recognizer.SetInputToDefaultAudioDevice();
-            recognizer.SpeechRecognized+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed&&ev.Result.Confidence>=0.45)Input.Text=ev.Result.Text;}));
+            recognizer.SpeechRecognized+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed&&listening&&ev.Result.Confidence>=0.45)AppendDictation(ev.Result.Text);}));
             recognizer.RecognizeCompleted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{listening=false;Mic.Content="Microfone";if(!closed)Status.Text="Revise a transcrição e envie";}));}
             speech?.SpeakAsyncCancelAll();listening=true;Mic.Content=T("Parar");Status.Text="Ouvindo...";recognizer.RecognizeAsync(RecognizeMode.Single);
         }catch{listening=false;Mic.Content="Microfone";ShowDictationHelp();}
     }
+    private void AppendDictation(string text){if(closed||string.IsNullOrWhiteSpace(text))return;Input.Text+=(Input.Text.Length>0&&!char.IsWhiteSpace(Input.Text[^1])?" ":"")+text.Trim();Input.CaretIndex=Input.Text.Length;Input.Focus();}
     private void ShowDictationHelp(){Status.Text="Microfone local indisponível";ShowChat(this,new RoutedEventArgs());Input.Focus();MessageBox.Show("O Windows não oferece reconhecimento local para "+SpeechLanguage+". Para ditar, selecione o campo de mensagem e pressione Windows + H. O ditado do Windows pode usar internet. Para instalar idiomas, acesse Configurações > Voz > Idiomas do Windows.","Nova • ajuda de voz",MessageBoxButton.OK,MessageBoxImage.Information);Input.Focus();}
     private void SpeechSettings(object sender,RoutedEventArgs e){try{Process.Start(new ProcessStartInfo("ms-settings:regionlanguage"){UseShellExecute=true});}catch{MessageBox.Show("Abra Configurações do Windows > Hora e idioma > Idioma e região.");}}
     private void StopVoice(object sender,RoutedEventArgs e){StopVoiceEngine();try{speech?.SpeakAsyncCancelAll();}catch{}mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;}
