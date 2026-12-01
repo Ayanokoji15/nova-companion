@@ -63,3 +63,7 @@ Nenhum novo nesta etapa (só UI). Contratos para Nova Code (diff antes/depois, a
 
 ## Continuação ChatGPT (branch chatgpt-backend-v1)
 Base sincronizada: fb14e692, CI do Claude aprovado. Mudo na conversa Whisper: descarta áudio pendente, cancela transcrição em andamento e bloqueia reinício até reativar; o áudio já enviado não pode ser recuperado. Reconhecimento local continua com gate. Medidor Whisper já calculava RMS no código existente. Interrupção por microfone fica bloqueada durante mudo. Timer da tela de voz encerrado com janela. Nova Code: diff real de linhas com limites de complexidade, visão de mudanças e arquivos integrais, botão de descartar proposta; aplicar ainda prepara abas, não salva. Testes unitários adicionados; execução Windows pendente. Sem mudança na main ou na branch do Claude.
+
+
+### Voxtral 3 (ChatGPT)
+Integração opcional com endpoints oficiais Mistral de transcrição de arquivo por turno e síntese WAV, voz Gabriela em português por padrão. Chave separada DPAPI, consentimento específico para áudio e texto, 20 chamadas por sessão compartilhadas e sem fallback online. Não é streaming realtime; testes de API real precisam de chave e autorização. Vosk/Whisper/Piper preservados.

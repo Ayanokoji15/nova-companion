@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private NAudio.Wave.WaveFileWriter? audioWriter;
     private readonly System.Windows.Threading.DispatcherTimer recordTimer=new(){Interval=TimeSpan.FromSeconds(120)};
     private string audioKey="";
+    private bool voxtralSession,voxtralCapture;
     private string audioLanguage="auto";
     private bool discardAudio;
     private bool conversation;
@@ -36,17 +37,18 @@ public partial class MainWindow : Window
     private long startedAt;
     private bool finishing;
     private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
-    private void EndConversation(object sender,RoutedEventArgs e){voiceMicMuted=false;resumeVoiceAfterCancel=false;bool voiceActive=conversation||localFreeTalk||localLoading;if(voiceActive&&busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();}audioGeneration++;transcriptionCancel?.Cancel();StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";UpdateVoiceSessionUi();}
+    private void EndConversation(object sender,RoutedEventArgs e){voxtralSession=false;voiceMicMuted=false;resumeVoiceAfterCancel=false;bool voiceActive=conversation||localFreeTalk||localLoading;if(voiceActive&&busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();}audioGeneration++;transcriptionCancel?.Cancel();StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";UpdateVoiceSessionUi();}
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;UpdateVoiceSessionUi();return;}if(voiceMicMuted)return;if(busy||listening||awaitingSpeech||recorder!=null){resumeTimer.Start();return;}StartWhisper(true);}
     private async void BeginContinuous(object sender,RoutedEventArgs e){
         if(conversation||localFreeTalk||localLoading){EndConversation(sender,e);return;}
         if(busy||listening||closed)return;
         bool local=HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase);
         bool online=Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password);
-        if(!local&&!online){MessageBox.Show(this,"Use o pacote Windows COMPLETO com Vosk para conversar em português sem chave, ou conecte uma chave Groq para reconhecimento online.","Nova • preparar voz",MessageBoxButton.OK,MessageBoxImage.Information);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;return;}
+        if(!local&&!online&&!VoxtralAvailable){MessageBox.Show(this,"Use o pacote Windows COMPLETO com Vosk para conversar em português sem chave, ou conecte uma chave Groq para reconhecimento online.","Nova • preparar voz",MessageBoxButton.OK,MessageBoxImage.Information);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;return;}
         var mode=ChooseVoiceMode(local,online);
         if(mode==0){await StartLocalWakeCore(true,true);return;}
-        if(mode!=1)return;
+        if(mode!=1&&mode!=2)return;
+        voxtralSession=mode==2;
         HandsFree.IsChecked=true;CloudSpeech.IsChecked=true;AutoSendVoice.IsChecked=true;Voice.IsChecked=true;conversation=true;wakePending=false;UpdateVoiceSessionUi();StartWhisper(true);
     }
     private void UpdateVoiceSessionUi(){
@@ -59,9 +61,10 @@ public partial class MainWindow : Window
 
     private void StartWhisper(bool resume=false){if(voiceMicMuted&&conversation)return;StopLocalWake();StopVoiceEngine();
         if(testCapture!=null)StopMicTest();
-        if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(ApiKey.Password)){conversation=false;UpdateVoiceSessionUi();MessageBox.Show("Ative a IA online e informe a chave Groq para usar Whisper.");return;}
+        if(!resume)voxtralSession=false;
+        if(Online.IsChecked!=true||(voxtralSession?!VoxtralAvailable:string.IsNullOrWhiteSpace(ApiKey.Password))){conversation=false;UpdateVoiceSessionUi();MessageBox.Show("Ative a IA online e configure a chave do serviço de transcrição escolhido.");return;}
         if(!resume){if(MessageBox.Show("Gravar até 120 segundos por turno e enviar áudio à Groq, inclusive antes da ativação por nome se habilitada? Se conversa contínua estiver marcada, o microfone será reativado após cada resposta até você encerrar.","Nova • autorização de áudio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;conversation=HandsFree.IsChecked==true;wakePending=conversation&&WakeOnly.IsChecked==true;wakeWord=string.IsNullOrWhiteSpace(WakeName.Text)?"Nova":WakeName.Text.Trim();}
-        audioKey=ApiKey.Password.Trim();audioLanguage=LanguageCode;discardAudio=false;finishing=false;heardSpeech=false;consecutiveVoiceFrames=0;noiseFloor=90;startedAt=lastSound=Environment.TickCount64;audioGeneration++;
+        voxtralCapture=voxtralSession;audioKey=voxtralCapture?VoxtralConfig().Key:ApiKey.Password.Trim();audioLanguage=LanguageCode;discardAudio=false;finishing=false;heardSpeech=false;consecutiveVoiceFrames=0;noiseFloor=90;startedAt=lastSound=Environment.TickCount64;audioGeneration++;
         try{
             activePrompt=null;awaitingSpeech=false;speech?.SpeakAsyncCancelAll();
             audioStream=new System.IO.MemoryStream();
@@ -84,21 +87,22 @@ public partial class MainWindow : Window
     private void CleanupAudio(){silenceTimer.Stop();recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content=T("Microfone");}
     private async Task FinishWhisper(Exception? error){
         if(recorder==null)return;
-        recordTimer.Stop();byte[] bytes=Array.Empty<byte>();var key=audioKey;var lang=audioLanguage;var cancel=discardAudio||closed||error!=null;
+        recordTimer.Stop();byte[] bytes=Array.Empty<byte>();var key=audioKey;var lang=audioLanguage;bool voxtral=voxtralCapture;var cancel=discardAudio||closed||error!=null;
         try{audioWriter?.Dispose();audioWriter=null;if(audioStream!=null)bytes=audioStream.ToArray();}catch{cancel=true;}
         CleanupAudio();if(closed){Array.Clear(bytes);return;}if(conversation&&cancel&&discardAudio){Array.Clear(bytes);if(!voiceMicMuted)resumeTimer.Start();else Status.Text="Microfone silenciado";UpdateVoiceSessionUi();return;}if(cancel||bytes.Length<3200||!heardSpeech){Array.Clear(bytes);conversation=false;wakePending=false;Status.Text="Gravação cancelada ou sem fala";UpdateVoiceSessionUi();return;}
         if(Online.IsChecked!=true||CloudSpeech.IsChecked!=true){Array.Clear(bytes);conversation=false;Status.Text="Envio de áudio cancelado";UpdateVoiceSessionUi();return;}
         busy=true;bool submitted=false;int generation=audioGeneration;using var transcribe=new CancellationTokenSource(TimeSpan.FromSeconds(45));transcriptionCancel=transcribe;Status.Text="Transcrevendo sua fala...";
         try{
-            using var req=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post,"https://api.groq.com/openai/v1/audio/transcriptions");
+            if(voxtral&&!ReserveVoxtralRequest()){Status.Text="Limite de chamadas Voxtral atingido.";return;}
+            using var req=new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post,voxtral?VoxtralRules.TranscriptionEndpoint:"https://api.groq.com/openai/v1/audio/transcriptions");
             req.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
             using var form=new System.Net.Http.MultipartFormDataContent();
             var file=new System.Net.Http.ByteArrayContent(bytes);file.Headers.ContentType=new System.Net.Http.Headers.MediaTypeHeaderValue("audio/wav");
-            form.Add(file,"file","nova.wav");form.Add(new System.Net.Http.StringContent("whisper-large-v3-turbo"),"model");form.Add(new System.Net.Http.StringContent("json"),"response_format");
+            form.Add(file,"file","nova.wav");form.Add(new System.Net.Http.StringContent(voxtral?VoxtralRules.TranscriptionModel:"whisper-large-v3-turbo"),"model");if(!voxtral)form.Add(new System.Net.Http.StringContent("json"),"response_format");
             if(lang!="auto")form.Add(new System.Net.Http.StringContent(lang.Split('-')[0]),"language");
-            req.Content=form;using var res=await http.SendAsync(req,transcribe.Token);if(closed||generation!=audioGeneration)return;
+            req.Content=form;using var res=await (voxtral?voxtralHttp:http).SendAsync(req,transcribe.Token);if(closed||generation!=audioGeneration)return;
             if((int)res.StatusCode==429){Status.Text="Limite da API atingido • use texto ou modo local";return;}
-            if(!res.IsSuccessStatusCode){Status.Text="Whisper indisponível • HTTP "+(int)res.StatusCode;return;}
+            if(!res.IsSuccessStatusCode){Status.Text=(voxtral?"Voxtral":"Whisper")+" indisponível • HTTP "+(int)res.StatusCode;return;}
             using var json=System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
             var result=json.RootElement.GetProperty("text").GetString()?.Trim();if(closed||discardAudio||generation!=audioGeneration)return;
             if(string.IsNullOrWhiteSpace(result)){Status.Text="Não entendi a fala. Pode repetir?";if(conversation){busy=false;submitted=true;resumeTimer.Start();}return;}

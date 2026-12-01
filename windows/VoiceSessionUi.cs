@@ -27,7 +27,7 @@ public partial class MainWindow {
         if(n>0)Interlocked.Exchange(ref voiceLevel,(int)Math.Min(100,Math.Sqrt(sum/n)/150));
     }
     private int ChooseVoiceMode(bool local,bool online){
-        var w=new Window{Owner=this,Title="Conversar com a Nova",Width=560,Height=410,MinHeight=360,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+        var w=new Window{Owner=this,Title="Conversar com a Nova",Width=580,Height=550,MinHeight=360,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
         var panel=new StackPanel{Margin=new Thickness(20)};
         panel.Children.Add(new TextBlock{Text="Como quer conversar?",FontSize=24,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,12)});
         TextBlock Note(string text)=>new(){Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)};
@@ -41,10 +41,13 @@ public partial class MainWindow {
             mode=1;w.DialogResult=true;
         };
         panel.Children.Add(cloud);panel.Children.Add(Note("Opção multilíngue. Requer internet e cota da API Groq."));
+        var mistral=new Button{Content="Voxtral 3 • reconhecimento online",IsEnabled=VoxtralAvailable,Padding=new Thickness(10)};
+        mistral.Click+=(_,_)=>{if(!AuthorizeVoxtral("Enviar áudio de cada turno à Mistral para transcrição",w))return;mode=2;w.DialogResult=true;};
+        panel.Children.Add(mistral);panel.Children.Add(Note("Alternativa por turno, não streaming ao vivo. Requer chave Mistral e pode gerar cobrança."));
         var neural=IO.File.Exists(IO.Path.Combine(VoicePack,"piper","piper.exe"))&&IO.File.Exists(IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx"));
         if(neural&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
             var prefer=new CheckBox{Content="Usar voz neural Piper",IsChecked=true,Foreground=Foreground,Margin=new Thickness(0,6,0,0)};panel.Children.Add(prefer);
-            w.Closed+=(_,_)=>{if(mode>=0)VoiceEngineChoice.SelectedIndex=prefer.IsChecked==true?1:0;};
+            w.Closed+=(_,_)=>{if(mode>=0&&VoiceEngineChoice.SelectedIndex!=2)VoiceEngineChoice.SelectedIndex=prefer.IsChecked==true?1:0;};
         }
         w.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         return w.ShowDialog()==true?mode:-1;

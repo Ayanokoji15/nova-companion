@@ -142,6 +142,10 @@ Equal("diff unchanged",CodeDiffRules.Compare("a\r\nb","a\nb").Added.ToString(),"
 Equal("diff create",CodeDiffRules.Compare("","one\ntwo").Added.ToString(),"2");
 Equal("diff repeated lines",CodeDiffRules.Compare("a\na\nb","a\nb\na").Removed.ToString(),"1");
 Equal("diff bounded",CodeDiffRules.Compare(string.Join("\n",Enumerable.Repeat("a",1100)),string.Join("\n",Enumerable.Repeat("b",1100))).Simplified.ToString(),"True");
+Equal("Voxtral limit",VoxtralRules.CanCall(20,true).ToString(),"False");
+Equal("Voxtral consent",VoxtralRules.CanCall(0,false).ToString(),"False");
+Equal("Voxtral valid voice",VoxtralRules.VoiceId("voice_480").ToString(),"True");
+Equal("Voxtral invalid voice",VoxtralRules.VoiceId("voice\n480").ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 
