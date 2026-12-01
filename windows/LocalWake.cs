@@ -11,7 +11,7 @@ public partial class MainWindow {
     private readonly object localLock=new();
     private readonly System.Windows.Threading.DispatcherTimer localGateTimer=new(){Interval=TimeSpan.FromMilliseconds(80)};
     private int localMode,previousLocalMode;
-    private bool localLoading,localAwake;
+    private bool localLoading,localAwake,localFreeTalk;
     private long localDeadline;
     private int localGeneration,localPending;
     private void InitLocalWake(){localGateTimer.Tick+=(_,_)=>UpdateLocalGate();}
@@ -19,20 +19,22 @@ public partial class MainWindow {
         if(localWakeCapture==null)return;
         int mode=listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):busy||Environment.TickCount64-voiceEnded<650?0:1;
         System.Threading.Volatile.Write(ref localMode,mode);
-        if(localAwake&&Environment.TickCount64>localDeadline){localAwake=false;LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;}
+        if(localAwake&&Environment.TickCount64>localDeadline){localAwake=false;LocalWakeStatus.Text=localFreeTalk?"Conversa local • ouvindo":"Escuta local • aguardando "+AssistantName;}
     }
-    private async void StartLocalWake(object sender,RoutedEventArgs e){
-        if(localWakeCapture!=null){StopLocalWake();return;}
+    private async void StartLocalWake(object sender,RoutedEventArgs e)=>await StartLocalWakeCore(false);
+    private async Task StartLocalWakeCore(bool freeTalk){
+        if(localWakeCapture!=null){StopLocalWake();if(!freeTalk)return;}
         if(localLoading||closed||busy||listening||conversation||testCapture!=null)return;
         var path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
         if(!System.IO.Directory.Exists(path)){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";Status.Text="Pacote Vosk ausente";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){LocalWakeStatus.Text="Reconhecimento local inicial disponível em português.";return;}
-        if(MessageBox.Show("Ativar escuta local contínua do microfone? O reconhecimento Vosk não envia áudio à internet. Apenas comandos reconhecidos podem ser encaminhados à IA se ela estiver ativada. Pare pela opção Encerrar voz ou Desativar escuta local.","Nova • escuta local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        localLoading=true;int generation=++localGeneration;LocalWakeStatus.Text="Carregando modelo local...";
+        if(MessageBox.Show(freeTalk?"Iniciar conversa contínua local? O Vosk não envia áudio à internet. O texto reconhecido pode ser encaminhado à IA escolhida. O microfone volta a ouvir após a resposta; use Parar voz para encerrar.":"Ativar escuta local contínua do microfone? O reconhecimento Vosk não envia áudio à internet. Apenas comandos reconhecidos podem ser encaminhados à IA se ela estiver ativada. Pare pela opção Encerrar voz ou Desativar escuta local.","Nova • escuta local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(freeTalk)Voice.IsChecked=true;
+        localLoading=true;UpdateVoiceSessionUi();int generation=++localGeneration;LocalWakeStatus.Text="Carregando modelo local...";
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
             if(closed||generation!=localGeneration||busy||listening||conversation||testCapture!=null){model.Dispose();if(!closed&&generation==localGeneration)LocalWakeStatus.Text="O microfone ficou ocupado. Tente novamente.";return;}
-            localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f);localAwake=false;previousLocalMode=0;localPending=0;
+            localFreeTalk=freeTalk;localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f);localAwake=false;previousLocalMode=0;localPending=0;
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=100};localWakeCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
                 string? result=null;int mode=System.Threading.Volatile.Read(ref localMode);
@@ -52,9 +54,9 @@ public partial class MainWindow {
                 }catch{Dispatcher.BeginInvoke(new Action(()=>{if(generation==localGeneration){StopLocalWake();LocalWakeStatus.Text="Falha no reconhecimento local.";}}));}
             };
             capture.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(localWakeCapture,capture)){StopLocalWake();LocalWakeStatus.Text="Microfone local interrompido.";}}));
-            capture.StartRecording();LocalWakeButton.Content="Desativar escuta local";LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;LocalWakeIndicator.Visibility=Visibility.Visible;UpdateLocalGate();localGateTimer.Start();
+            capture.StartRecording();LocalWakeButton.Content="Desativar escuta local";LocalWakeStatus.Text=freeTalk?"Conversa local • ouvindo":"Escuta local • aguardando "+AssistantName;LocalWakeIndicator.Visibility=Visibility.Visible;UpdateLocalGate();localGateTimer.Start();
         }catch{StopLocalWake();if(!closed)LocalWakeStatus.Text="Não foi possível iniciar Vosk. Verifique pacote, DLLs e microfone.";}
-        finally{localLoading=false;}
+        finally{localLoading=false;UpdateVoiceSessionUi();}
     }
     private static string NormalizeWake(string text)=>string.Concat(text.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).ToLowerInvariant().Trim();
     private void HandleLocalSpeech(string result,int mode){
@@ -63,7 +65,7 @@ public partial class MainWindow {
         if(mode==2){if(awaitingSpeech&&HeadsetInterrupt.IsChecked==true&&IsStopWord(normalized)){InterruptVoice(this,new RoutedEventArgs());localAwake=true;localDeadline=Environment.TickCount64+15000;LocalWakeStatus.Text="Escuta local • pode falar";}return;}
         if(busy||awaitingSpeech||Environment.TickCount64-voiceEnded<650)return;
         var name=NormalizeWake(AssistantName);
-        if(!localAwake){
+        if(!localAwake&&!localFreeTalk){
             var match=Regex.Match(normalized,@"^(?:ei\s+|ola\s+)?"+Regex.Escape(name)+@"(?:\s+|$)");
             if(!match.Success)return;
             // Vosk emits unpunctuated text. Keep the original text for the command when possible.
@@ -71,15 +73,15 @@ public partial class MainWindow {
             if(string.IsNullOrWhiteSpace(result)){localAwake=true;localDeadline=Environment.TickCount64+20000;LocalWakeStatus.Text="Escuta local • pode falar";Add(AssistantName,"Sim, pode falar.");_=SpeakVoice("Sim, pode falar.");return;}
         }
         localAwake=false;LocalWakeStatus.Text="Escuta local • aguardando "+AssistantName;
-        if(NormalizeWake(result)=="encerrar voz"){StopLocalWake();return;}
+        if(NormalizeWake(result).TrimEnd('.','!','?') is "encerrar voz" or "parar conversa"){EndConversation(this,new RoutedEventArgs());return;}
         ShowChat(this,new RoutedEventArgs());Input.Text=result;discardAudio=false;Submit();
     }
     private void StopLocalWake(){
-        localGeneration++;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);localAwake=false;
+        localGeneration++;localFreeTalk=false;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);localAwake=false;
         WaveInEvent? capture;lock(localLock){capture=localWakeCapture;localWakeCapture=null;try{localRecognizer?.Dispose();}catch{}localRecognizer=null;try{localStopRecognizer?.Dispose();}catch{}localStopRecognizer=null;try{localModel?.Dispose();}catch{}localModel=null;}
         try{capture?.StopRecording();}catch{}try{capture?.Dispose();}catch{}
         if(LocalWakeButton!=null)LocalWakeButton.Content="Iniciar escuta local";
         if(LocalWakeStatus!=null)LocalWakeStatus.Text="Escuta local desativada.";
-        if(LocalWakeIndicator!=null)LocalWakeIndicator.Visibility=Visibility.Collapsed;
+        if(LocalWakeIndicator!=null)LocalWakeIndicator.Visibility=Visibility.Collapsed;UpdateVoiceSessionUi();
     }
 }

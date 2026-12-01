@@ -33,20 +33,20 @@ public partial class MainWindow {
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
     private async Task SpeakVoice(string text,bool proactive=false,bool force=false){
         if(closed||(!force&&Voice.IsChecked!=true))return;
-        text=SpokenText(text);if(text.Length>1800)text=text[..1800]+"... A resposta completa está no chat.";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
+        text=SpokenText(text);if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"... A resposta completa está no chat.";if(text.Length>1800)text=text[..1800]+"... A resposta completa está no chat.";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
         awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
         var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var selected=VoiceChoice.SelectedItem as string;
         var rate=(int)VoiceRate.Value;var volume=(float)(VoiceVolume.Value/100);var output=(AudioOutput.SelectedItem as OutputDevice)?.Number??-1;
         var style=VoiceStyle.SelectedIndex;var pack=VoicePack;
         try{
-            await StartVoiceInterrupt();if(cts.IsCancellationRequested||generation!=voiceGeneration||closed)return;
+            _=StartVoiceInterrupt();if(cts.IsCancellationRequested||generation!=voiceGeneration||closed)return;
             byte[] wav;
             if(neural&&culture.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
                 try{await PlayPiper(text,pack,rate,style,output,volume,generation,cts.Token);return;}
                 catch(OperationCanceledException){throw;}
                 catch(PartialVoiceException){if(!closed&&generation==voiceGeneration)Add("Sistema","A fala neural foi interrompida por uma falha de áudio. A resposta está no chat.");return;}
-                catch{if(closed||cts.IsCancellationRequested)return;Add("Sistema","Voz neural indisponível. Usando voz local do Windows.");wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
+                catch{if(closed||cts.IsCancellationRequested)return;Status.Text="Voz neural indisponível; usando Windows.";wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
             }else{
                 if(neural)Add("Sistema","O pacote neural inicial é português; usando voz do Windows para este idioma.");
                 wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);
@@ -118,6 +118,7 @@ public partial class MainWindow {
         var model=System.IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx");
         var neural=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"piper","piper.exe"))&&System.IO.File.Exists(model)&&System.IO.File.Exists(model+".json");
         var wake=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3","am","final.mdl"));
+        if(neural&&!System.IO.File.Exists(VoiceOptionsPath))VoiceEngineChoice.SelectedIndex=1;
         VoicePackStatus.Text="Piper: "+(neural?"arquivos encontrados":"ausente")+" • Vosk: "+(wake?"modelo encontrado":"ausente")+". "+(neural&&wake?"Teste a voz para confirmar.":"Baixe o artefato Windows COMPLETO e extraia todo o ZIP.")+"\nPasta verificada: "+VoicePack;
     }
     private async void TestUnifiedVoice(object sender,RoutedEventArgs e){

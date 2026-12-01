@@ -173,7 +173,7 @@ public partial class MainWindow {
             catch(TaskCanceledException){if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";}
         }else if(id<2&&!automatic&&chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();
         var history=ideContext??BuildAiHistory();if(ideContext==null)AddCodeAttachment(history);
-        history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()+CodingPrompt()));
+        history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()+CodingPrompt()+(conversation||localFreeTalk?"\nConversa falada: responda naturalmente em uma a três frases, sem listas longas, links ou markdown, a menos que o usuário peça detalhes.":"")));
         if(id==13)return await AskChatGptPlan(history,generation);
         int[] chain=AiRoutingPolicy.SmartChain(id,SmartFallback);
         var failures=new List<string>();var started=DateTimeOffset.UtcNow;

@@ -29,5 +29,5 @@ public partial class MainWindow {
             else if(part.Length>0)p.Inlines.Add(new Run(part));
         }
     }
-    private static string SpokenText(string answer)=>SourceUrl.Replace(answer,"").Replace("**","").Trim();
+    private static string SpokenText(string answer)=>SourceUrl.Replace(Regex.Replace(answer,@"(?s)```.*?```"," Código disponível no chat. "),"").Replace("**","").Replace("`","").Trim();
 }
