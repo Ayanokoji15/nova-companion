@@ -31,7 +31,7 @@ public partial class MainWindow {
         mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;
     }
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
-    private async Task SpeakVoice(string text,bool proactive=false,bool force=false){
+    private async Task SpeakVoice(string text,bool proactive=false,bool force=false,bool test=false){
         if(closed||(!force&&Voice.IsChecked!=true))return;
         text=SpokenText(text);if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
@@ -43,15 +43,16 @@ public partial class MainWindow {
             _=StartVoiceInterrupt();if(cts.IsCancellationRequested||generation!=voiceGeneration||closed)return;
             byte[] wav;
             if(voxtral){
-                if(!VoxtralAvailable||!AuthorizeVoxtral("Enviar texto da resposta à Mistral para sintetizar voz",this)||!ReserveVoxtralRequest()){Status.Text="Voz Voxtral não autorizada ou limite atingido.";return;}
+                if(!VoxtralAvailable){Status.Text="Voxtral precisa de internet e chave Mistral.";if(test)MessageBox.Show(this,"Ative a conexão online e configure uma chave Mistral válida, ou selecione Piper para voz offline.","NOVA • teste de voz",MessageBoxButton.OK,MessageBoxImage.Information);return;}
+                if(!AuthorizeVoxtral("Enviar texto da resposta à Mistral para sintetizar voz",this)||!ReserveVoxtralRequest()){Status.Text="Voz Voxtral não autorizada ou limite atingido.";if(test)MessageBox.Show(this,"Envio não autorizado ou limite de chamadas atingido.","NOVA • teste de voz");return;}
                 wav=await GenerateVoxtralSpeech(text,cts.Token);
             }else if(neural&&culture.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
                 try{await PlayPiper(text,pack,rate,style,output,volume,generation,cts.Token);return;}
                 catch(OperationCanceledException){throw;}
-                catch(PartialVoiceException){if(!closed&&generation==voiceGeneration)Add("Sistema","A fala neural foi interrompida por uma falha de áudio. A resposta está no chat.");return;}
-                catch{if(closed||cts.IsCancellationRequested)return;Status.Text="Voz neural indisponível; usando Windows.";wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
+                catch(PartialVoiceException){if(!closed&&generation==voiceGeneration){Add("Sistema","A fala neural foi interrompida por uma falha de áudio. A resposta está no chat.");if(test)MessageBox.Show(this,"Piper iniciou a fala, mas houve falha na reprodução. Confira a saída de áudio.","NOVA • teste de voz");}return;}
+                catch{if(closed||cts.IsCancellationRequested)return;if(test){MessageBox.Show(this,"Piper falhou. Extraia todo o ZIP para uma pasta permanente, confirme o pacote de voz e a saída de áudio. Nenhum fallback foi usado neste teste.","NOVA • teste de voz");return;}Status.Text="Voz neural indisponível; usando Windows.";wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
             }else{
-                if(neural)Add("Sistema","O pacote neural inicial é português; usando voz do Windows para este idioma.");
+                if(neural){if(test){MessageBox.Show(this,"O pacote Piper incluído é português. Selecione Português na conversa ou use outra voz para este idioma.","NOVA • teste de voz");return;}Add("Sistema","O pacote neural inicial é português; usando voz do Windows para este idioma.");}
                 wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);
             }
             if(closed||cts.IsCancellationRequested||generation!=voiceGeneration)return;
@@ -62,7 +63,7 @@ public partial class MainWindow {
             using var registration=cts.Token.Register(()=>finished.TrySetCanceled(cts.Token));
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
-        catch{if(!closed&&generation==voiceGeneration)Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");}
+        catch(Exception ex){if(!closed&&generation==voiceGeneration){Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");if(test){var reason=ex is System.Net.Http.HttpRequestException h&&h.StatusCode.HasValue?"HTTP "+(int)h.StatusCode.Value+" — confira a chave, o plano e os limites da Mistral.": "Confira o motor selecionado, a conexão, a voz instalada e a saída de áudio.";MessageBox.Show(this,reason,"NOVA • falha no teste de voz",MessageBoxButton.OK,MessageBoxImage.Warning);}}}
         finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){
