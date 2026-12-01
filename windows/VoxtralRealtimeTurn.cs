@@ -9,6 +9,10 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
     private readonly Channel<byte[]> frames=Channel.CreateBounded<byte[]>(new BoundedChannelOptions(80){SingleReader=true,SingleWriter=false,FullMode=BoundedChannelFullMode.Wait});
     private readonly Task<string> worker;
     private string partial="";
+    private string failure="";
+    private string stage="Conectando à Mistral";
+    internal string Failure=>Volatile.Read(ref failure);
+    internal string Stage=>Volatile.Read(ref stage);
     private int disposed;
     internal string Partial=>Volatile.Read(ref partial);
     internal bool Failed=>worker.IsFaulted||worker.IsCanceled||stop.IsCancellationRequested;
@@ -19,7 +23,7 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
     internal void Append(byte[] buffer,int count){
         if(stop.IsCancellationRequested||Volatile.Read(ref disposed)!=0||count<=0||count>64000||count>buffer.Length||count%2!=0)return;
         var copy=buffer.AsSpan(0,count).ToArray();
-        if(!frames.Writer.TryWrite(copy)){Array.Clear(copy);Cancel();}
+        if(!frames.Writer.TryWrite(copy)){Array.Clear(copy);Volatile.Write(ref failure,"Fila de áudio cheia; conexão lenta ou indisponível.");Cancel();}
     }
     internal void Cancel(){try{stop.Cancel();}catch(ObjectDisposedException){}frames.Writer.TryComplete();}
     internal async Task<string> Complete(CancellationToken token){frames.Writer.TryComplete();using var registration=token.Register(Cancel);return await worker.WaitAsync(token);}
@@ -31,19 +35,22 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
             using(var handshake=CancellationTokenSource.CreateLinkedTokenSource(token)){
                 handshake.CancelAfter(TimeSpan.FromSeconds(12));
                 await ws.ConnectAsync(new Uri(VoxtralRules.RealtimeEndpoint),handshake.Token);
-                await Expect(ws,"session.created",handshake.Token);
+                Volatile.Write(ref stage,"Aguardando sessão Mistral");await Expect(ws,"session.created",handshake.Token);
                 var settings=new Dictionary<string,object>{{"audio_format",new{encoding="pcm_s16le",sample_rate=VoxtralRules.RealtimeRate}},{"target_streaming_delay_ms",VoxtralRules.RealtimeDelay}};
                 var lang=language.Split('-')[0].ToLowerInvariant();if(lang.Length==2&&lang.All(char.IsAsciiLetter))settings["language"]=lang;
                 await Send(ws,new{type="session.update",session=settings},handshake.Token);
                 await Expect(ws,"session.updated",handshake.Token);
+                Volatile.Write(ref stage,"Transcrição ao vivo ativa");
             }
             var send=SendAudio(ws,token);var receive=ReadTranscript(ws,token);
             // If either side fails, cancel the other immediately instead of waiting on a blocked stream.
             var first=await Task.WhenAny(send,receive);
-            if(first.IsFaulted||first.IsCanceled||first==receive&&!send.IsCompleted){stop.Cancel();}
+            if(first.IsFaulted||first.IsCanceled){stop.Cancel();}
             try{await Task.WhenAll(send,receive);}catch{stop.Cancel();throw;}
             token.ThrowIfCancellationRequested();
             return await receive;
+        }catch(Exception ex){
+            if(string.IsNullOrEmpty(Failure))Volatile.Write(ref failure,ex is WebSocketException?"Conexão WebSocket recusada ou interrompida. Confira a chave, acesso ao modelo e rede.":ex is OperationCanceledException?"Sessão cancelada ou tempo limite em "+Stage+".":ex is InvalidOperationException?ex.Message:"Falha no protocolo de transcrição.");throw;
         }finally{
             frames.Writer.TryComplete();while(frames.Reader.TryRead(out var frame))Array.Clear(frame);
             ws.Abort();
@@ -75,11 +82,15 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
     }
     private static string EventType(JsonElement root){
         string kind=root.GetProperty("type").GetString()??"";
-        if(kind=="error")throw new InvalidOperationException("Voxtral rejeitou a sessão.");
+        if(kind=="error"){
+            var code=root.TryGetProperty("error",out var e)&&e.ValueKind==JsonValueKind.Object&&e.TryGetProperty("code",out var c)?c.ToString():"";
+            if(code.Length>60||!code.All(ch=>char.IsAsciiLetterOrDigit(ch)||ch is '_' or '-'))code="";
+            throw new InvalidOperationException("Voxtral rejeitou a sessão"+(code.Length==0?".":" ("+code+").")+" Confira a chave e o acesso ao modelo.");
+        }
         return kind;
     }
     private static async Task Expect(ClientWebSocket ws,string expected,CancellationToken token){
-        using var ev=await Receive(ws,token);if(EventType(ev.RootElement)!=expected)throw new InvalidOperationException("Negociação Voxtral inesperada.");
+        for(int i=0;i<16;i++){using var ev=await Receive(ws,token);if(EventType(ev.RootElement)==expected)return;}throw new InvalidOperationException("Negociação Voxtral não confirmou "+expected+".");
     }
     private static async Task Send(ClientWebSocket ws,object value,CancellationToken token){
         byte[] data=JsonSerializer.SerializeToUtf8Bytes(value);
