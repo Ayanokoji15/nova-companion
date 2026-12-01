@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   voice-pack:
-    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.34')
+    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.35')
     uses: ./.github/workflows/voice-pack.yml
   avatar-pack:
     runs-on: ubuntu-latest
@@ -147,7 +147,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   complete-windows:
-    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.34')
+    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.35')
     needs: [windows, voice-pack]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -167,7 +167,7 @@ jobs:
           test -f complete/avatar3d/index.html
           test -f complete/voice-pack/piper/piper.exe
           test -s complete/voice-pack/pt_BR-faber-medium.onnx
-          test -f complete/voice-pack/vosk-model-small-pt-0.3/am/final.mdl
+          test -f complete/voice-pack/vosk-model-small-pt-0.3/am/final.mdl || test -f complete/voice-pack/vosk-model-small-pt-0.3/final.mdl
       - uses: actions/upload-artifact@v4
         with:
           name: Nova-Companion-Windows-COMPLETO

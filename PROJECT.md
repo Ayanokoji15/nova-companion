@@ -130,3 +130,7 @@ Histórico por conversa e opt-in DPAPI, anexos individuais com prévia, limite d
 
 ## v0.9.34 — projeto e voz
 Agente supervisionado multi-arquivo com contexto revisável, propostas JSON, validação de caminhos e conflitos; código aplicado apenas às abas até salvar. A conversa falada oferece modo contínuo online ou Vosk português, painel de estado e cancelamento; ajuste de detecção de voz e respostas concisas. Geração do pacote completo de voz na branch. Ainda não há teste real de latência, qualidade de reconhecimento, geração de propostas ou hardware.
+
+
+## v0.9.35 — Claude e distribuição de voz
+Integração da API oficial Anthropic já existente com fluxo de configuração dedicado, catálogo validado por chave própria, credencial protegida, modelo IDE independente e saídas estruturadas para propostas. Limites e confirmação pagos permanecem; nenhum login de terceiros com tokens Claude.ai. Corrigido empacotamento Vosk para layouts com final.mdl na raiz ou am/. Windows e pacote completo precisam de validação. Não há chamada real Anthropic sem credenciais.

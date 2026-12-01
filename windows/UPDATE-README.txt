@@ -23,3 +23,6 @@ v0.9.33 — pacote candidato: conversas separadas, histórico local DPAPI opcion
 
 
 v0.9.34 — Vibe coding e conversa por voz: modo Trabalhar no projeto seleciona até seis arquivos (24 mil caracteres), propõe mudanças estruturadas e revisa antes de aplicar nas abas. Salvar todos grava após confirmação. Criação de arquivo em pasta existente, sem exclusões. Voz contínua online ou Vosk português local, detecção RMS, transcrição cancelável, indicador ativo e retorno à escuta. Piper preferido em nova configuração quando instalado. Pacote COMPLETO solicitado automaticamente nesta branch. Não é conversa full-duplex; interrupção por palavra depende de fones e permissão. Testes manuais pendentes.
+
+
+v0.9.35 — Claude para Nova Code: seletor de IA separado do chat, credencial Anthropic própria (DPAPI), consulta oficial de modelos, importação opcional de ANTHROPIC_API_KEY, confirmação por chamada paga, até 8192 tokens de saída para Claude no editor e resposta estruturada JSON para propostas de projeto. Não usa assinatura Claude como API e não acessa conta sem autorização. Corrigida verificação do layout legado Vosk na geração do pacote completo. Compilação e testes de inferência reais pendentes.

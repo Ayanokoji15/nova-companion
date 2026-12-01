@@ -15,7 +15,7 @@ jobs:
           $pack = Join-Path $PWD 'out/voice-pack'
           New-Item -ItemType Directory -Path $pack -Force | Out-Null
           function Fetch([string]$url,[string]$file) {
-            curl.exe --fail --location --retry 1 --max-time 150 --output $file $url
+            curl.exe --fail --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 150 --output $file $url
             if ($LASTEXITCODE -ne 0) { throw "Download failed: $url" }
           }
           Fetch 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip' 'piper.zip'
@@ -28,8 +28,14 @@ jobs:
           Fetch "$base/pt_BR-faber-medium.onnx.json" (Join-Path $pack 'pt_BR-faber-medium.onnx.json')
           Fetch "$base/MODEL_CARD" (Join-Path $pack 'PIPER-MODEL-CARD.txt')
           Fetch 'https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip' 'vosk.zip'
-          Expand-Archive 'vosk.zip' $pack -Force
-          if (!(Test-Path (Join-Path $pack 'vosk-model-small-pt-0.3/am/final.mdl'))) { throw 'Vosk model missing' }
+          Expand-Archive 'vosk.zip' 'vosk-upstream' -Force
+          $models = @(Get-ChildItem 'vosk-upstream' -Recurse -File -Filter 'final.mdl')
+          if ($models.Count -ne 1) { throw "Expected one Vosk acoustic model; found $($models.Count)" }
+          $modelRoot = if ($models[0].Directory.Name -eq 'am') { $models[0].Directory.Parent.FullName } else { $models[0].Directory.FullName }
+          $target = Join-Path $pack 'vosk-model-small-pt-0.3'
+          Copy-Item $modelRoot $target -Recurse
+          if (!(Test-Path (Join-Path $target 'am/final.mdl')) -and !(Test-Path (Join-Path $target 'final.mdl'))) { throw 'Vosk model missing after extraction' }
+          Get-ChildItem $target -Name
           if (!(Test-Path (Join-Path $pack 'piper/piper.exe'))) { throw 'Piper binary missing' }
           @'
           Upstream sources and licensing:

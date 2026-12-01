@@ -15,13 +15,13 @@ public partial class MainWindow {
     private async Task CheckUpdateCore(){
         if(checkingUpdate||closed)return;checkingUpdate=true;UpdateStatus.Text="Verificando versões publicadas...";
         try{
-            using var req=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/Ayanokoji15/nova-companion/releases/latest");req.Headers.UserAgent.ParseAdd("NovaCompanion/0.9.33");
+            using var req=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/Ayanokoji15/nova-companion/releases/latest");req.Headers.UserAgent.ParseAdd("NovaCompanion/0.9.35");
             using var res=await updateHttp.SendAsync(req);
             if(closed)return;
             if(res.StatusCode==System.Net.HttpStatusCode.NotFound){UpdateStatus.Text="Nenhuma release pública estável disponível ou repositório privado.";return;}
             res.EnsureSuccessStatusCode();using var doc=JsonDocument.Parse(await res.Content.ReadAsStringAsync());var tag=doc.RootElement.GetProperty("tag_name").GetString()??"";
             if(!Version.TryParse(tag.TrimStart('v'),out var latest))throw new InvalidOperationException();
-            var current=typeof(MainWindow).Assembly.GetName().Version??new Version(0,9,33);
+            var current=typeof(MainWindow).Assembly.GetName().Version??new Version(0,9,35);
             bool newer=new Version(latest.Major,latest.Minor,Math.Max(0,latest.Build),Math.Max(0,latest.Revision))>new Version(current.Major,current.Minor,Math.Max(0,current.Build),Math.Max(0,current.Revision));
             UpdateStatus.Text=newer?"Nova versão publicada: "+tag+". Abra a página de versões e confira o instalador oficial.":"Você está na versão atual ou mais recente que a release pública.";
             if(newer)Status.Text="Atualização disponível: "+tag;
