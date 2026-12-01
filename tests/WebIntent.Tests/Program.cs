@@ -150,6 +150,14 @@ Equal("Voxtral batch model official",VoxtralRules.TranscriptionModel,"voxtral-mi
 Equal("Voxtral realtime secure endpoint",new Uri(VoxtralRules.RealtimeEndpoint).Scheme,"wss");
 Equal("Voxtral realtime sample rate",VoxtralRules.RealtimeRate.ToString(),"16000");
 Equal("Voxtral realtime configured delay",VoxtralRules.RealtimeDelay.ToString(),"480");
+Equal("Swarm separate families",NovaModuleRules.SwarmPair(4,5).ToString(),"True");
+Equal("Swarm shared family",NovaModuleRules.SwarmPair(0,12).ToString(),"False");
+Equal("Swarm paid blocked",NovaModuleRules.SwarmPair(4,8).ToString(),"False");
+Equal("Swarm plan blocked",NovaModuleRules.SwarmPair(13,5).ToString(),"False");
+Equal("Research query cap",NovaModuleRules.Queries("A\nB\nA\nC\nD").Length.ToString(),"3");
+Equal("Research oversized",NovaModuleRules.Queries(new string('x',251)).Length.ToString(),"0");
+Equal("Reminder past blocked",NovaModuleRules.ValidReminder("teste",DateTimeOffset.UnixEpoch,DateTimeOffset.UnixEpoch.AddMinutes(1)).ToString(),"False");
+Equal("Reminder valid",NovaModuleRules.ValidReminder("teste",DateTimeOffset.UnixEpoch.AddMinutes(1),DateTimeOffset.UnixEpoch).ToString(),"True");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 
