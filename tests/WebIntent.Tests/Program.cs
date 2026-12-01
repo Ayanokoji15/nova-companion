@@ -170,6 +170,11 @@ Equal("Korean interface maps conversation",NovaInteractionRules.ConversationInde
 Equal("Switch polite question",NovaInteractionRules.TryProvider("pode usar o Claude?",out var politeSwitch)&&politeSwitch==8?"yes":"no","yes");
 Equal("Switch informal pra",NovaInteractionRules.TryProvider("troque a IA pra Gemini",out var informalSwitch)&&informalSwitch==3?"yes":"no","yes");
 Equal("Chinese greeting",NovaInteractionRules.Greeting("zh-CN"),"你好！我能帮你什么？");
+Equal("Checkpoint path case and separators",NovaDemoRules.CheckpointId(@"D:\Demo",@"src\index.html"),NovaDemoRules.CheckpointId(@"d:\demo","src/index.html"));
+Equal("Checkpoint wrong file rejected",NovaDemoRules.ValidCheckpoint("D:/demo","a.html","D:/demo","b.html",new byte[1]).ToString(),"False");
+Equal("Checkpoint size cap",NovaDemoRules.ValidCheckpoint("D:/demo","a.html","D:/demo","a.html",new byte[128001]).ToString(),"False");
+Equal("Preview blocks scripts",NovaDemoRules.PreviewDocument("<script>alert(1)</script>").Contains("script-src 'none'").ToString(),"True");
+Equal("Preview blocks connections",NovaDemoRules.PreviewPolicy.Contains("connect-src 'none'").ToString(),"True");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

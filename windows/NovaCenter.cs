@@ -19,6 +19,7 @@ public partial class MainWindow {
         if(busy||listening||conversation||localFreeTalk||localLoading)return;
         var w=ModuleWindow("Nova • central de recursos",800,710);var p=ModulePanel(w,"Central Nova","Escolha o que deseja fazer. Os recursos avançados continuam opcionais.");
         void Entry(string label,string description,Action action){var box=new StackPanel{Margin=new Thickness(0,4,0,4)};ModuleButton(box,label,()=>{w.Close();action();});box.Children.Add(ModuleNote(description));p.Children.Add(box);}
+        Entry("Preparar apresentação • TCC","Confira os recursos disponíveis e abra um projeto demonstrativo local.",OpenTccCenter);
         Entry("Inteligência e conexão","Escolher IA, conectar conta, verificar conexão ou configurar modo local.",()=>OpenSmartApi(this,new RoutedEventArgs()));
         Entry("Nova Memory • minhas lembranças","Pesquisar, editar e remover lembranças explicitamente autorizadas.",OpenMemoryCenter);
         Entry("Nova Swarm • colaboração","Duas IAs diferentes analisam, revisam e produzem uma resposta conjunta.",OpenSwarm);

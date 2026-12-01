@@ -114,7 +114,7 @@ public partial class CodeIdeWindow:UserControl {
     private void UpdateCursor(){if(CursorStatus==null)return;if(Current is OpenFile f)CursorStatus.Text="Ln "+f.Editor.TextArea.Caret.Line+"  Col "+f.Editor.TextArea.Caret.Column+"  • UTF-8";else CursorStatus.Text="UTF-8";}
     private void ActiveFileChanged(object sender,SelectionChangedEventArgs e){if(Editors==null||Breadcrumb==null)return;if(WelcomePane!=null)WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;Breadcrumb.Text=Current?.Relative??"Abra um arquivo no explorador";UpdateCursor();}
     private void NewFile(object sender,RoutedEventArgs e){
-        if(working||root==null)return;var dialog=new Microsoft.Win32.SaveFileDialog{Title="Criar arquivo no projeto",InitialDirectory=root,AddExtension=false,OverwritePrompt=false,Filter="Código ou texto|*.*"};
+        if(working)return;if(root==null){IdeStatus.Text="Abra uma pasta de projeto ou crie o exemplo primeiro.";return;}var dialog=new Microsoft.Win32.SaveFileDialog{Title="Criar arquivo no projeto",InitialDirectory=root,AddExtension=false,OverwritePrompt=false,Filter="Código ou texto|*.*"};
         if(dialog.ShowDialog(HostWindow)!=true)return;
         try{LoadFile(IO.Path.GetRelativePath(root,dialog.FileName),true);IdeStatus.Text="Novo arquivo em memória. Salve para criar.";}catch(Exception ex){IdeStatus.Text=ex.Message;}
     }
@@ -191,11 +191,11 @@ public partial class CodeIdeWindow:UserControl {
     private async Task RunCommand(string exe,string[] args,bool tests){
         if(root==null||hasLink(root))return;
         if(MessageBox.Show(HostWindow,"Executar localmente:\n"+exe+"\n"+string.Join(" ",args)+"\nPasta: "+root+(tests?"\nTestes executam código do projeto com suas permissões, podem modificar arquivos e acessar a rede. Execute somente projetos confiáveis.":"\nConsulta local do Git.")+"\nAutorizar?","Nova Code • execução",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
-        working=true;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));commandCancel=cts;
+        working=true;IdeStatus.Text="Executando comando autorizado...";Log("> "+IO.Path.GetFileName(exe)+" "+string.Join(" ",args));using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));commandCancel=cts;
         try{var psi=new ProcessStartInfo(exe){WorkingDirectory=root,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};foreach(var arg in args)psi.ArgumentList.Add(arg);
             using var p=new Process{StartInfo=psi};p.Start();using var registration=cts.Token.Register(()=>{try{if(!p.HasExited)p.Kill(true);}catch{}});
             async Task Drain(IO.StreamReader reader){var buffer=new char[2048];int n;while((n=await reader.ReadAsync(buffer.AsMemory(),cts.Token))>0)Log(new string(buffer,0,n));}
-            await Task.WhenAll(Drain(p.StandardOutput),Drain(p.StandardError),p.WaitForExitAsync(cts.Token));Log("Código de saída: "+p.ExitCode);IdeStatus.Text="Execução finalizada.";
+            await Task.WhenAll(Drain(p.StandardOutput),Drain(p.StandardError),p.WaitForExitAsync(cts.Token));Log("Código de saída: "+p.ExitCode);IdeStatus.Text=p.ExitCode==0?"Execução concluída com código 0.":"Comando terminou com erro "+p.ExitCode+". Confira a saída.";
         }catch(OperationCanceledException){Log("Execução cancelada ou tempo limite.");}catch(Exception ex){Log("Falha: "+ex.Message);}finally{commandCancel=null;working=false;}
     }
 }

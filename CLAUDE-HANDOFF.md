@@ -91,3 +91,7 @@ Revisão de privacidade: planejamento e sugestões isolam histórico do IDE e me
 Link do site oficial, contraste explícito em botões e template de lista, dicionário ampliado e vínculo do idioma de conversa ao alterar interface; seletor separado continua disponível. Comando local de troca de provedor sem chamada externa e sem seleção de credencial ausente, chat e IDE independentes. Configuração modal do Code, atalhos identificados e mensagens quando faltam pasta/Git/SDK. Tradução integral de mensagens dinâmicas e telas auxiliares ainda não concluída; motores de voz dependem do idioma disponível. Teste visual e de áudio no Windows pendente.
 
 Complemento: comando aceita pedidos informais e educados, seleção explícita desativa fallback no chat e Code usa provedor específico sem fallback (Automático mantém rotas). Seletor de fala salva imediatamente e mostra disponibilidade do Windows/Piper/Vosk; saudação local acompanha idioma. ComboBox editável recupera campo de texto para IDs de modelo. Não há tradução completa de todos os erros locais.
+
+
+## v0.9.42 — foco TCC
+Projeto exemplo criado em pasta nova escolhida pelo usuário (template local, não IA); prévia estática de HTML com scripts, rede, navegação e downloads bloqueados; checkpoint explícito por arquivo com DPAPI, revisão antes de restaurar na aba; painel de comandos predefinidos, diagnóstico e roteiro TCC. Sem nova dependência. Testes de regras adicionados. Validar WebView2, UI e APIs no Windows. Sem terminal livre ou GitHub remoto.
