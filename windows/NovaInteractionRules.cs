@@ -6,6 +6,15 @@ internal static class NovaInteractionRules{
     internal static int ConversationIndex(int index)=>new[]{1,2,6,3,4,5,7,8,9,10}[Math.Clamp(index,0,9)];
     internal static string LanguageInstruction(string code)=>code=="auto"?"Responda no idioma da última mensagem do usuário.":"Responda em "+CultureInfo.GetCultureInfo(code).EnglishName+" ("+code+"), mesmo se a pergunta estiver em outro idioma, salvo pedido explícito de tradução ou de outro idioma.";
     internal static string Greeting(string code)=>code.Split('-')[0] switch{"en"=>"Hello! How can I help?","zh"=>"你好！我能帮你什么？","es"=>"¡Hola! ¿Cómo puedo ayudarte?","ko"=>"안녕하세요! 무엇을 도와드릴까요?","ja"=>"こんにちは！何をお手伝いしましょうか？","fr"=>"Bonjour ! Comment puis-je vous aider ?","de"=>"Hallo! Wie kann ich dir helfen?","ru"=>"Привет! Чем могу помочь?","it"=>"Ciao! Come posso aiutarti?",_=>"Olá! Como posso ajudar?"};
+    internal static string? NormalizeAppOpen(string text){
+        var t=string.Concat(text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).Normalize(NormalizationForm.FormC);
+        t=Regex.Replace(t,@"[.!?]+$","").Trim();
+        var m=Regex.Match(t,@"^(?:(?:nova|jarvis|ah|ei|por favor|agora)[,\s]+)*(?:(?:voce\s+)?(?:pode|poderia|consegue|conseguiria)\s+)?(?:abra|abre|abrir|inicie|iniciar|execute|executar)\s+(?:(?:o|a|um|uma)\s+)?(?:(?:aplicativo|app|programa|jogo)\s+)?(.+?)(?:[,\s]+(?:pra mim|para mim|por favor))*$");
+        if(!m.Success)return null;
+        var name=m.Groups[1].Value.Trim();
+        var app=name switch{"war thunder" or "warthunder" => "War Thunder","roblox" or "roblox player" => "Roblox","calculadora" or "calculator" => "calculadora","bloco de notas" or "notepad" => "bloco de notas","gerenciador de tarefas" or "task manager" => "gerenciador de tarefas","google chrome" or "chrome" => "Chrome","steam" => "Steam","discord" => "Discord","paint" => "Paint","explorador" => "explorador",_=>null};
+        return app==null?null:"abrir "+app;
+    }
     internal static bool TryProvider(string text,out int id){
         id=-1;var normalized=string.Concat(text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).Normalize(NormalizationForm.FormC);
         normalized=Regex.Replace(normalized,@"[.!?。！？]+$","").Trim();
