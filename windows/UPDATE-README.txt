@@ -20,3 +20,6 @@ v0.9.32 — Nova redesign: chat minimalista, menu recolhível, entrada multiline
 
 
 v0.9.33 — pacote candidato: conversas separadas, histórico local DPAPI opcional, busca/renomear/excluir, anexos de texto/PDF/DOCX/PNG/JPEG com prévia e autorização, transporte cancelável, salvar todos no editor e revisão vinculada ao arquivo original. Imagens usam Groq Vision; PDFs sem texto não têm OCR. Instalador Standard Inno Setup sem assinatura; atualização verifica releases, não executa downloads. Compilação e uso real ainda pendentes.
+
+
+v0.9.34 — Vibe coding e conversa por voz: modo Trabalhar no projeto seleciona até seis arquivos (24 mil caracteres), propõe mudanças estruturadas e revisa antes de aplicar nas abas. Salvar todos grava após confirmação. Criação de arquivo em pasta existente, sem exclusões. Voz contínua online ou Vosk português local, detecção RMS, transcrição cancelável, indicador ativo e retorno à escuta. Piper preferido em nova configuração quando instalado. Pacote COMPLETO solicitado automaticamente nesta branch. Não é conversa full-duplex; interrupção por palavra depende de fones e permissão. Testes manuais pendentes.

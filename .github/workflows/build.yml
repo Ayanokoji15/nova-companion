@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   voice-pack:
-    if: github.event_name == 'workflow_dispatch' && inputs.complete
+    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.34')
     uses: ./.github/workflows/voice-pack.yml
   avatar-pack:
     runs-on: ubuntu-latest
@@ -147,7 +147,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   complete-windows:
-    if: github.event_name == 'workflow_dispatch' && inputs.complete
+    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.34')
     needs: [windows, voice-pack]
     runs-on: ubuntu-latest
     timeout-minutes: 5

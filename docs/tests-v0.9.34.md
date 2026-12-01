@@ -1,0 +1,11 @@
+# Aceitação v0.9.34
+- [ ] Abrir pasta e pedir criação/correção envolvendo dois arquivos; revisar contexto escolhido; recusar envio.
+- [ ] Proposta válida, arquivo novo em pasta existente, aplicação em abas e Salvar todos; verificar arquivos no disco.
+- [ ] Bloquear proposta de caminho externo, arquivo não autorizado, segredo provável, JSON inválido e alterações conflitantes.
+- [ ] Verificar tarefas de código no chat comum e contexto isolado entre projetos.
+- [ ] Pacote completo: iniciar Piper, Vosk em português, testar microfone e saída.
+- [ ] Conversa contínua sem Groq com Vosk instalado; selecionar IA local ou online para responder.
+- [ ] Conversa contínua Whisper com Groq: silêncio, fala baixa, pausa, resposta, retorno à escuta, parar durante transcrição.
+- [ ] Dizer pare com fones e autorização; dizer encerrar voz; parar com botão; confirmar microfone liberado.
+- [ ] Medir latência em segundos, precisão de reconhecimento e naturalidade; testar ruído e diferentes dispositivos.
+- [ ] Regressão histórico, anexos, Smart API, Ollama, avatar, JARVIS e instalador.

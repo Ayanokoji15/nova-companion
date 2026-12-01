@@ -23,7 +23,7 @@ public partial class CodeIdeWindow {
         if(root==null)return null;
         var words=Regex.Matches(prompt,@"[\p{L}\p{N}_]{3,}").Select(m=>m.Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(30).ToArray();
         int Score(string path)=>(Current?.Relative==path?1000:0)+(open.Any(v=>v.Relative==path)?100:0)+words.Count(w=>path.Contains(w,StringComparison.OrdinalIgnoreCase))*20+(IO.Path.GetFileName(path).Equals("README.md",StringComparison.OrdinalIgnoreCase)?5:0);
-        var candidates=files.OrderByDescending(Score).ThenBy(v=>v,StringComparer.OrdinalIgnoreCase).Take(100).ToArray();
+        var candidates=files.OrderByDescending(Score).ThenBy(v=>v,StringComparer.OrdinalIgnoreCase).ToArray();
         var w=new Window{Owner=HostWindow,Title="Contexto do projeto • revisar antes de enviar",Width=920,Height=650,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
         var grid=new Grid{Margin=new Thickness(14)};grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.RowDefinitions.Add(new RowDefinition());grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(285)});grid.ColumnDefinitions.Add(new ColumnDefinition());
         var note=new TextBlock{Text="Marque até 6 arquivos completos (24 mil caracteres no total). A lista de caminhos do projeto e somente os arquivos escolhidos poderão ser enviados à IA e às alternativas autorizadas. Arquivos com possíveis segredos são bloqueados; revise a prévia. Nenhum arquivo será alterado nesta etapa.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};Grid.SetColumnSpan(note,2);grid.Children.Add(note);

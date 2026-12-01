@@ -126,3 +126,7 @@ Interface escura inspirada em chats modernos, entrada central e seletor de IA ju
 
 ## v0.9.33 — consolidação candidata
 Histórico por conversa e opt-in DPAPI, anexos individuais com prévia, limite de 10 MB e 16 mil caracteres/10 páginas, sem salvar conteúdo anexado no histórico. Imagens em rota Groq visual explícita; PDF via PdfPig 0.1.16. Transporte de IA cancelável, contexto IDE separado, salvar todos e proteção de aplicação da proposta. Instalador per-user Inno Setup e verificação opt-in de releases. Sem assinatura digital, atualização silenciosa, OCR ou teste manual confirmado. Requer revisão antes de V1.0.
+
+
+## v0.9.34 — projeto e voz
+Agente supervisionado multi-arquivo com contexto revisável, propostas JSON, validação de caminhos e conflitos; código aplicado apenas às abas até salvar. A conversa falada oferece modo contínuo online ou Vosk português, painel de estado e cancelamento; ajuste de detecção de voz e respostas concisas. Geração do pacote completo de voz na branch. Ainda não há teste real de latência, qualidade de reconhecimento, geração de propostas ou hardware.
