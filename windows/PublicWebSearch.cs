@@ -29,7 +29,7 @@ public partial class MainWindow {
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadAsStringAsync(token);
     }
-    private static string? PublishedDate(string? value)=>DateTimeOffset.TryParse(value,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var dt)?dt.ToString("dd/MM/yyyy"):null;
+    private static string? PublishedDate(string? value)=>DateTimeOffset.TryParse(value,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var dt)?dt.ToLocalTime().ToString("dd/MM/yyyy"):null;
     private static async Task<WebBatch> SearchRss(string provider,string url,int max,bool news,CancellationToken token){
         try{
             var raw=await ReadPublic(url,token);
@@ -48,7 +48,7 @@ public partial class MainWindow {
                 if(hits.Count>=max)break;
             }
             return new(provider,hits);
-        }catch(Exception ex){return new(provider,new(),ex is OperationCanceledException?"tempo limite": "indisponível");}
+        }catch(Exception ex){return new(provider,new(),ex is OperationCanceledException?"tempo limite":ex is HttpRequestException httpError&&httpError.StatusCode.HasValue?"HTTP "+(int)httpError.StatusCode.Value:"indisponível");}
     }
     private static async Task<WebBatch> SearchWiki(string lang,string escaped,CancellationToken token){
         const string provider="Wikipedia";
@@ -69,7 +69,7 @@ public partial class MainWindow {
         Status.Text="Consultando fontes públicas em paralelo...";
         string lang=LanguageCode=="auto"?"pt":LanguageCode.Split('-')[0];
         if(!new[]{"pt","en","zh","ko","ja","es","fr","de","ru","it"}.Contains(lang))lang="en";
-        var escaped=Uri.EscapeDataString(query);
+        var today=Regex.IsMatch(query,@"\b(hoje|today)\b",RegexOptions.IgnoreCase);var escaped=Uri.EscapeDataString(query);
         var newsOnly=Regex.IsMatch(query,@"\b(not[ií]cias|manchetes|news|atualiza[çc][õo]es recentes)\b",RegexOptions.IgnoreCase);
         using var userCancel=new CancellationTokenSource();
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(userCancel.Token);
@@ -77,16 +77,17 @@ public partial class MainWindow {
         CancelPublicSearch();activePublicSearch=userCancel;
         try{
         var tasks=new List<Task<WebBatch>>();
+        tasks.Add(SearchRss(newsOnly?"Bing RSS • busca":"Bing RSS","https://www.bing.com/search?format=rss&q="+escaped+"&setlang="+lang,5,newsOnly,timeout.Token));
         if(!newsOnly){
-            tasks.Add(SearchRss("Bing RSS","https://www.bing.com/search?format=rss&q="+escaped+"&setlang="+lang,5,false,timeout.Token));
             tasks.Add(SearchWiki(lang,escaped,timeout.Token));
         }
         var region=lang=="pt"?"BR":"US";var locale=lang=="pt"?"pt-BR":lang;
         tasks.Add(SearchRss("Google News","https://news.google.com/rss/search?q="+escaped+"&hl="+locale+"&gl="+region+"&ceid="+region+":"+lang,newsOnly?6:3,true,timeout.Token));
+        if(newsOnly&&Regex.IsMatch(query,@"^\s*(?:(?:pesquise|busque|procure|quais s[aã]o|mostre|me mostre)\s+)?(?:as\s+)?(?:not[ií]cias|manchetes)(?:\s+(?:de\s+)?hoje|\s+atuais)?[?.!\s]*$",RegexOptions.IgnoreCase))tasks.Add(SearchRss("Google News • manchetes","https://news.google.com/rss?hl="+locale+"&gl="+region+"&ceid="+region+":"+lang,6,true,timeout.Token));
         var batches=await Task.WhenAll(tasks);
         if(closed||userCancel.IsCancellationRequested||WebSearch.IsChecked!=true)return "Pesquisa interrompida.";
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var hits=batches.SelectMany(b=>b.Hits).Where(h=>seen.Add(h.Url)).Take(10).ToArray();
+        var hits=batches.SelectMany(b=>b.Hits).Where(h=>!newsOnly||!today||h.Date==DateTime.Now.ToString("dd/MM/yyyy")).Where(h=>seen.Add(h.Url)).Take(10).ToArray();
         var notes=string.Join("; ",batches.Select(b=>b.Provider+": "+(b.Error??(b.Hits.Count==0?"sem resultados":b.Hits.Count+" resultados"))));
         var browser=WebIntentRules.GoogleSearch(query);
         if(hits.Length==0)return "Não consegui obter resultados das fontes públicas. "+notes+". Você pode continuar no Google:\n"+browser;

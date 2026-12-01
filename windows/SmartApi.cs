@@ -12,7 +12,7 @@ public partial class MainWindow {
     private void UseSmartApi(object sender,RoutedEventArgs e){if(busy)return;ChatModel.SelectedIndex=2;RefreshSmartStatus();}
     private void StartSmartEasy(object sender,RoutedEventArgs e){
         if(busy||closed)return;
-        if(AiRoutingPolicy.Chain(2).Any(AiConfigured)){ChatModel.SelectedIndex=2;SmartFallbackEnabled.IsChecked=true;RefreshSmartStatus();ShowChat(sender,e);return;}
+        if(AiRoutingPolicy.Chain(2).Any(id=>id!=5&&AiConfigured(id))||localVerified){ChatModel.SelectedIndex=2;SmartFallbackEnabled.IsChecked=true;RefreshSmartStatus();ShowChat(sender,e);return;}
         ConnectOpenRouter(sender,e);
     }
     private void UseEasyPlan(object sender,RoutedEventArgs e){
@@ -34,10 +34,10 @@ public partial class MainWindow {
     private void RefreshSmartStatus(){
         if(!providerReady||SmartApiStatus==null||closed)return;
         var now=DateTimeOffset.UtcNow;
-        bool configured=AiRoutingPolicy.Chain(2).Any(AiConfigured);
+        bool configured=AiRoutingPolicy.Chain(2).Any(id=>id!=5&&AiConfigured(id))||localVerified;
         SmartEasyStatus.Text=configured?"Há IAs configuradas. Você pode começar a conversar.":"Conecte uma conta gratuita OpenRouter para começar. Não é necessário copiar uma chave.";
         SmartStartButton.Content=configured?"Começar a conversar":"Conectar e começar";
-        EasyPlanButton.Content=PlanAllowed(planProfile)?"Usar ChatGPT":"Entrar com ChatGPT";
+        RefreshConnectionCards();
         ChatModeButton.Content=AiIndex==2?"IA: Automático":AiIndex==5?"IA: Local":AiIndex==13?"IA: ChatGPT":"IA: "+AiProviders[AiIndex].Name;
         WelcomeConnect.Visibility=(!configured&&!PlanAllowed(planProfile)&&!AiConfigured(AiIndex))?Visibility.Visible:Visibility.Collapsed;
         var lines=AiRoutingPolicy.Chain(2).Where(AiConfigured).Select(id=>AiProviders[id].Name+" • "+(providerCooldown.TryGetValue(id,out var end)&&end>now?"em espera até "+end.ToLocalTime().ToString("HH:mm:ss"):id is 0 or 1 or 12&&chatBlockedUntil>now?"em espera até "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss"):"configurado")).ToArray();
@@ -59,7 +59,7 @@ public partial class MainWindow {
             }
             if(candidates.Count==0)return false;
             var chosen=candidates.FirstOrDefault(m=>m.Name==ReadAiConfig(5).Model);if(string.IsNullOrEmpty(chosen.Name))chosen=candidates.OrderBy(m=>m.Bytes).ThenBy(m=>m.Name,StringComparer.Ordinal).First();
-            providerConfigs[5]=new AiConfig(chosen.Name,"");RefreshSmartStatus();return true;
+            providerConfigs[5]=new AiConfig(chosen.Name,"");localVerified=true;RefreshSmartStatus();return true;
         }catch{return false;}
     }
     private async void DetectSmartLocal(object sender,RoutedEventArgs e){

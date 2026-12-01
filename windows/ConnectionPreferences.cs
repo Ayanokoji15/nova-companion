@@ -44,5 +44,5 @@ public partial class MainWindow {
         if(onlineLastFailed)return "Offline • IA indisponível";
         return "IA online habilitada";
     }
-    private void UpdateConnectionStatus(){if(!closed&&Status!=null)Status.Text=ConnectionStatus();}
+    private void UpdateConnectionStatus(){if(!closed&&Status!=null){Status.Text=ConnectionStatus();RefreshConnectionCards();}}
 }
