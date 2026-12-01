@@ -34,7 +34,7 @@ public partial class MainWindow
         if(voiceMicMuted){
             resumeTimer.Stop();StopVoiceInterrupt();System.Threading.Interlocked.Exchange(ref voiceLevel,0);
             if(conversation){
-                discardAudio=true;audioGeneration++;transcriptionCancel?.Cancel();
+                discardAudio=true;audioGeneration++;realtimeTurn?.Cancel();transcriptionCancel?.Cancel();
                 if(recorder!=null)StopRecording();
             }
             Status.Text="Microfone silenciado";
@@ -82,7 +82,7 @@ public partial class MainWindow
         else if(awaitingSpeech){state=VoiceOrbState.Speaking;heading=name+" está falando";hint="Toque em Interromper para falar agora.";}
         else if(busy){state=VoiceOrbState.Thinking;heading=name+" está pensando";}
         else if(voiceMicMuted){state=VoiceOrbState.Muted;heading="Microfone silenciado";hint="Ative o microfone para continuar.";}
-        else if(micOn){state=VoiceOrbState.Listening;heading=name+" está ouvindo";hint="Fale naturalmente.";}
+        else if(micOn){state=VoiceOrbState.Listening;heading=name+" está ouvindo";var partial=realtimeTurn?.Partial;hint=string.IsNullOrWhiteSpace(partial)?"Fale naturalmente.":partial.Length>280?"…"+partial[^280..]:partial;}
         else{state=VoiceOrbState.Idle;heading="Preparando próximo turno";}
         s.SetState(state,heading,hint);
         s.SetMuteAvailable(localFreeTalk||conversation,voiceMicMuted);

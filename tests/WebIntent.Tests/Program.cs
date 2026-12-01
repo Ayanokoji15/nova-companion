@@ -146,6 +146,10 @@ Equal("Voxtral limit",VoxtralRules.CanCall(20,true).ToString(),"False");
 Equal("Voxtral consent",VoxtralRules.CanCall(0,false).ToString(),"False");
 Equal("Voxtral valid voice",VoxtralRules.VoiceId("voice_480").ToString(),"True");
 Equal("Voxtral invalid voice",VoxtralRules.VoiceId("voice\n480").ToString(),"False");
+Equal("Voxtral batch model official",VoxtralRules.TranscriptionModel,"voxtral-mini-transcribe-3");
+Equal("Voxtral realtime secure endpoint",new Uri(VoxtralRules.RealtimeEndpoint).Scheme,"wss");
+Equal("Voxtral realtime sample rate",VoxtralRules.RealtimeRate.ToString(),"16000");
+Equal("Voxtral realtime configured delay",VoxtralRules.RealtimeDelay.ToString(),"480");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

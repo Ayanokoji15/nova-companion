@@ -9,7 +9,7 @@ public partial class MainWindow {
     private const string VoxtralFile="voxtral-voice.dpapi";
     private static readonly HttpClient voxtralHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(60),MaxResponseContentBufferSize=16_000_000};
     private int voxtralCalls;
-    private bool voxtralSttApproved,voxtralTtsApproved;
+    private bool voxtralSttApproved,voxtralTtsApproved,voxtralRealtimeApproved;
     private VoxtralSettings VoxtralConfig(){try{return ReadAccount<VoxtralSettings>(VoxtralFile)??new("", "voice_480");}catch{return new("", "voice_480");}}
     private bool VoxtralAvailable=>Online.IsChecked==true&&!string.IsNullOrWhiteSpace(VoxtralConfig().Key);
     private bool AuthorizeVoxtral(string purpose,Window owner){
@@ -19,7 +19,13 @@ public partial class MainWindow {
         if(MessageBox.Show(owner,purpose+"? A Mistral poderá cobrar por uso. Autorizar nesta sessão do aplicativo, até 20 chamadas no total (transcrição + voz), sem fallback online automático? Não é um limite monetário. Dados já transmitidos não podem ser recuperados.","Nova • Voxtral",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return false;
         if(speech)voxtralTtsApproved=true;else voxtralSttApproved=true;return true;
     }
-    private bool ReserveVoxtralRequest(){if(!VoxtralRules.CanCall(voxtralCalls,voxtralSttApproved||voxtralTtsApproved)||!VoxtralAvailable)return false;voxtralCalls++;return true;}
+    private bool AuthorizeVoxtralRealtime(Window owner){
+        if(!VoxtralAvailable||voxtralCalls>=VoxtralRules.MaxCalls)return false;
+        if(voxtralRealtimeApproved)return true;
+        if(MessageBox.Show(owner,"Transmitir o áudio do microfone à Mistral enquanto você fala, inclusive silêncios, até finalizar cada turno? Pode gerar cobrança. Até 20 chamadas Voxtral por sessão, incluindo voz e outros modos; não é limite monetário. Silenciar ou encerrar interrompe o envio futuro, mas não recupera áudio já enviado. Autorizar nesta sessão do aplicativo?","Nova • Voxtral Realtime",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return false;
+        voxtralRealtimeApproved=true;return true;
+    }
+    private bool ReserveVoxtralRequest(){if(!VoxtralRules.CanCall(voxtralCalls,voxtralSttApproved||voxtralTtsApproved||voxtralRealtimeApproved)||!VoxtralAvailable)return false;voxtralCalls++;return true;}
     private void ConfigureVoxtral(object sender,RoutedEventArgs e){
         if(busy||listening||conversation||localFreeTalk||awaitingSpeech)return;
         var config=VoxtralConfig();var w=new Window{Owner=this,Title="Nova Voice • Voxtral",Width=570,Height=420,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
@@ -31,8 +37,8 @@ public partial class MainWindow {
         Note("ID da voz (Gabriela, português: voice_480)");var voice=new TextBox{Text=config.Voice,MaxLength=100};p.Children.Add(voice);
         Note("Chamadas nesta sessão: "+voxtralCalls+" / "+VoxtralRules.MaxCalls+". A chave é protegida pelo Windows.");
         var save=new Button{Content="Salvar configuração",Margin=new Thickness(0,12,0,0)};p.Children.Add(save);
-        save.Click+=(_,_)=>{if(!VoxtralRules.VoiceId(voice.Text.Trim())||key.Password.Any(char.IsWhiteSpace)){MessageBox.Show(w,"Confira a chave e o ID da voz.");return;}try{WriteAccount(VoxtralFile,new VoxtralSettings(key.Password.Trim(),voice.Text.Trim()));voxtralSttApproved=voxtralTtsApproved=false;w.DialogResult=true;}catch{MessageBox.Show(w,"Não foi possível salvar.");}};
-        var remove=new Button{Content="Remover chave"};p.Children.Add(remove);remove.Click+=(_,_)=>{try{System.IO.File.Delete(AccountFile(VoxtralFile));voxtralSttApproved=voxtralTtsApproved=false;w.DialogResult=true;}catch{MessageBox.Show(w,"Não foi possível remover.");}};
+        save.Click+=(_,_)=>{if(!VoxtralRules.VoiceId(voice.Text.Trim())||key.Password.Any(char.IsWhiteSpace)){MessageBox.Show(w,"Confira a chave e o ID da voz.");return;}try{WriteAccount(VoxtralFile,new VoxtralSettings(key.Password.Trim(),voice.Text.Trim()));voxtralSttApproved=voxtralTtsApproved=voxtralRealtimeApproved=false;w.DialogResult=true;}catch{MessageBox.Show(w,"Não foi possível salvar.");}};
+        var remove=new Button{Content="Remover chave"};p.Children.Add(remove);remove.Click+=(_,_)=>{try{System.IO.File.Delete(AccountFile(VoxtralFile));voxtralSttApproved=voxtralTtsApproved=voxtralRealtimeApproved=false;w.DialogResult=true;}catch{MessageBox.Show(w,"Não foi possível remover.");}};
         w.Content=new ScrollViewer{Content=p,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};w.ShowDialog();
     }
     private async Task<byte[]> GenerateVoxtralSpeech(string text,CancellationToken token){

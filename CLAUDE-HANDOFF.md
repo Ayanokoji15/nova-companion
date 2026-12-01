@@ -67,3 +67,7 @@ Base sincronizada: fb14e692, CI do Claude aprovado. Mudo na conversa Whisper: de
 
 ### Voxtral 3 (ChatGPT)
 Integração opcional com endpoints oficiais Mistral de transcrição de arquivo por turno e síntese WAV, voz Gabriela em português por padrão. Chave separada DPAPI, consentimento específico para áudio e texto, 20 chamadas por sessão compartilhadas e sem fallback online. Não é streaming realtime; testes de API real precisam de chave e autorização. Vosk/Whisper/Piper preservados.
+
+
+### Voxtral Realtime (ChatGPT)
+Modelo oficial de arquivo corrigido para voxtral-mini-transcribe-3. Nova opção Realtime conecta via WebSocket oficial, envia PCM 16 kHz mono enquanto microfone grava, mostra deltas no painel de voz e usa transcription.done para o turno. Latência de transcrição solicitada 480 ms (não garantia). Limite 20 chamadas combinado, consentimento separado para streaming, fila limitada, timeout, cancelamento e sem fallback pago. Geração de fala continua WAV por resposta; não há full-duplex nem streaming TTS neste commit. Validar API real com chave autorizada. Referências: https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-in-realtime e https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files .
