@@ -161,6 +161,12 @@ Equal("Reminder valid",NovaModuleRules.ValidReminder("teste",DateTimeOffset.Unix
 Equal("Local code completion",NovaModuleRules.Completions("cust","customerName custom customerName").Contains("customerName").ToString(),"True");
 Equal("Local completion empty prefix",NovaModuleRules.Completions("","customerName").Length.ToString(),"0");
 Equal("Local completion unique",NovaModuleRules.Completions("cust","customer customer").Count(v=>v=="customer").ToString(),"1");
+Equal("Switch Claude",NovaInteractionRules.TryProvider("use o claude",out var claudeSwitch)&&claudeSwitch==8?"yes":"no","yes");
+Equal("Switch auto",NovaInteractionRules.TryProvider("mude para automático",out var autoSwitch)&&autoSwitch==2?"yes":"no","yes");
+Equal("Switch quoted content not a command",NovaInteractionRules.TryProvider("explique como usar o Claude",out _).ToString(),"False");
+Equal("Switch cannot run extra task",NovaInteractionRules.TryProvider("use Claude para criar arquivo",out _).ToString(),"False");
+Equal("Chinese interface maps conversation",NovaInteractionRules.ConversationIndex(3).ToString(),"3");
+Equal("Korean interface maps conversation",NovaInteractionRules.ConversationIndex(2).ToString(),"6");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

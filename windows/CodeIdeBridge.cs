@@ -16,13 +16,13 @@ public partial class MainWindow {
         if(listening){Status.Text="Encerre a escuta antes de abrir Nova Code.";return;}
         if(!busy&&(conversation||awaitingSpeech||localLoading||localWakeCapture!=null||voiceJob!=null)){EndConversation(this,new RoutedEventArgs());UpdateConnectionStatus();}
         if(ideWindow==null){
-            ideWindow=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),()=>ideProvider,i=>{if(!busy&&i>=0&&i<AiProviders.Length){ideProvider=i;SaveIdeProvider();}},()=>ShowChat(this,new RoutedEventArgs()),()=>ShowSettings(this,new RoutedEventArgs()),()=>EmergencyStop(this,new RoutedEventArgs()),()=>busy||listening,()=>ConfigureClaude(this,new RoutedEventArgs()));
+            ideWindow=new CodeIdeWindow(ScanCodeRoot,CodeFileAllowed,CodePathHasLink,AskIdeAgent,CancelIdeAgent,()=>ideMessages.Clear(),AiProviders.Select(p=>p.Name).ToArray(),()=>ideProvider,i=>{if(!busy&&i>=0&&i<AiProviders.Length){ideProvider=i;SaveIdeProvider();}},()=>ShowChat(this,new RoutedEventArgs()),()=>OpenIdeModelSettings(),()=>EmergencyStop(this,new RoutedEventArgs()),()=>busy||listening,()=>ConfigureClaude(this,new RoutedEventArgs()));
             CodePage.Content=ideWindow;
         }
-        ideWindow.SyncModel();
+        ideWindow.SyncModel();ideWindow.LocalizeCode(T);
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.40 | Nova Code";
+        Title="Nova Companion • v0.9.41 | Nova Code";
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
@@ -30,13 +30,13 @@ public partial class MainWindow {
         bool returning=CodePage.Visibility==Visibility.Visible;
         CodePage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Visible;
         RestoreChatSidebar();if(returning&&!busy&&!listening&&!awaitingSpeech)UpdateConnectionStatus();
-        Title="Nova Companion • v0.9.40";
+        Title="Nova Companion • v0.9.41";
     }
     private void WorkspaceShortcuts(object sender,KeyEventArgs e){
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
         if(e.Key==Key.D1){e.Handled=true;ShowChat(this,new RoutedEventArgs());}
         else if(e.Key==Key.D2){e.Handled=true;LaunchCodeIde(this,new RoutedEventArgs());}
-        else if(e.Key==Key.OemComma){e.Handled=true;ShowSettings(this,new RoutedEventArgs());}
+        else if(e.Key==Key.OemComma){e.Handled=true;if(CodePage.Visibility==Visibility.Visible)OpenIdeModelSettings();else ShowSettings(this,new RoutedEventArgs());}
     }
     protected override void OnClosing(CancelEventArgs e){
         base.OnClosing(e);
@@ -47,6 +47,7 @@ public partial class MainWindow {
     private void CancelIdeAgent(){webCancelGeneration++;CancelAiTransport();CancelPublicSearch();CancelAccountRequests();}
     private async Task<string> AskIdeAgent(string prompt,string? context){
         if(busy||closed)return "Nova ocupada.";
+        if(NovaInteractionRules.TryProvider(prompt,out int target))return SelectProviderByRequest(target,true)??"Seleção não reconhecida.";
         if(Online.IsChecked!=true&&ideProvider!=5&&ideProvider!=2&&!(SmartFallback&&AiRoutingPolicy.IsFreeOnline(ideProvider)))return "Ative IA online ou selecione um modelo local no Nova Code.";
         busy=true;ideRequestActive=true;int generation=webCancelGeneration;
         try{

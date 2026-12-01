@@ -144,9 +144,9 @@ public partial class CodeIdeWindow:UserControl {
         return DiscardDirty();
     }
     private void ExitIde(object sender,RoutedEventArgs e)=>showChat();
-    private void FocusExplorer(object sender,RoutedEventArgs e)=>FileTree.Focus();
-    private void FocusSearch(object sender,RoutedEventArgs e)=>FileFilter.Focus();
-    private void FocusAgent(object sender,RoutedEventArgs e)=>AgentInput.Focus();
+    private void FocusExplorer(object sender,RoutedEventArgs e){if(working)return;if(root==null){OpenProject(sender,e);return;}FileTree.Focus();IdeStatus.Text="Explorador: clique duas vezes em um arquivo.";}
+    private void FocusSearch(object sender,RoutedEventArgs e){if(root==null){IdeStatus.Text="Abra uma pasta antes de buscar arquivos.";return;}FileFilter.Focus();FileFilter.SelectAll();IdeStatus.Text="Digite para filtrar os arquivos.";}
+    private void FocusAgent(object sender,RoutedEventArgs e){AgentInput.Focus();IdeStatus.Text="Descreva sua tarefa no Nova Agent.";}
     private void QuickPrompt(object sender,RoutedEventArgs e){if(sender is Button b){AgentInput.Text=b.Tag?.ToString()??"";IncludeFile.IsChecked=true;AgentInput.Focus();}}
     private void ClearOutput(object sender,RoutedEventArgs e)=>Output.Clear();
     private void ClearAgent(object sender,RoutedEventArgs e){if(!working){ClearProjectProposal();AgentChat.Clear();lastAnswer="";proposalFile=null;proposalBase=null;clearAi();}}
@@ -155,7 +155,7 @@ public partial class CodeIdeWindow:UserControl {
         if(working||string.IsNullOrWhiteSpace(AgentInput.Text))return;
         ClearProjectProposal();
         if(assistantBusy()){IdeStatus.Text="Nova ocupada em outra consulta. Seu texto foi mantido.";return;}
-        var prompt=AgentInput.Text.Trim();if(prompt.Length>18000){IdeStatus.Text="Pedido excede 18 mil caracteres.";return;}string? context=null;proposalFile=null;proposalBase=null;
+        var prompt=AgentInput.Text.Trim();if(NovaInteractionRules.TryProvider(prompt,out _)){AgentInput.Clear();lastAnswer=await ask(prompt,null);AgentChat.AppendText("\n"+lastAnswer+"\n");AgentChat.ScrollToEnd();SyncModel();IdeStatus.Text=lastAnswer;return;}if(prompt.Length>18000){IdeStatus.Text="Pedido excede 18 mil caracteres.";return;}string? context=null;proposalFile=null;proposalBase=null;
         if(IncludeFile.IsChecked==true){
             if(Current is not OpenFile f){IdeStatus.Text="Abra um arquivo para anexar.";return;}
             var value=f.Editor.Text;if(value.Length>18000){value=f.Editor.SelectedText;if(string.IsNullOrEmpty(value)||value.Length>18000){IdeStatus.Text="Selecione um trecho de até 18 mil caracteres.";return;}}
@@ -181,11 +181,11 @@ public partial class CodeIdeWindow:UserControl {
     private void CancelOperation(object sender,RoutedEventArgs e)=>RequestCancel();
     public void RequestCancel(){if(agentWorking)cancelAi();commandCancel?.Cancel();if(working)IdeStatus.Text=agentWorking||commandCancel!=null?"Cancelamento solicitado.":"Aguarde o término da indexação.";else IdeStatus.Text="Nenhuma operação em andamento.";}
     private async void RunTests(object sender,RoutedEventArgs e){
-        if(working||root==null)return;var picker=new Microsoft.Win32.OpenFileDialog{InitialDirectory=root,Filter="Projeto .NET|*.csproj;*.sln"};if(picker.ShowDialog(HostWindow)!=true)return;
+        if(working)return;if(root==null){IdeStatus.Text="Abra uma pasta antes de executar testes .NET.";return;}var picker=new Microsoft.Win32.OpenFileDialog{InitialDirectory=root,Filter="Projeto .NET|*.csproj;*.sln"};if(picker.ShowDialog(HostWindow)!=true)return;
         try{var file=Resolve(IO.Path.GetRelativePath(root,picker.FileName));var exe=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"dotnet","dotnet.exe");if(!IO.File.Exists(exe)){Log("SDK .NET não encontrado. Nenhuma instalação automática.");return;}await RunCommand(exe,new[]{"test",file,"--no-restore"},true);}catch(Exception ex){Log(ex.Message);}
     }
     private async void GitStatus(object sender,RoutedEventArgs e){
-        if(working||root==null)return;var exe=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Git","cmd","git.exe");
+        if(working)return;if(root==null){IdeStatus.Text="Abra uma pasta Git antes de consultar o status.";return;}var exe=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Git","cmd","git.exe");
         if(!IO.File.Exists(exe)){Log("Git não encontrado. Nenhuma instalação automática.");return;}await RunCommand(exe,new[]{"--no-optional-locks","-c","core.fsmonitor=false","status","--short","--branch"},false);
     }
     private async Task RunCommand(string exe,string[] args,bool tests){

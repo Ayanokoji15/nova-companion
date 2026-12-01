@@ -203,6 +203,7 @@ public partial class MainWindow : Window
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter&&Keyboard.Modifiers!=ModifierKeys.Shift){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(){
         var text=Input.Text.Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());Input.Clear();return;}if(busy||listening)return;lastInteraction=DateTimeOffset.UtcNow;
+        if(NovaInteractionRules.TryProvider(text,out var target)){var reply=SelectProviderByRequest(target,false);if(reply!=null){Input.Clear();Add("Você",text);Add(AssistantName,reply);messages.Add(new("user",text));messages.Add(new("assistant",reply));SaveMemory();if(Voice.IsChecked==true)_=SpeakVoice(reply);return;}}
         if(chatAttachment!=null){await SubmitAttachedTurn(text);return;}
         var companionRequest=IsCompanionCommand(text);var search=companionRequest||IsVisualQuestion(text)?null:WebIntentRules.Search(text);var website=companionRequest||search!=null?null:WebsiteIntent(text);var webCommand=website!=null||search!=null;var jarvisRequest=!webCommand&&IsJarvisRequest(text);StopVoiceEngine();busy=true;int turnGeneration=webCancelGeneration;int contextCount=messages.Count;SetChatPending(true);Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!webCommand&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
         try{

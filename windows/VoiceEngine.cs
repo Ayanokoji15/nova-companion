@@ -33,7 +33,7 @@ public partial class MainWindow {
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
     private async Task SpeakVoice(string text,bool proactive=false,bool force=false){
         if(closed||(!force&&Voice.IsChecked!=true))return;
-        text=SpokenText(text);if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"... A resposta completa está no chat.";if(text.Length>1800)text=text[..1800]+"... A resposta completa está no chat.";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
+        text=SpokenText(text);if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
         awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
         var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var voxtral=VoiceEngineChoice.SelectedIndex==2;var selected=VoiceChoice.SelectedItem as string;
@@ -128,6 +128,6 @@ public partial class MainWindow {
     private async void TestUnifiedVoice(object sender,RoutedEventArgs e){
         if(busy||listening)return;
         var lang=CultureInfo.GetCultureInfo(SpeechLanguage).TwoLetterISOLanguageName;
-        await SpeakVoice(lang switch{"pt"=>"Olá! Sou "+AssistantName+". Esta é uma demonstração da minha voz.","en"=>"Hello! This is my voice.","zh"=>"你好，这是我的声音。","es"=>"Hola, esta es mi voz.","ja"=>"こんにちは、私の声です。","ko"=>"안녕하세요. 제 목소리입니다.",_=>AssistantName},force:true);
+        await SpeakVoice(lang switch{"pt"=>"Olá! Sou "+AssistantName+". Esta é uma demonstração da minha voz.","en"=>"Hello! This is my voice.","zh"=>"你好，这是我的声音。","es"=>"Hola, esta es mi voz.","ja"=>"こんにちは、私の声です。","ko"=>"안녕하세요. 제 목소리입니다.","fr"=>"Bonjour ! Voici ma voix.","de"=>"Hallo! Das ist meine Stimme.","ru"=>"Привет! Это мой голос.","it"=>"Ciao! Questa è la mia voce.",_=>AssistantName},force:true);
     }
 }

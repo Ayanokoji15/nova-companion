@@ -85,3 +85,7 @@ Central Nova com Memory (CRUD e busca do perfil existente), Swarm (dois provedor
 Complemento Nova Code: planejamento separado da execução, sugestão de trecho IA com contexto limitado e revisão antes de inserir, autocompletar local por Ctrl+Espaço, checkpoint em memória do último lote não salvo (não reverte disco, bloqueia conflitos e é invalidado ao salvar). Guardian abre Privacidade; pesquisa respeita cancelamento global. GitHub completo, terminal genérico, prévia web, agente multi-etapas com execução e streaming de TTS ainda são pendências.
 
 Revisão de privacidade: planejamento e sugestões isolam histórico do IDE e memória/perfil de projeto no prompt. Git ganhou consultas locais de diferenças (estatísticas), commits e branches; não realiza push/commit. Lembretes aguardam a Nova estar ativa para evitar sobrepor outros apps.
+
+
+## v0.9.41 — feedback de interface e seleção de IA
+Link do site oficial, contraste explícito em botões e template de lista, dicionário ampliado e vínculo do idioma de conversa ao alterar interface; seletor separado continua disponível. Comando local de troca de provedor sem chamada externa e sem seleção de credencial ausente, chat e IDE independentes. Configuração modal do Code, atalhos identificados e mensagens quando faltam pasta/Git/SDK. Tradução integral de mensagens dinâmicas e telas auxiliares ainda não concluída; motores de voz dependem do idioma disponível. Teste visual e de áudio no Windows pendente.

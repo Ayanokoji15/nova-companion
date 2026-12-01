@@ -49,6 +49,7 @@ public partial class CodeIdeWindow {
     }
     private async void AskProjectAgent(object sender,RoutedEventArgs e){
         if(working||assistantBusy()||string.IsNullOrWhiteSpace(AgentInput.Text))return;
+        if(NovaInteractionRules.TryProvider(AgentInput.Text,out _)){AskAgent(sender,e);return;}
         if(root==null){IdeStatus.Text="Abra uma pasta do projeto primeiro.";return;}
         var prompt=AgentInput.Text.Trim();if(prompt.Length>12000){IdeStatus.Text="Pedido muito longo (12 mil caracteres).";return;}
         var context=ChooseProjectContext(prompt);if(context==null)return;
