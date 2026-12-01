@@ -106,6 +106,21 @@ jobs:
           path: out/windows/
           if-no-files-found: error
           retention-days: 7
+      - name: Build standard Windows installer
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content windows/NovaCompanion.csproj -Raw)).Project.PropertyGroup.Version
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) { $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue; if (!$cmd) { throw 'Inno Setup not found on runner' }; $iscc = $cmd.Source }
+          & $iscc "/DAppVersion=$version" windows/NovaSetup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+          Get-ChildItem out/installer -Filter *.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content -Encoding utf8 out/installer/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-Installer-Windows-x64-${{ github.ref_name }}
+          path: out/installer/
+          if-no-files-found: error
+          retention-days: 7
       - name: Publish optional lightweight build
         if: github.event_name == 'workflow_dispatch' && inputs.lite
         run: dotnet publish windows/NovaCompanion.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=false -o out/lite

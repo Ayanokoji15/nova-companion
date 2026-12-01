@@ -17,3 +17,6 @@ Configurações > Inteligência > Local: escolha Leve, Equilibrado ou Avançado;
 
 
 v0.9.32 — Nova redesign: chat minimalista, menu recolhível, entrada multiline, botão parar, copiar última resposta e sugestões na tela inicial. Versão anterior preservada. Cancelamento impede publicação da resposta atrasada, mas chamadas de rede podem levar tempo até encerrar. Teste visual pendente.
+
+
+v0.9.33 — pacote candidato: conversas separadas, histórico local DPAPI opcional, busca/renomear/excluir, anexos de texto/PDF/DOCX/PNG/JPEG com prévia e autorização, transporte cancelável, salvar todos no editor e revisão vinculada ao arquivo original. Imagens usam Groq Vision; PDFs sem texto não têm OCR. Instalador Standard Inno Setup sem assinatura; atualização verifica releases, não executa downloads. Compilação e uso real ainda pendentes.

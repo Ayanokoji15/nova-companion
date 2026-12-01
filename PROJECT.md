@@ -122,3 +122,7 @@ Instalação assistida via WinGet oficial, download de modelo local permitido co
 
 ## v0.9.32 — Chat redesign
 Interface escura inspirada em chats modernos, entrada central e seletor de IA junto ao compositor, menu recolhível, sugestões e cópia de resposta. Cancelamento lógico de turno, preservação do editor e do Smart API. Testes de compilação e visual pendentes.
+
+
+## v0.9.33 — consolidação candidata
+Histórico por conversa e opt-in DPAPI, anexos individuais com prévia, limite de 10 MB e 16 mil caracteres/10 páginas, sem salvar conteúdo anexado no histórico. Imagens em rota Groq visual explícita; PDF via PdfPig 0.1.16. Transporte de IA cancelável, contexto IDE separado, salvar todos e proteção de aplicação da proposta. Instalador per-user Inno Setup e verificação opt-in de releases. Sem assinatura digital, atualização silenciosa, OCR ou teste manual confirmado. Requer revisão antes de V1.0.

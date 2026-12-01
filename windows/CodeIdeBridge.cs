@@ -8,7 +8,7 @@ public partial class MainWindow {
     private readonly List<Message> ideMessages=new();
     private void OpenIdeOnStartup(object sender,RoutedEventArgs e){
         if(startupIdeOpened)return;startupIdeOpened=true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;ShowChat(this,new RoutedEventArgs());LoadOfflineChoice();RefreshSmartStatus();}}));
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,new Action(()=>{if(!closed){WindowState=WindowState.Maximized;ShowChat(this,new RoutedEventArgs());LoadOfflineChoice();RefreshSmartStatus();LoadUpdatePreference();}}));
     }
     private void LaunchCodeIde(object sender,RoutedEventArgs e){
         if(closed||CodePage.Visibility==Visibility.Visible)return;
@@ -39,6 +39,7 @@ public partial class MainWindow {
     }
     protected override void OnClosing(CancelEventArgs e){
         base.OnClosing(e);
+        if(!e.Cancel&&chatAttachment!=null){if(MessageBox.Show(this,"O anexo ainda não foi enviado. Fechar e descartá-lo?","Nova",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes){e.Cancel=true;return;}}
         if(!e.Cancel&&offlineSetup!=null){offlineSetup.Cancel();e.Cancel=true;return;}
         if(!e.Cancel&&ideWindow!=null&&!ideWindow.ConfirmAppClose())e.Cancel=true;
     }

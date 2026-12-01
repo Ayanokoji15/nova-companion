@@ -78,5 +78,13 @@ Equal("manual when disabled",string.Join(",",AiRoutingPolicy.SmartChain(0,false)
 Equal("paid remains manual",string.Join(",",AiRoutingPolicy.SmartChain(8,true)),"8");
 Equal("connected plan remains manual",string.Join(",",AiRoutingPolicy.SmartChain(13,true)),"13");
 Equal("local remains local",string.Join(",",AiRoutingPolicy.SmartChain(5,true)),"5");
+Equal("empty chat title",ChatSessionRules.Title("  "),"Nova conversa");
+Equal("normalized chat title",ChatSessionRules.Title("hello\n  world"),"hello world");
+Equal("bounded chat title",ChatSessionRules.Title(new string('x',200)).Length.ToString(),"68");
+Equal("case insensitive search",ChatSessionRules.Matches("Nova Code","code").ToString(),"True");
+Equal("pdf supported",ChatSessionRules.TextExtension(".PDF").ToString(),"True");
+Equal("exe rejected",ChatSessionRules.TextExtension(".exe").ToString(),"False");
+Equal("jpeg supported",ChatSessionRules.ImageExtension(".JPG").ToString(),"True");
+Equal("svg rejected",ChatSessionRules.ImageExtension(".svg").ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
