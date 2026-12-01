@@ -1,4 +1,6 @@
 using NovaCompanion;
+using System.Text.Json;
+if(args.Length==1&&args[0]=="--mcp-fixture"){McpFixture.Run();return 0;}
 int failures=0,tests=0;
 void Equal(string label,string? actual,string? expected){
     tests++;if(actual!=expected){failures++;Console.Error.WriteLine($"FAIL {label}: expected [{expected}], got [{actual}]");}
@@ -116,5 +118,39 @@ Equal("MCP argument count",launchArgs.Length.ToString(),"2");
 Equal("MCP malformed args denied",McpHubRules.ParseArgs("{}",out _).ToString(),"False");
 Equal("MCP object accepted",McpHubRules.ParseObject("{\"path\":\"demo\"}",out _).ToString(),"True");
 Equal("MCP array denied",McpHubRules.ParseObject("[]",out _).ToString(),"False");
+try{
+    string executable=Environment.ProcessPath??throw new InvalidOperationException("Missing process path");
+    string[] fixtureArgs=System.IO.Path.GetFileNameWithoutExtension(executable).Equals("dotnet",StringComparison.OrdinalIgnoreCase)?new[]{typeof(McpFixture).Assembly.Location,"--mcp-fixture"}:new[]{"--mcp-fixture"};
+    using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+    using var client=new ReaMcpClient(executable,fixtureArgs,AppContext.BaseDirectory);
+    await client.Initialize(timeout.Token);
+    var tools=await client.Discover(timeout.Token);
+    Equal("MCP end-to-end discovered",tools.Count.ToString(),"1");
+    Equal("MCP end-to-end name",tools.First().Name,"fixture_echo");
+    using var payload=JsonDocument.Parse("{\"text\":\"Nova\"}");
+    var response=await client.Invoke("fixture_echo",payload.RootElement,timeout.Token);
+    using var evidence=JsonDocument.Parse(response);
+    Equal("MCP end-to-end response",evidence.RootElement.GetProperty("structuredContent").GetProperty("echo").GetString(),"Nova");
+    bool denied=false;try{await client.Invoke("unknown",payload.RootElement,timeout.Token);}catch(InvalidOperationException){denied=true;}
+    Equal("MCP undiscovered call denied",denied.ToString(),"True");
+}catch(Exception ex){Equal("MCP end-to-end integration",ex.GetType().Name,"success");}
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
+
+internal static class McpFixture {
+    internal static void Run(){
+        string? line;
+        while((line=Console.ReadLine())!=null){
+            using var doc=JsonDocument.Parse(line);var request=doc.RootElement;
+            if(!request.TryGetProperty("id",out var id))continue;
+            string method=request.GetProperty("method").GetString()??"";
+            object result=method switch{
+                "initialize"=>new{protocolVersion="2025-03-26",capabilities=new{tools=new{}},serverInfo=new{name="fixture",version="1"}},
+                "tools/list"=>new{tools=new[]{new{name="fixture_echo",description="Local deterministic test",inputSchema=new{type="object",properties=new{text=new{type="string"}}}}}},
+                "tools/call"=>new{structuredContent=new{echo=request.GetProperty("params").GetProperty("arguments").GetProperty("text").GetString()}},
+                _=>new{}
+            };
+            Console.WriteLine(JsonSerializer.Serialize(new{jsonrpc="2.0",id=id.Clone(),result}));
+        }
+    }
+}
