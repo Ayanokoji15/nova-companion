@@ -158,6 +158,9 @@ Equal("Research query cap",NovaModuleRules.Queries("A\nB\nA\nC\nD").Length.ToStr
 Equal("Research oversized",NovaModuleRules.Queries(new string('x',251)).Length.ToString(),"0");
 Equal("Reminder past blocked",NovaModuleRules.ValidReminder("teste",DateTimeOffset.UnixEpoch,DateTimeOffset.UnixEpoch.AddMinutes(1)).ToString(),"False");
 Equal("Reminder valid",NovaModuleRules.ValidReminder("teste",DateTimeOffset.UnixEpoch.AddMinutes(1),DateTimeOffset.UnixEpoch).ToString(),"True");
+Equal("Local code completion",NovaModuleRules.Completions("cust","customerName custom customerName").Contains("customerName").ToString(),"True");
+Equal("Local completion empty prefix",NovaModuleRules.Completions("","customerName").Length.ToString(),"0");
+Equal("Local completion unique",NovaModuleRules.Completions("cust","customer customer").Count(v=>v=="customer").ToString(),"1");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

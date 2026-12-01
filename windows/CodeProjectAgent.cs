@@ -112,7 +112,9 @@ public partial class CodeIdeWindow {
         try{
             // Revalidate immediately before staging; the existing save path checks external conflicts.
             foreach(var change in proposal.Changes){var full=Resolve(change.Path,!change.Create);if(change.Create?IO.File.Exists(full):ReadProjectText(change.Path)!=proposal.Originals[change.Path])throw new InvalidOperationException("Conflito: "+change.Path);}
-            foreach(var change in proposal.Changes){LoadFile(change.Path,change.Create);var file=Current??throw new InvalidOperationException();file.Editor.Text=change.Content;}
+            var checkpoint=new List<StagedChange>();lastStagedBatch=null;
+            foreach(var change in proposal.Changes){LoadFile(change.Path,change.Create);var file=Current??throw new InvalidOperationException();checkpoint.Add(new StagedChange(file,file.Editor.Text,change.Content,change.Create));file.Editor.Text=change.Content;}
+            lastStagedBatch=checkpoint;
             ClearProjectProposal();IdeStatus.Text=proposal.Changes.Count+" arquivo(s) preparados. Revise e use Salvar todos.";Log("Proposta aplicada às abas; nenhum arquivo salvo.");
         }catch(Exception ex){IdeStatus.Text="Aplicação interrompida; confira as abas. "+ex.Message;}
     }

@@ -56,7 +56,7 @@ public partial class MainWindow {
             "Chamadas pagas nesta sessão: "+paidAttempts+" / "+PaidLimit,
             "Chamadas Voxtral: "+voxtralCalls+" / "+VoxtralRules.MaxCalls
         })));
-        ModuleButton(p,"Configurações de privacidade",()=>{w.Close();ShowSettings(this,new RoutedEventArgs());});
+        ModuleButton(p,"Configurações de privacidade",()=>{w.Close();ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=PrivacyTab;});
         ModuleButton(p,"Gerenciar lembranças",()=>{w.Close();OpenMemoryCenter();});
         ModuleButton(p,"Parar atividades e revogar automação",()=>{w.Close();EmergencyStop(this,new RoutedEventArgs());});
         w.ShowDialog();

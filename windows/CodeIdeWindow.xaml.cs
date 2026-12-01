@@ -51,6 +51,7 @@ public partial class CodeIdeWindow:UserControl {
                 if(e.Key==Key.S){e.Handled=true;SaveFile(this,new RoutedEventArgs());}
                 else if(e.Key==Key.O){e.Handled=true;OpenProject(this,new RoutedEventArgs());}
                 else if(e.Key==Key.W){e.Handled=true;CloseFile(this,new RoutedEventArgs());}
+                else if(e.Key==Key.Space&&Current?.Editor.IsKeyboardFocusWithin==true){e.Handled=true;OpenLocalCompletion(this,new RoutedEventArgs());}
                 else if(e.Key==Key.Enter&&AgentInput.IsKeyboardFocusWithin){e.Handled=true;AskProjectAgent(this,new RoutedEventArgs());}
             }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.F){e.Handled=true;FileFilter.Focus();}
         };
@@ -78,7 +79,7 @@ public partial class CodeIdeWindow:UserControl {
             string selected=IO.Path.GetFullPath(picker.FolderName);
             var drive=new IO.DriveInfo(IO.Path.GetPathRoot(selected)!);
             if(drive.DriveType!=IO.DriveType.Fixed||IO.Path.TrimEndingDirectorySeparator(selected)==IO.Path.TrimEndingDirectorySeparator(drive.RootDirectory.FullName)||hasLink(selected))throw new InvalidOperationException("Escolha uma pasta local, não a raiz ou um link.");
-            root=selected;ClearProjectProposal();open.Clear();Editors.Items.Clear();WelcomePane.Visibility=Visibility.Visible;Breadcrumb.Text="Abra um arquivo no explorador";CursorStatus.Text="UTF-8";files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
+            root=selected;lastStagedBatch=null;ClearProjectProposal();open.Clear();Editors.Items.Clear();WelcomePane.Visibility=Visibility.Visible;Breadcrumb.Text="Abra um arquivo no explorador";CursorStatus.Text="UTF-8";files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
         }catch(Exception ex){IdeStatus.Text=ex.Message;}
     }
     private async Task Index(){if(root==null||working)return;working=true;try{var r=root;var result=await Task.Run(()=>scan(r));files=result.Files;PopulateTree();IdeStatus.Text=files.Length+" arquivos"+(result.Limited?" • listagem parcial":"");}catch{IdeStatus.Text="Falha ao listar arquivos.";}finally{working=false;}}
@@ -128,7 +129,7 @@ public partial class CodeIdeWindow:UserControl {
             try{using(var stream=new IO.FileStream(temp,IO.FileMode.CreateNew,IO.FileAccess.Write,IO.FileShare.None)){stream.Write(data);stream.Flush(true);}Resolve(f.Relative);if(new IO.FileInfo(path).Length>128000||!IO.File.ReadAllBytes(path).SequenceEqual(f.Original))throw new InvalidOperationException("Conflito externo.");IO.File.Replace(temp,path,null);}finally{if(IO.File.Exists(temp))IO.File.Delete(temp);}
             f.Undo=current;
         }
-        f.New=false;f.Original=data;f.SavedText=Decode(data);if(restore)f.Editor.Text=f.SavedText;UpdateTab(f);
+        lastStagedBatch=null;f.New=false;f.Original=data;f.SavedText=Decode(data);if(restore)f.Editor.Text=f.SavedText;UpdateTab(f);
     }
     private async void SaveFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f||!f.Dirty)return;try{if(MessageBox.Show(HostWindow,"Salvar "+f.Relative+"? A versão anterior permanece nesta aba até o próximo salvamento.","Nova Code • salvar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;Persist(f,Encode(f,f.Editor.Text));Log("Salvo: "+f.Relative);await Index();}catch(Exception ex){IdeStatus.Text=ex.Message;}}
     private async void SaveAllFiles(object sender,RoutedEventArgs e){
