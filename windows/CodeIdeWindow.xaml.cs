@@ -27,9 +27,9 @@ public partial class CodeIdeWindow:UserControl {
     private readonly Func<bool> assistantBusy;
     private bool agentWorking;
     private Window HostWindow=>Window.GetWindow(this)??throw new InvalidOperationException("IDE sem janela principal.");
-    private void OpenIdeSettings(object sender,RoutedEventArgs e)=>showSettings();
+    private void OpenIdeSettings(object sender,RoutedEventArgs e){if(working||assistantBusy()){IdeStatus.Text="Finalize a operação atual antes de configurar a IA.";return;}showSettings();}
     private void OpenClaudeSettings(object sender,RoutedEventArgs e){if(!working&&!assistantBusy())configureClaude();}
-    private void EmergencyIde(object sender,RoutedEventArgs e)=>emergency();
+    private void EmergencyIde(object sender,RoutedEventArgs e){emergency();IdeStatus.Text="Parada solicitada • permissões de automação revogadas.";}
     private CancellationTokenSource? commandCancel;
     private sealed class OpenFile {
         public required string Relative;
@@ -147,7 +147,7 @@ public partial class CodeIdeWindow:UserControl {
     private void FocusExplorer(object sender,RoutedEventArgs e){if(working)return;if(root==null){OpenProject(sender,e);return;}FileTree.Focus();IdeStatus.Text="Explorador: clique duas vezes em um arquivo.";}
     private void FocusSearch(object sender,RoutedEventArgs e){if(root==null){IdeStatus.Text="Abra uma pasta antes de buscar arquivos.";return;}FileFilter.Focus();FileFilter.SelectAll();IdeStatus.Text="Digite para filtrar os arquivos.";}
     private void FocusAgent(object sender,RoutedEventArgs e){AgentInput.Focus();IdeStatus.Text="Descreva sua tarefa no Nova Agent.";}
-    private void QuickPrompt(object sender,RoutedEventArgs e){if(sender is Button b){AgentInput.Text=b.Tag?.ToString()??"";IncludeFile.IsChecked=true;AgentInput.Focus();}}
+    private void QuickPrompt(object sender,RoutedEventArgs e){if(sender is Button b&&!working){AgentInput.Text=b.Tag?.ToString()??"";IncludeFile.IsChecked=Current!=null;AgentInput.Focus();IdeStatus.Text=Current==null?"Abra um arquivo para incluir contexto.":"Pedido preparado. Revise e envie." ;}}
     private void ClearOutput(object sender,RoutedEventArgs e)=>Output.Clear();
     private void ClearAgent(object sender,RoutedEventArgs e){if(!working){ClearProjectProposal();AgentChat.Clear();lastAnswer="";proposalFile=null;proposalBase=null;clearAi();}}
     private void CopyAgentReply(object sender,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(lastAnswer))return;try{Clipboard.SetText(lastAnswer);IdeStatus.Text="Resposta copiada.";}catch{IdeStatus.Text="Não foi possível copiar.";}}

@@ -167,6 +167,9 @@ Equal("Switch quoted content not a command",NovaInteractionRules.TryProvider("ex
 Equal("Switch cannot run extra task",NovaInteractionRules.TryProvider("use Claude para criar arquivo",out _).ToString(),"False");
 Equal("Chinese interface maps conversation",NovaInteractionRules.ConversationIndex(3).ToString(),"3");
 Equal("Korean interface maps conversation",NovaInteractionRules.ConversationIndex(2).ToString(),"6");
+Equal("Switch polite question",NovaInteractionRules.TryProvider("pode usar o Claude?",out var politeSwitch)&&politeSwitch==8?"yes":"no","yes");
+Equal("Switch informal pra",NovaInteractionRules.TryProvider("troque a IA pra Gemini",out var informalSwitch)&&informalSwitch==3?"yes":"no","yes");
+Equal("Chinese greeting",NovaInteractionRules.Greeting("zh-CN"),"你好！我能帮你什么？");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

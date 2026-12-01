@@ -170,7 +170,7 @@ public partial class MainWindow {
     }
     private async Task<string> AskMultiAiCore(List<Message>? ideContext,int? providerOverride){
         int id=providerOverride??AiIndex;int generation=webCancelGeneration;
-        bool automatic=id==2||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id);
+        bool automatic=id==2||providerOverride==null&&SmartFallback&&AiRoutingPolicy.IsFreeOnline(id);
         if(!(id==2||id==5||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id)||AiConfigured(id)))return "Configure uma chave ou modelo para "+AiProviders[id].Name+". No Nova Code, use Configurar Claude ou escolha outra IA.";
         bool groqToolsAttempted=false;
         if(id<2&&!CodingActive&&ideContext==null&&Online.IsChecked==true&&AiConfigured(id)&&chatBlockedUntil<=DateTimeOffset.UtcNow&&(!providerCooldown.TryGetValue(id,out var wait)||wait<=DateTimeOffset.UtcNow)){
@@ -185,7 +185,7 @@ public partial class MainWindow {
         if(isolated)history[0]=new Message("user",history[0].content["NOVA_IDE_ISOLATED ".Length..]);
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. "+NovaInteractionRules.LanguageInstruction(LanguageCode)+" Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+(isolated?"":CompanionPrompt()+CodingPrompt())+(conversation||localFreeTalk?"\nConversa falada: responda naturalmente em uma a três frases, sem listas longas, links ou markdown, a menos que o usuário peça detalhes.":"")));
         if(id==13)return await AskChatGptPlan(history,generation);
-        int[] chain=AiRoutingPolicy.SmartChain(id,!isolated&&SmartFallback);
+        int[] chain=AiRoutingPolicy.SmartChain(id,providerOverride==null&&!isolated&&SmartFallback);
         var failures=new List<string>();var started=DateTimeOffset.UtcNow;
         foreach(int candidate in chain){
             if(DateTimeOffset.UtcNow-started>TimeSpan.FromMinutes(3)){failures.Add("Limite de tempo da rota atingido; tente novamente manualmente.");break;}

@@ -260,7 +260,7 @@ public partial class MainWindow : Window
     {
         var cmd=text.Trim().ToLowerInvariant().TrimEnd('?','!','.');
         cmd=NormalizeAction(cmd);
-        if(cmd is "oi" or "ola" or "olá" or "bom dia" or "boa noite" or "boa tarde")return "Olá! Que bom conversar com você. Como posso ajudar?";
+        if(cmd is "oi" or "ola" or "olá" or "bom dia" or "boa noite" or "boa tarde" or "hello" or "hi" or "hola" or "你好" or "您好" or "안녕하세요" or "こんにちは" or "bonjour" or "hallo" or "привет" or "ciao")return NovaInteractionRules.Greeting(LanguageCode=="auto"?cmd switch{"hello" or "hi"=>"en","hola"=>"es","你好" or "您好"=>"zh","안녕하세요"=>"ko","こんにちは"=>"ja","bonjour"=>"fr","hallo"=>"de","привет"=>"ru","ciao"=>"it",_=>"pt"}:LanguageCode);
         if(cmd is "tudo bem" or "como vai")return "Estou pronta para ajudar! E você?";
         if(cmd=="ajuda")return "Nova JARVIS: abra o menu lateral para autorizar ações, escolher pasta e janela. Comandos: monitorar computador, listar arquivos, criar pasta projeto, abrir site https://www.wikipedia.org, executar tarefa: abrir calculadora; monitorar computador. Comandos básicos: qual é seu nome, mudar seu nome para Jarvis, temperatura em cidade, estado, hora, data, calc 2+3, abrir calculadora, abrir bloco de notas, abrir documentos, abrir downloads, informações do sistema.";
         if(cmd is "hora" or "que horas são" or "que hora é" or "qual é a hora" or "horário")return "Agora são "+DateTime.Now.ToString("HH:mm");

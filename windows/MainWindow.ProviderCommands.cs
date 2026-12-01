@@ -10,8 +10,8 @@ public partial class MainWindow{
         if(busy||listening)return "Aguarde a operação atual.";
         if(id!=2&&!AiConfigured(id))return AiProviders[id].Name+" ainda não está configurado. "+(code?"Abra Configurar IA no Nova Code.":"Abra Configurar IA no chat.")+" A IA atual não mudou.";
         if(code){ideProvider=id;SaveIdeProvider();ideWindow?.SyncModel();}
-        else{ChatModel.SelectedIndex=id;SaveConnectionPreferences();RefreshAiPanel();}
-        return "IA selecionada: "+AiProviders[id].Name+(AiProviders[id].Paid?". Pode gerar cobrança; cada chamada precisa de autorização.":". Nenhuma consulta foi enviada. A disponibilidade será verificada na próxima mensagem.");
+        else{if(id!=2)SmartFallbackEnabled.IsChecked=false;ChatModel.SelectedIndex=id;SaveConnectionPreferences();RefreshAiPanel();}
+        return "IA selecionada: "+AiProviders[id].Name+(AiProviders[id].Paid?". Pode gerar cobrança; cada chamada precisa de autorização.":". Nenhuma consulta foi enviada. A disponibilidade será verificada na próxima mensagem."+(id!=2?" Sem troca automática para outro provedor.":""));
     }
     private void OpenIdeModelSettings(){
         if(busy||listening||closed)return;
