@@ -14,23 +14,48 @@ public partial class MainWindow {
     private PendingAttachment? chatAttachment;
     private void RemoveAttachmentCore(){if(chatAttachment?.Image is byte[] bytes)Array.Clear(bytes);chatAttachment=null;if(AttachmentBar!=null)AttachmentBar.Visibility=Visibility.Collapsed;}
     private void RemoveChatAttachment(object sender,RoutedEventArgs e){if(!busy)RemoveAttachmentCore();}
+    private bool CanAttach=>!busy&&!listening&&!localDictation&&!conversation&&!localFreeTalk&&!closed;
+    private void ChatFileDragOver(object sender,DragEventArgs e){
+        if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;
+        e.Effects=CanAttach?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;
+    }
+    private async void ChatFileDrop(object sender,DragEventArgs e){
+        if(!e.Data.GetDataPresent(DataFormats.FileDrop))return;e.Handled=true;
+        if(!CanAttach){Status.Text="Finalize a operação atual antes de anexar arquivos.";return;}
+        if(e.Data.GetData(DataFormats.FileDrop) is string[] paths)await AttachChatFiles(paths);
+    }
     private async void ChooseChatAttachment(object sender,RoutedEventArgs e){
-        if(busy||listening||closed)return;
-        var picker=new Microsoft.Win32.OpenFileDialog{Title="Escolha um arquivo para analisar",Filter="Documentos, código e imagens|*.txt;*.md;*.csv;*.json;*.xml;*.html;*.css;*.js;*.ts;*.cs;*.py;*.sql;*.java;*.cpp;*.c;*.h;*.pas;*.log;*.pdf;*.docx;*.png;*.jpg;*.jpeg",Multiselect=false,CheckFileExists=true};
-        if(picker.ShowDialog(this)!=true)return;
+        if(!CanAttach)return;
+        var picker=new Microsoft.Win32.OpenFileDialog{Title="Escolha arquivos para analisar",Filter="Documentos, código e imagens|*.txt;*.md;*.csv;*.json;*.xml;*.html;*.css;*.js;*.ts;*.cs;*.py;*.sql;*.java;*.cpp;*.c;*.h;*.pas;*.log;*.pdf;*.docx;*.png;*.jpg;*.jpeg",Multiselect=true,CheckFileExists=true};
+        if(picker.ShowDialog(this)==true)await AttachChatFiles(picker.FileNames);
+    }
+    private async Task AttachChatFiles(string[] paths){
+        if(!CanAttach)return;
+        if(paths.Length==0||paths.Length>5){Status.Text="Selecione até cinco arquivos de texto ou uma imagem.";return;}
         busy=true;PendingAttachment? item=null;
         try{
-            string path=picker.FileName,ext=IO.Path.GetExtension(path);var info=new IO.FileInfo(path);
-            if(info.Length<=0||info.Length>10_000_000||(info.Attributes&IO.FileAttributes.ReparsePoint)!=0||CodePathHasLink(info.DirectoryName!))throw new InvalidOperationException("Escolha um arquivo local de até 10 MB, sem links.");
-            if(ChatSessionRules.ImageExtension(ext))item=ReadImageAttachment(path);
-            else if(ChatSessionRules.TextExtension(ext))item=await Task.Run(()=>ReadTextAttachment(path,ext));
-            else throw new InvalidOperationException("Formato não suportado.");
+            var parts=new List<PendingAttachment>();
+            foreach(var path in paths){
+                var info=new IO.FileInfo(path);string ext=info.Extension;
+                if(!info.Exists||new IO.DriveInfo(IO.Path.GetPathRoot(info.FullName)!).DriveType!=IO.DriveType.Fixed||info.Length<=0||info.Length>10_000_000||(info.Attributes&IO.FileAttributes.ReparsePoint)!=0||CodePathHasLink(info.DirectoryName!))throw new InvalidOperationException("Escolha arquivos locais de até 10 MB cada, sem links.");
+                if(ChatSessionRules.ImageExtension(ext)){if(paths.Length!=1)throw new InvalidOperationException("Anexe uma imagem por vez, sem misturar com documentos.");item=ReadImageAttachment(path);}
+                else if(ChatSessionRules.TextExtension(ext))parts.Add(await Task.Run(()=>ReadTextAttachment(path,ext)));
+                else throw new InvalidOperationException("Formato não suportado: "+info.Name);
+                if(closed)return;
+            }
+            if(item==null&&parts.Count==1)item=parts[0];
+            if(item==null){
+                var combined=new StringBuilder();bool partial=parts.Any(x=>x.Partial);
+                int budget=16000/parts.Count;
+                foreach(var part in parts){var header="\n[Arquivo: "+part.Name+"]\n";var text=part.Text??"";int n=Math.Min(Math.Max(0,budget-header.Length),text.Length);combined.Append(header).Append(text.AsSpan(0,n));partial|=n<text.Length;}
+                item=new(string.Join(", ",parts.Select(x=>x.Name)),combined.ToString(),null,partial);
+            }
             if(closed||!PreviewAttachment(item))return;
             RemoveAttachmentCore();chatAttachment=item;item=null;
             AttachmentLabel.Text=chatAttachment.Name+(chatAttachment.Partial?" • prévia parcial":"")+" • próxima pergunta";
-            AttachmentBar.Visibility=Visibility.Visible;Input.Focus();
-        }catch(InvalidOperationException ex){if(!closed)MessageBox.Show(this,ex.Message,"Nova • anexo",MessageBoxButton.OK,MessageBoxImage.Information);}
-        catch{if(!closed)MessageBox.Show(this,"Não foi possível ler o arquivo. Confira se é válido, não protegido e acessível.","Nova",MessageBoxButton.OK,MessageBoxImage.Information);}
+            AttachmentBar.Visibility=Visibility.Visible;Input.Focus();Status.Text="Arquivos anexados. Escreva sua pergunta; nada foi enviado.";
+        }catch(InvalidOperationException ex){if(!closed)MessageBox.Show(this,ex.Message,"NOVA • anexo",MessageBoxButton.OK,MessageBoxImage.Information);}
+        catch{if(!closed)MessageBox.Show(this,"Não foi possível ler os arquivos. Confira se são válidos e acessíveis.","NOVA",MessageBoxButton.OK,MessageBoxImage.Information);}
         finally{if(item?.Image is byte[] bytes)Array.Clear(bytes);busy=false;}
     }
     private static PendingAttachment ReadTextAttachment(string path,string ext){
