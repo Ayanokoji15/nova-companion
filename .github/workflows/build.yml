@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   voice-pack:
-    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.36')
+    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.37')
     uses: ./.github/workflows/voice-pack.yml
   avatar-pack:
     runs-on: ubuntu-latest
@@ -147,7 +147,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   complete-windows:
-    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.36')
+    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.37')
     needs: [windows, voice-pack]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -172,6 +172,63 @@ jobs:
         with:
           name: Nova-Companion-Windows-COMPLETO
           path: complete/
+          if-no-files-found: error
+          retention-days: 7
+  complete-rea:
+    if: (github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && github.ref_name == 'v0.9.37')
+    needs: [complete-windows]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nova-Companion-Windows-COMPLETO
+          path: complete-rea/
+      - name: Install pinned REA for portable package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $runtime = Join-Path $PWD 'complete-rea/rea-runtime'
+          New-Item -ItemType Directory -Force $runtime | Out-Null
+          $node = (Get-Command node.exe).Source
+          Copy-Item $node (Join-Path $runtime 'node.exe')
+          npm install --prefix $runtime --omit=dev --ignore-scripts --engine-strict --no-audit --no-fund rea-agents@7.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'REA installation failed' }
+          $entry = Join-Path $runtime 'node_modules/rea-agents/scripts/rea.mjs'
+          if (!(Test-Path $entry)) { throw 'REA launcher missing' }
+          $package = Get-Content (Join-Path $runtime 'node_modules/rea-agents/package.json') -Raw | ConvertFrom-Json
+          if ($package.version -ne '7.0.0') { throw 'Unexpected REA version' }
+          dotnet build tests/WebIntent.Tests/WebIntent.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture build failed' }
+          node tests/rea-mcp-smoke.mjs $entry (Resolve-Path tests/WebIntent.Tests/bin/Release/net10.0/WebIntent.Tests.dll).Path
+          if ($LASTEXITCODE -ne 0) { throw 'REA MCP smoke test failed' }
+          @('REA 7.0.0; source: https://github.com/morluto/rea; MIT', 'Node.js: https://nodejs.org; retain upstream licenses and npm dependency notices.', 'Only static MCP tools are exposed. Optional analysis backends are not included.') | Set-Content (Join-Path $runtime 'UPSTREAM.txt')
+      - name: Enforce maximum download size
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          New-Item -ItemType Directory -Force dist-rea | Out-Null
+          $zip = Join-Path $PWD 'dist-rea/Nova-Companion-COMPLETO-REA.zip'
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path 'complete-rea').Path,$zip,[System.IO.Compression.CompressionLevel]::Optimal,$false)
+          $bytes = (Get-Item $zip).Length
+          Write-Host "Compressed package: $bytes bytes"
+          if ($bytes -gt 990000000) { throw 'Complete REA package exceeds 990 MB safety margin; use regular complete package and install REA separately.' }
+          Get-FileHash $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  Nova-Companion-COMPLETO-REA.zip" } | Set-Content dist-rea/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-Companion-Windows-COMPLETO-REA
+          path: dist-rea/
+          compression-level: 0
           if-no-files-found: error
           retention-days: 7
   offline-windows:

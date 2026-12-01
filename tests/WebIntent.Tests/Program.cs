@@ -95,5 +95,10 @@ Equal("patch CRLF",ProjectPatchRules.TryApply("a\r\nb",new[]{("a\nb","c\nd")},ou
 Equal("patch CRLF preserved",crlf,"c\r\nd");
 Equal("patch failure atomic",ProjectPatchRules.TryApply("abc",new[]{("a","x"),("z","y")},out var unchanged).ToString(),"False");
 Equal("patch original on failure",unchanged,"abc");
+Equal("REA managed allow",ReaMcpRules.AllowedTool("inspect_managed_artifact").ToString(),"True");
+Equal("REA execution denied",ReaMcpRules.AllowedTool("run_process").ToString(),"False");
+Equal("REA archive extension",ReaMcpRules.AllowedExtension("inspect_artifact",".APK").ToString(),"True");
+Equal("REA script denied",ReaMcpRules.AllowedExtension("inspect_artifact",".ps1").ToString(),"False");
+Equal("REA managed archive denied",ReaMcpRules.AllowedExtension("inspect_managed_artifact",".zip").ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;

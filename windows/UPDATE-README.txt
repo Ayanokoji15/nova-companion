@@ -29,3 +29,6 @@ v0.9.35 — Claude para Nova Code: seletor de IA separado do chat, credencial An
 
 
 v0.9.36 — refinamento de Nova Code e voz: alterações pontuais com âncoras únicas, validação de conflitos, revisão automática, recuperação do pedido quando a resposta não é válida. Claude mantém API separada. Seletor explícito de voz local ou Whisper, opção Piper, indicador de microfone e interrupção com retorno à escuta. Teste automatizado de Piper/Vosk usando WAV sintetizado. Não é voz simultânea; precisão e latência reais dependem de hardware e modelos. Build e aceitação manual pendentes.
+
+
+v0.9.37 — Nova Analyze: REA MCP local, três ferramentas estáticas autorizadas, evidência revisável, explicação com IA opcional. O pacote completo REA tem Node e REA 7.0.0 quando a build e teste MCP passam; ZIP limitado a 990 MB. Standard e completo comum continuam disponíveis. Modelos Ollama separados; pacote de vários GB não é recomendado para o limite de 1 GB. Não há execução automática de alvos, análise dinâmica ou garantia de sandbox do processo REA. Testes de UI pendentes.

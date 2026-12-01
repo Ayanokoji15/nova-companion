@@ -138,3 +138,7 @@ Integração da API oficial Anthropic já existente com fluxo de configuração 
 
 ## v0.9.36 — revisão de experiência
 Preserva a v0.9.35 (Claude e correção do layout Vosk). Propostas multi-arquivo agora podem usar edições pontuais de correspondência única, com testes de conflitos e CRLF; revisão abre automaticamente. Voz recebe seletor claro de reconhecimento, medidor de áudio e interrupção, teste CI de processamento de áudio sintetizado. Sem execução automática de código ou cobrança automática. Testes reais de microfone, precisão, tempo de resposta, aplicação das propostas e assinatura do instalador permanecem critérios para estabilidade.
+
+
+## v0.9.37 — Nova Analyze
+REA 7.0.0 via stdio MCP, lista fixa de inspeção .NET, fronteiras nativas declaradas e inventário. Arquivo escolhido e confirmado, resultados locais, explicação separada com evidência revisada e IA de programação. Sem execução de alvo ou ferramentas arbitrárias. Pacote REA opcional integrado ao completo, Node portátil e teste de integração real, limite de 990 MB do ZIP; não inclui Ollama nem backends externos. Compatibilidade e tamanho dependem da build. O processo REA de terceiros não é sandboxed.
