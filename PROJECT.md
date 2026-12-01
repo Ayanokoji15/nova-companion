@@ -134,3 +134,7 @@ Agente supervisionado multi-arquivo com contexto revisável, propostas JSON, val
 
 ## v0.9.35 — Claude e distribuição de voz
 Integração da API oficial Anthropic já existente com fluxo de configuração dedicado, catálogo validado por chave própria, credencial protegida, modelo IDE independente e saídas estruturadas para propostas. Limites e confirmação pagos permanecem; nenhum login de terceiros com tokens Claude.ai. Corrigido empacotamento Vosk para layouts com final.mdl na raiz ou am/. Windows e pacote completo precisam de validação. Não há chamada real Anthropic sem credenciais.
+
+
+## v0.9.36 — revisão de experiência
+Preserva a v0.9.35 (Claude e correção do layout Vosk). Propostas multi-arquivo agora podem usar edições pontuais de correspondência única, com testes de conflitos e CRLF; revisão abre automaticamente. Voz recebe seletor claro de reconhecimento, medidor de áudio e interrupção, teste CI de processamento de áudio sintetizado. Sem execução automática de código ou cobrança automática. Testes reais de microfone, precisão, tempo de resposta, aplicação das propostas e assinatura do instalador permanecem critérios para estabilidade.

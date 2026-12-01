@@ -5,6 +5,7 @@ using IO=System.IO;
 namespace NovaCompanion;
 public partial class MainWindow {
     private int voiceLevel;
+    private bool resumeVoiceAfterCancel;
     private readonly System.Windows.Threading.DispatcherTimer voiceUiTimer=new(){Interval=TimeSpan.FromMilliseconds(100)};
     private bool HasLocalRecognition{
         get{
@@ -33,7 +34,7 @@ public partial class MainWindow {
         int mode=-1;
         var offline=new Button{Content=local?"Português • reconhecimento local":"Reconhecimento local • pacote ausente",IsEnabled=local,Padding=new Thickness(10)};
         offline.Click+=(_,_)=>{mode=0;w.DialogResult=true;};
-        panel.Children.Add(offline);panel.Children.Add(Note("O áudio fica no computador. O texto pode ser enviado à IA selecionada. Não exige chave Groq."));
+        panel.Children.Add(offline);panel.Children.Add(Note("Ao selecionar esta opção, você autoriza a escuta contínua local até pressionar Parar voz. O áudio fica no computador; o texto pode ser enviado à IA escolhida. Não exige chave Groq."));
         var cloud=new Button{Content=online?"Reconhecimento online • Whisper":"Reconhecimento online • chave Groq ausente",IsEnabled=online,Padding=new Thickness(10)};
         cloud.Click+=(_,_)=>{
             if(MessageBox.Show(w,"Autorizar envio de áudio de cada turno à Groq para transcrição? A conversa termina quando você pressionar Parar voz.","Nova • áudio online",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
@@ -50,7 +51,7 @@ public partial class MainWindow {
     }
     private void InterruptVoiceTurn(object sender,RoutedEventArgs e){
         if(!conversation&&!localFreeTalk)return;
-        if(busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();transcriptionCancel?.Cancel();visionCancel?.Cancel();Status.Text="Interrompendo resposta...";}
+        if(busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();if(transcriptionCancel!=null&&conversation)resumeVoiceAfterCancel=true;transcriptionCancel?.Cancel();visionCancel?.Cancel();Status.Text="Interrompendo resposta...";}
         StopVoiceEngine();if(conversation)resumeTimer.Start();UpdateLocalGate();
     }
     private void OpenVoiceSettings(object sender,RoutedEventArgs e){EndConversation(sender,e);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;}

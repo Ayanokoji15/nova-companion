@@ -22,7 +22,7 @@ public partial class CodeIdeWindow {
     private List<ProjectSnapshot>? ChooseProjectContext(string prompt){
         if(root==null)return null;
         var words=Regex.Matches(prompt,@"[\p{L}\p{N}_]{3,}").Select(m=>m.Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(30).ToArray();
-        int Score(string path)=>(Current?.Relative==path?1000:0)+(open.Any(v=>v.Relative==path)?100:0)+words.Count(w=>path.Contains(w,StringComparison.OrdinalIgnoreCase))*20+(IO.Path.GetFileName(path).Equals("README.md",StringComparison.OrdinalIgnoreCase)?5:0);
+        int Score(string path)=>(Current?.Relative==path?1000:0)+(open.Any(v=>v.Relative==path)?100:0)+words.Count(w=>path.Contains(w,StringComparison.OrdinalIgnoreCase))*20+(new[]{"README.md","package.json","pyproject.toml","index.html","Program.cs","main.py","App.tsx","App.xaml"}.Contains(IO.Path.GetFileName(path),StringComparer.OrdinalIgnoreCase)||IO.Path.GetExtension(path)==".csproj"?8:0);
         var candidates=files.OrderByDescending(Score).ThenBy(v=>v,StringComparer.OrdinalIgnoreCase).ToArray();
         var w=new Window{Owner=HostWindow,Title="Contexto do projeto • revisar antes de enviar",Width=920,Height=650,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
         var grid=new Grid{Margin=new Thickness(14)};grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.RowDefinitions.Add(new RowDefinition());grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(285)});grid.ColumnDefinitions.Add(new ColumnDefinition());

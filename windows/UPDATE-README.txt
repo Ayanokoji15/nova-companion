@@ -26,3 +26,6 @@ v0.9.34 — Vibe coding e conversa por voz: modo Trabalhar no projeto seleciona 
 
 
 v0.9.35 — Claude para Nova Code: seletor de IA separado do chat, credencial Anthropic própria (DPAPI), consulta oficial de modelos, importação opcional de ANTHROPIC_API_KEY, confirmação por chamada paga, até 8192 tokens de saída para Claude no editor e resposta estruturada JSON para propostas de projeto. Não usa assinatura Claude como API e não acessa conta sem autorização. Corrigida verificação do layout legado Vosk na geração do pacote completo. Compilação e testes de inferência reais pendentes.
+
+
+v0.9.36 — refinamento de Nova Code e voz: alterações pontuais com âncoras únicas, validação de conflitos, revisão automática, recuperação do pedido quando a resposta não é válida. Claude mantém API separada. Seletor explícito de voz local ou Whisper, opção Piper, indicador de microfone e interrupção com retorno à escuta. Teste automatizado de Piper/Vosk usando WAV sintetizado. Não é voz simultânea; precisão e latência reais dependem de hardware e modelos. Build e aceitação manual pendentes.

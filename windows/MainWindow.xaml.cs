@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     private long startedAt;
     private bool finishing;
     private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
-    private void EndConversation(object sender,RoutedEventArgs e){bool voiceActive=conversation||localFreeTalk||localLoading;if(voiceActive&&busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();}audioGeneration++;transcriptionCancel?.Cancel();StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";UpdateVoiceSessionUi();}
+    private void EndConversation(object sender,RoutedEventArgs e){resumeVoiceAfterCancel=false;bool voiceActive=conversation||localFreeTalk||localLoading;if(voiceActive&&busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();}audioGeneration++;transcriptionCancel?.Cancel();StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";UpdateVoiceSessionUi();}
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;UpdateVoiceSessionUi();return;}if(busy||listening||awaitingSpeech){resumeTimer.Start();return;}StartWhisper(true);}
     private async void BeginContinuous(object sender,RoutedEventArgs e){
         if(conversation||localFreeTalk||localLoading){EndConversation(sender,e);return;}
@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         bool online=Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password);
         if(!local&&!online){MessageBox.Show(this,"Use o pacote Windows COMPLETO com Vosk para conversar em português sem chave, ou conecte uma chave Groq para reconhecimento online.","Nova • preparar voz",MessageBoxButton.OK,MessageBoxImage.Information);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;return;}
         var mode=ChooseVoiceMode(local,online);
-        if(mode==0){await StartLocalWakeCore(true);return;}
+        if(mode==0){await StartLocalWakeCore(true,true);return;}
         if(mode!=1)return;
         HandsFree.IsChecked=true;CloudSpeech.IsChecked=true;AutoSendVoice.IsChecked=true;Voice.IsChecked=true;conversation=true;wakePending=false;UpdateVoiceSessionUi();StartWhisper(true);
     }
@@ -116,7 +116,7 @@ public partial class MainWindow : Window
                 result=remainder;
             }
             ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();Status.Text="Revise a transcrição e envie";if(AutoSendVoice.IsChecked==true||conversation){busy=false;submitted=true;Submit();}
-        }catch(OperationCanceledException){if(!closed&&generation==audioGeneration)Status.Text="Transcrição cancelada ou tempo limite.";}catch{if(!closed)Status.Text="Falha na transcrição • use o modo local ou texto";}finally{if(ReferenceEquals(transcriptionCancel,transcribe))transcriptionCancel=null;if(!submitted){busy=false;conversation=false;}if(!closed)UpdateVoiceSessionUi();Array.Clear(bytes);}
+        }catch(OperationCanceledException){if(!closed&&generation==audioGeneration)Status.Text="Transcrição cancelada ou tempo limite.";}catch{if(!closed)Status.Text="Falha na transcrição • use o modo local ou texto";}finally{if(ReferenceEquals(transcriptionCancel,transcribe))transcriptionCancel=null;if(!submitted){busy=false;if(resumeVoiceAfterCancel&&generation==audioGeneration&&conversation&&!closed){resumeVoiceAfterCancel=false;resumeTimer.Start();}else conversation=false;}resumeVoiceAfterCancel=false;if(!closed)UpdateVoiceSessionUi();Array.Clear(bytes);}
     }
     private static readonly string PreferencesPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","settings-v051.json");
     private record Preferences(int Personality,int Language,int Effort,bool Voice,double Rate,double Volume,bool Topmost,string? VoiceName);
