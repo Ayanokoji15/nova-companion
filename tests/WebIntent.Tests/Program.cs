@@ -192,6 +192,11 @@ Equal("Spoken launch tutorial",NovaInteractionRules.NormalizeAppOpen("Como abrir
 Equal("Spoken launch website",NovaInteractionRules.NormalizeAppOpen("Abra o site do Roblox"),null);
 Equal("Spoken launch multiple actions",NovaInteractionRules.NormalizeAppOpen("Abra o Roblox e feche a Steam"),null);
 Equal("Spoken launch conditional",NovaInteractionRules.NormalizeAppOpen("Abra o Roblox se puder"),null);
+Equal("Speech markdown heading and emoji",NovaInteractionRules.CleanSpeechFormatting("### 📝 Passo a passo super tranquilo"),"Passo a passo super tranquilo");
+Equal("Speech list and bold",NovaInteractionRules.CleanSpeechFormatting("- **Abra o aplicativo.**"),"Abra o aplicativo.");
+Equal("Speech punctuation preserved",NovaInteractionRules.CleanSpeechFormatting("Olá! Tudo bem? 3,5 - 2 = 1,5."),"Olá! Tudo bem? 3,5 - 2 = 1,5.");
+Equal("Speech link label",NovaInteractionRules.CleanSpeechFormatting("[Documentação](https://example.com)"),"Documentação");
+Equal("Speech divider",NovaInteractionRules.CleanSpeechFormatting("---"),"");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 
