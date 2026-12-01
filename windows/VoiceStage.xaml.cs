@@ -20,7 +20,7 @@ public partial class VoiceStage : UserControl
     {
         MuteButton.IsEnabled=available;
         MuteButton.Content=muted?"Ativar microfone":"Silenciar microfone";
-        AutomationProperties.SetName(MuteButton,muted?"Ativar microfone":"Silenciar microfone");
+        System.Windows.Automation.AutomationProperties.SetName(MuteButton,muted?"Ativar microfone":"Silenciar microfone");
         MuteButton.ToolTip=available?"Ctrl+M":"Disponível na conversa local (reconhecimento Vosk).";
     }
     public void ClearTranscript(){Transcript.Children.Clear();}

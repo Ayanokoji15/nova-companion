@@ -34,7 +34,7 @@ public partial class CodeIdeWindow
             bool current=i==step,done=i<step;
             stepChips[i].SetResourceReference(Border.BackgroundProperty,current?"Nova.Accent":"Nova.Bg.Raised");
             stepTexts[i].SetResourceReference(TextBlock.ForegroundProperty,current?"Nova.Fg.OnAccent":done?"Nova.Fg.Muted":"Nova.Fg.Subtle");
-            AutomationProperties.SetHelpText(stepChips[i],current?"Etapa atual":done?"Concluída":"Pendente");
+            System.Windows.Automation.AutomationProperties.SetHelpText(stepChips[i],current?"Etapa atual":done?"Concluída":"Pendente");
         }
     }
 }
