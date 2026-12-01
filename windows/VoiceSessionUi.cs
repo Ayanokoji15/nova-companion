@@ -18,6 +18,7 @@ public partial class MainWindow {
             if(closed)return;
             var listeningNow=listening||localFreeTalk&&Volatile.Read(ref localMode)==1;
             VoiceMicLevel.Value=listeningNow&&!voiceMicMuted?Interlocked.Exchange(ref voiceLevel,0):0;
+            if(realtimeTurn is { } live&&!voiceMicMuted&&listeningNow&&!live.Failed)Status.Text=string.IsNullOrWhiteSpace(live.Partial)?live.Stage:"Voxtral • "+live.Partial;
             VoiceSessionHeading.Text=voiceMicMuted?"Microfone silenciado":localLoading?"Preparando reconhecimento...":awaitingSpeech?"Nova está falando":busy?"Nova está pensando":listeningNow?"Nova está ouvindo":"Preparando próximo turno";
         };
     }
@@ -44,9 +45,9 @@ public partial class MainWindow {
         var mistral=new Button{Content="Voxtral 3 • reconhecimento online",IsEnabled=VoxtralAvailable,Padding=new Thickness(10)};
         mistral.Click+=(_,_)=>{if(!AuthorizeVoxtral("Enviar áudio de cada turno à Mistral para transcrição",w))return;mode=2;w.DialogResult=true;};
         panel.Children.Add(mistral);panel.Children.Add(Note("Alternativa por turno. Requer chave Mistral e pode gerar cobrança."));
-        var live=new Button{Content="Voxtral 3 Realtime • transcrição ao vivo",IsEnabled=VoxtralAvailable,Padding=new Thickness(10)};
-        live.Click+=(_,_)=>{if(!AuthorizeVoxtralRealtime(w))return;mode=3;w.DialogResult=true;};
-        panel.Children.Add(live);panel.Children.Add(Note("Transmite áudio enquanto você fala e mostra texto parcial. A Nova ainda responde ao fim do turno."));
+        var live=new Button{Content="Voxtral 3 Realtime • transcrição ao vivo",Padding=new Thickness(10)};
+        live.Click+=(_,_)=>{if(!VoxtralAvailable){MessageBox.Show(w,"Ative conexão online e salve uma chave Mistral válida nas configurações de voz. Sem chave o Realtime não funciona.","NOVA • Voxtral Realtime");return;}if(voxtralCalls>=VoxtralRules.MaxCalls){MessageBox.Show(w,"Limite de chamadas desta sessão atingido.","NOVA • Voxtral Realtime");return;}if(!AuthorizeVoxtralRealtime(w))return;mode=3;w.DialogResult=true;};
+        panel.Children.Add(live);panel.Children.Add(Note("Transmite áudio enquanto você fala. A Nova responde ao fim do turno. "+(VoxtralAvailable?"Chave configurada; acesso ao modelo ainda precisa ser confirmado.":"Requer conexão online e chave Mistral.")));
         var neural=IO.File.Exists(IO.Path.Combine(VoicePack,"piper","piper.exe"))&&IO.File.Exists(IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx"));
         if(neural&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
             var prefer=new CheckBox{Content="Usar voz neural Piper",IsChecked=true,Foreground=Foreground,Margin=new Thickness(0,6,0,0)};panel.Children.Add(prefer);
