@@ -15,6 +15,26 @@ internal static class NovaInteractionRules{
         var app=name switch{"war thunder" or "warthunder" => "War Thunder","roblox" or "roblox player" => "Roblox","calculadora" or "calculator" => "calculadora","bloco de notas" or "notepad" => "bloco de notas","gerenciador de tarefas" or "task manager" => "gerenciador de tarefas","google chrome" or "chrome" => "Chrome","steam" => "Steam","discord" => "Discord","paint" => "Paint","explorador" => "explorador",_=>null};
         return app==null?null:"abrir "+app;
     }
+    internal static string CleanSpeechFormatting(string text){
+        if(string.IsNullOrWhiteSpace(text))return "";
+        // Format only the spoken copy; leave the chat and source code intact.
+        text=Regex.Replace(text,@"(?ms)^[ \t]*(?:\x60{3,}|~{3,})[^\r\n]*\r?\n.*?(?:^[ \t]*(?:\x60{3,}|~{3,})[ \t]*$|\z)","\n");
+        text=Regex.Replace(text,@"!?\[([^\]\r\n]*)\]\([^\r\n)]*\)","$1");
+        text=Regex.Replace(text,@"(?i)\bhttps?://[^\s<>]+","");
+        text=Regex.Replace(text,@"(?m)^[ \t]*(?:[-*_][ \t]*){3,}\r?$","");
+        text=Regex.Replace(text,@"(?m)^[ \t]*(?:#{1,6}[ \t]+|>[ \t]*|[-*+][ \t]+|[•●▪◦][ \t]*)","");
+        text=Regex.Replace(text,@"(?m)^[ \t]*\d{1,3}[.)][ \t]+","");
+        text=Regex.Replace(text,@"(?m)^[ \t]*\[[ xX]\][ \t]*","");
+        text=Regex.Replace(text,@"(\*\*|__|~~)(?=\S)([^\r\n]+?)\1","$2");
+        text=Regex.Replace(text,@"(?<!\w)([*_])(?=\S)([^\r\n]+?)\1(?!\w)","$2");
+        text=Regex.Replace(text,@"\x60+","");
+        text=Regex.Replace(text,@"[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF\uFE0F\u200D\u20E3]","");
+        text=Regex.Replace(text,@"(?m)^[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*\r?$","");
+        text=Regex.Replace(text,@"(?m)^[ \t]*\|(.+?)\|[ \t]*\r?$",m=>string.Join(", ",m.Groups[1].Value.Split('|').Select(x=>x.Trim()).Where(x=>x.Length>0)));
+        text=Regex.Replace(text,@"(?m)^[ \t]*#{2,}[ \t]*","");
+        text=Regex.Replace(text,@"[ \t]{2,}"," ");
+        return text.Trim();
+    }
     internal static bool TryProvider(string text,out int id){
         id=-1;var normalized=string.Concat(text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark)).Normalize(NormalizationForm.FormC);
         normalized=Regex.Replace(normalized,@"[.!?。！？]+$","").Trim();
