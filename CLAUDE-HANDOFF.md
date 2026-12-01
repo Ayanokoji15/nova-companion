@@ -25,6 +25,26 @@ Colaboração Claude (interface) + ChatGPT (backend). Nenhuma branch de versão 
 - Todo `DynamicResource Nova.*` usado existe nos dois dicionários, e os dois têm as mesmas chaves (script).
 - **Não compilado nem executado**: este ambiente é Linux sem `dotnet`/WPF. É preciso rodar o workflow `Build Nova Companion` e abrir o app no Windows. Não há evidência visual do tema claro.
 
+## Etapa 2 — Interface dedicada de voz (esfera animada)
+**Feito (arquivos novos)**
+- `windows/VoiceOrb.cs`: esfera animada (só desenho). Estados: preparando, ouvindo, pensando (órbita), falando, mudo. Coroa de barras = intensidade do áudio em tempo real (não é espectro). Respeita "mostrar animações" do Windows; anima só enquanto visível.
+- `windows/VoiceStage.xaml(.cs)`: tela cheia sobre o chat com esfera, título de estado, transcrição, botões Silenciar microfone (Ctrl+M), Interromper, Encerrar conversa, Voltar ao chat (Esc; a conversa continua) e painel "Áudio e voz" (microfone, saída, voz, idioma).
+- `windows/MainWindow.VoiceStage.cs` (partial): liga a tela ao estado já existente (`conversation`, `localFreeTalk`, `localLoading`, `listening`, `busy`, `awaitingSpeech`, `VoiceMicLevel`, `avatarLevel`) e aos handlers existentes (`EndConversation`, `InterruptVoiceTurn`). Os seletores apenas definem `SelectedItem` nas listas já existentes (`AudioInput`, `AudioOutput`, `VoiceChoice`, `Language`), então a lógica atual de salvar/aplicar continua valendo. A transcrição é lida dos parágrafos que `Add()` já coloca no chat.
+
+**Alterações em arquivos compartilhados (mínimas)**
+- `MainWindow.xaml`: `ContentRendered="VoiceStageStart"` no Window; o controle `<local:VoiceStage x:Name="VoiceStageView">`; botão "Abrir tela de voz" no painel de voz existente.
+- `LocalWake.cs`, `UpdateLocalGate()`: **uma condição** — `voiceMicMuted||` no início do cálculo de `mode`. Quando mudo, a escuta local ignora o áudio (mode 0). Revisar.
+
+**Limitações / contratos para o ChatGPT**
+1. **Mudo só funciona na conversa local (Vosk).** No modo online (Whisper/Groq) o botão fica desabilitado. Contrato: ao `voiceMicMuted==true`, `ResumeConversation()`/`StartWhisper()` não devem iniciar gravação e uma gravação em andamento deve ser descartada.
+2. **Nível do microfone no modo online:** `MeasureVoiceFrame()` só é chamado pela escuta local. Contrato: chamar `MeasureVoiceFrame(ev.Buffer,ev.BytesRecorded)` no `DataAvailable` do `recorder` do Whisper para a esfera reagir ao microfone também no modo online (hoje ela só "respira").
+3. **Troca de microfone durante a conversa:** a captura local já aberta mantém o dispositivo; vale na próxima conversa. Contrato opcional: reiniciar a captura ao trocar `AudioInput` com a conversa ativa.
+4. A transcrição é um espelho do chat; se `Add()` passar a atualizar parágrafos existentes (streaming), ela só mostrará o texto do momento em que o parágrafo apareceu.
+
+**Testes desta etapa (nada executado em Windows)**
+- Verificado por script: XAML bem formado e nomes (`x:Name`) referenciados existem; chaves/parênteses balanceados nos `.cs` novos.
+- **Não compilado nem executado.** Checklist manual pendente: abrir conversa local → tela aparece; falar → barras reagem; Nova responde → estado "falando" com barras; Interromper; Silenciar/Ativar (Ctrl+M); Voltar ao chat (Esc) e "Abrir tela de voz"; trocar tema claro/escuro com a tela aberta; Encerrar fecha a tela; redimensionar até 820×590.
+
 ## Pendências para o ChatGPT (lógica compartilhada — não alterei)
 Cores fixas no código-behind que não acompanham o tema claro (chat/IDE ficam escuros no tema claro, legíveis mas inconsistentes):
 - `ChatPresentation.cs:16`, `MainWindow.xaml.cs:146` (balões do chat: `#292929/#111111/#E4E4E4/#B0B0B0`)
@@ -36,6 +56,6 @@ Sugestão: ler os brushes com `Application.Current.FindResource("Nova.Bg.Raised"
 Nenhum novo nesta etapa (só UI). Contratos para Nova Code (diff antes/depois, aceitar/rejeitar/reverter, etapas do agente, testes) e Voice (nível de áudio em tempo real, estados) serão documentados aqui antes de qualquer tela que dependa deles.
 
 ## Próximas etapas planejadas
-1. Nova Voice: esfera animada + estados (usa `VoiceEngine`/`VoiceSessionUi` existentes).
+1. Cores fixas do código C# ligadas aos temas.
 2. Nova Code: painel de alterações (diff) e etapas do agente, só com o que o backend já expõe.
 3. Central de IA, MCP Hub, Chat (Markdown/realce de código), onboarding.

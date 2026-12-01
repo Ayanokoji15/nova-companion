@@ -17,7 +17,7 @@ public partial class MainWindow {
     private void InitLocalWake(){localGateTimer.Tick+=(_,_)=>UpdateLocalGate();}
     private void UpdateLocalGate(){
         if(localWakeCapture==null)return;
-        int mode=listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):busy||Environment.TickCount64-voiceEnded<650?0:1;
+        int mode=voiceMicMuted||listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):busy||Environment.TickCount64-voiceEnded<650?0:1;
         if(localFreeTalk&&mode==1&&System.Threading.Volatile.Read(ref localMode)!=1)Status.Text="Conversa local • ouvindo";
         System.Threading.Volatile.Write(ref localMode,mode);
         if(localAwake&&Environment.TickCount64>localDeadline){localAwake=false;LocalWakeStatus.Text=localFreeTalk?"Conversa local • ouvindo":"Escuta local • aguardando "+AssistantName;}
