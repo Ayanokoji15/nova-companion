@@ -143,7 +143,7 @@ public partial class MainWindow : Window
     }
     private void Add(string name,string text){
         if(ChatWelcome!=null){ChatWelcome.Visibility=Visibility.Collapsed;Chat.Visibility=Visibility.Visible;}
-        var user=name=="Você";var p=new Paragraph{Margin=user?new Thickness(54,0,0,18):new Thickness(0,0,30,18),Padding=new Thickness(16,12,16,12),LineHeight=23,Background=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(user?"#292929":"#111111"))};p.Inlines.Add(new Run(name){FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(user?"#E4E4E4":"#B0B0B0"))});p.Inlines.Add(new LineBreak());
+        var user=name=="Você";var p=new Paragraph{Margin=user?new Thickness(54,0,0,18):new Thickness(0,0,30,18),Padding=new Thickness(16,12,16,12),LineHeight=23};p.SetResourceReference(Block.BackgroundProperty,user?"Nova.Bg.Raised":"Nova.Bg.App");var who=new Run(name){FontSize=12,FontWeight=FontWeights.SemiBold};who.SetResourceReference(TextElement.ForegroundProperty,user?"Nova.Fg.Primary":"Nova.Fg.Muted");p.Inlines.Add(who);p.Inlines.Add(new LineBreak());
         AddReadableText(p,text,name!="Você");if(!user)lastNovaReply=text;
         Chat.Document.Blocks.Add(p);Chat.ScrollToEnd();
     }

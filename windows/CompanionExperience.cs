@@ -46,10 +46,10 @@ public partial class MainWindow {
     private void FloatingAvatarChanged(object sender,RoutedEventArgs e){if(!experienceReady)return;if(FloatingAvatarEnabled.IsChecked==true)OpenFloatingAvatar();else floatingCompanion?.Close();SaveExperience();}
     private void OpenFloatingAvatar(){
         if(closed||floatingCompanion!=null)return;
-        var panel=new StackPanel{Background=new SolidColorBrush(Color.FromRgb(21,26,38)),Margin=new Thickness(0)};
-        floating3DHost=new Border{Width=232,Height=300,Background=new SolidColorBrush(Color.FromRgb(40,36,59)),Visibility=Visibility.Collapsed};
-        floatingFallback=new Border{Height=300,Background=new SolidColorBrush(Color.FromRgb(40,36,59)),Child=new TextBlock{Text="✦",FontSize=60,Foreground=Brushes.Lavender,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
-        floatingState=new TextBlock{Text=AssistantName,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(4)};
+        var panel=new StackPanel{Margin=new Thickness(0)};panel.SetResourceReference(Panel.BackgroundProperty,"Nova.Bg.Sidebar");
+        floating3DHost=new Border{Width=232,Height=300,Visibility=Visibility.Collapsed};floating3DHost.SetResourceReference(Border.BackgroundProperty,"Nova.Bg.Surface");
+        var spark=new TextBlock{Text="✦",FontSize=60,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};spark.SetResourceReference(TextBlock.ForegroundProperty,"Nova.Fg.Accent");floatingFallback=new Border{Height=300,Child=spark};floatingFallback.SetResourceReference(Border.BackgroundProperty,"Nova.Bg.Surface");
+        floatingState=new TextBlock{Text=AssistantName,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(4)};floatingState.SetResourceReference(TextBlock.ForegroundProperty,"Nova.Fg.Primary");
         var buttons=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};
         var open=new Button{Content="Chat",Margin=new Thickness(4),Padding=new Thickness(10,4,10,4)};
         open.Click+=(_,_)=>{Show();WindowState=WindowState.Normal;Activate();ShowChat(this,new RoutedEventArgs());};
@@ -58,9 +58,9 @@ public partial class MainWindow {
         var close=new Button{Content="×",Margin=new Thickness(4),Padding=new Thickness(10,4,10,4)};
         close.Click+=(_,_)=>floatingCompanion?.Close();
         buttons.Children.Add(open);buttons.Children.Add(stop);buttons.Children.Add(close);
-        var drag=new TextBlock{Text="NOVA  •  arraste aqui",Foreground=Brushes.Lavender,Background=new SolidColorBrush(Color.FromRgb(40,36,59)),Padding=new Thickness(8),TextAlignment=TextAlignment.Center};panel.Children.Add(drag);panel.Children.Add(floatingFallback);panel.Children.Add(floating3DHost);panel.Children.Add(floatingState);panel.Children.Add(buttons);
-        var w=new Window{Title="Nova Companion • Avatar",Width=250,Height=400,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Topmost=true,ShowInTaskbar=false,Background=panel.Background,Content=panel,Left=SystemParameters.WorkArea.Right-265,Top=SystemParameters.WorkArea.Bottom-415};
-        drag.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)try{w.DragMove();}catch{}};
+        var drag=new TextBlock{Text="NOVA  •  arraste aqui",Padding=new Thickness(8),TextAlignment=TextAlignment.Center};drag.SetResourceReference(TextBlock.ForegroundProperty,"Nova.Fg.Accent");drag.SetResourceReference(TextBlock.BackgroundProperty,"Nova.Bg.Surface");panel.Children.Add(drag);panel.Children.Add(floatingFallback);panel.Children.Add(floating3DHost);panel.Children.Add(floatingState);panel.Children.Add(buttons);
+        var w=new Window{Title="Nova Companion • Avatar",Width=250,Height=400,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Topmost=true,ShowInTaskbar=false,Content=panel,Left=SystemParameters.WorkArea.Right-265,Top=SystemParameters.WorkArea.Bottom-415};
+        w.SetResourceReference(Window.BackgroundProperty,"Nova.Bg.Sidebar");drag.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)try{w.DragMove();}catch{}};
         w.Closed+=(_,_)=>{StopAvatar3D();floatingCompanion=null;floatingAvatar=null;floatingState=null;floating3DHost=null;floatingFallback=null;if(!closed){FloatingAvatarEnabled.IsChecked=false;SaveExperience();RefreshAvatar3D();}};
         floatingCompanion=w;w.Show();RefreshAvatar3D();
     }

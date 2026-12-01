@@ -13,7 +13,7 @@ public partial class MainWindow {
             var raw=match.Value.TrimEnd('.',',',';',')',']');
             if(allowLinks&&Uri.TryCreate(raw,UriKind.Absolute,out var uri)&&WebIntentRules.Resolve(uri.AbsoluteUri)!=null){
                 var host=uri.IdnHost;
-                var link=new Hyperlink(new Run("Abrir fonte · "+host)){Foreground=new SolidColorBrush(Color.FromRgb(185,169,255)),NavigateUri=uri,ToolTip=uri.AbsoluteUri};
+                var link=new Hyperlink(new Run("Abrir fonte · "+host)){NavigateUri=uri,ToolTip=uri.AbsoluteUri};link.SetResourceReference(TextElement.ForegroundProperty,"Nova.Fg.Accent");
                 link.RequestNavigate+=(_,e)=>{e.Handled=true;if(MessageBox.Show(this,"Abrir este endereço no navegador?\n"+e.Uri.AbsoluteUri,"Nova • fonte externa",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)try{Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri){UseShellExecute=true});}catch{Status.Text="Não foi possível abrir a fonte.";}};
                 paragraph.Inlines.Add(link);
             }else if(!allowLinks)paragraph.Inlines.Add(new Run(match.Value));
