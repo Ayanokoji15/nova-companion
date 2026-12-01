@@ -118,7 +118,7 @@ public partial class MainWindow {
         var model=System.IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx");
         var neural=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"piper","piper.exe"))&&System.IO.File.Exists(model)&&System.IO.File.Exists(model+".json");
         var wakeRoot=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
-        var wake=System.IO.File.Exists(System.IO.Path.Combine(wakeRoot,"am","final.mdl"))||System.IO.File.Exists(System.IO.Path.Combine(wakeRoot,"final.mdl"));
+        var wake=HasLocalRecognition;
         if(neural&&!System.IO.File.Exists(VoiceOptionsPath))VoiceEngineChoice.SelectedIndex=1;
         VoicePackStatus.Text="Piper: "+(neural?"arquivos encontrados":"ausente")+" • Vosk: "+(wake?"modelo encontrado":"ausente")+". "+(neural&&wake?"Teste a voz para confirmar.":"Baixe o artefato Windows COMPLETO e extraia todo o ZIP.")+"\nPasta verificada: "+VoicePack;
     }

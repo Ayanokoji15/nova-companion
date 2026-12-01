@@ -1,0 +1,57 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Threading;
+using IO=System.IO;
+namespace NovaCompanion;
+public partial class MainWindow {
+    private int voiceLevel;
+    private readonly System.Windows.Threading.DispatcherTimer voiceUiTimer=new(){Interval=TimeSpan.FromMilliseconds(100)};
+    private bool HasLocalRecognition{
+        get{
+            var path=IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
+            return IO.File.Exists(IO.Path.Combine(path,"final.mdl"))||IO.File.Exists(IO.Path.Combine(path,"am","final.mdl"));
+        }
+    }
+    private void InitVoiceSessionUi(){
+        voiceUiTimer.Tick+=(_,_)=>{
+            if(closed)return;
+            var listeningNow=listening||localFreeTalk&&Volatile.Read(ref localMode)==1;
+            VoiceMicLevel.Value=listeningNow?Interlocked.Exchange(ref voiceLevel,0):0;
+            VoiceSessionHeading.Text=localLoading?"Preparando reconhecimento...":awaitingSpeech?"Nova está falando":busy?"Nova está pensando":listeningNow?"Nova está ouvindo":"Preparando próximo turno";
+        };
+    }
+    private void MeasureVoiceFrame(byte[] data,int count){
+        double sum=0;int n=count/2;
+        for(int i=0;i+1<count;i+=2){double sample=BitConverter.ToInt16(data,i);sum+=sample*sample;}
+        if(n>0)Interlocked.Exchange(ref voiceLevel,(int)Math.Min(100,Math.Sqrt(sum/n)/150));
+    }
+    private int ChooseVoiceMode(bool local,bool online){
+        var w=new Window{Owner=this,Title="Conversar com a Nova",Width=560,Height=410,MinHeight=360,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+        var panel=new StackPanel{Margin=new Thickness(20)};
+        panel.Children.Add(new TextBlock{Text="Como quer conversar?",FontSize=24,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,12)});
+        TextBlock Note(string text)=>new(){Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)};
+        int mode=-1;
+        var offline=new Button{Content=local?"Português • reconhecimento local":"Reconhecimento local • pacote ausente",IsEnabled=local,Padding=new Thickness(10)};
+        offline.Click+=(_,_)=>{mode=0;w.DialogResult=true;};
+        panel.Children.Add(offline);panel.Children.Add(Note("O áudio fica no computador. O texto pode ser enviado à IA selecionada. Não exige chave Groq."));
+        var cloud=new Button{Content=online?"Reconhecimento online • Whisper":"Reconhecimento online • chave Groq ausente",IsEnabled=online,Padding=new Thickness(10)};
+        cloud.Click+=(_,_)=>{
+            if(MessageBox.Show(w,"Autorizar envio de áudio de cada turno à Groq para transcrição? A conversa termina quando você pressionar Parar voz.","Nova • áudio online",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            mode=1;w.DialogResult=true;
+        };
+        panel.Children.Add(cloud);panel.Children.Add(Note("Opção multilíngue. Requer internet e cota da API Groq."));
+        var neural=IO.File.Exists(IO.Path.Combine(VoicePack,"piper","piper.exe"))&&IO.File.Exists(IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx"));
+        if(neural&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
+            var prefer=new CheckBox{Content="Usar voz neural Piper",IsChecked=true,Foreground=Foreground,Margin=new Thickness(0,6,0,0)};panel.Children.Add(prefer);
+            w.Closed+=(_,_)=>{if(mode>=0)VoiceEngineChoice.SelectedIndex=prefer.IsChecked==true?1:0;};
+        }
+        w.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        return w.ShowDialog()==true?mode:-1;
+    }
+    private void InterruptVoiceTurn(object sender,RoutedEventArgs e){
+        if(!conversation&&!localFreeTalk)return;
+        if(busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();transcriptionCancel?.Cancel();visionCancel?.Cancel();Status.Text="Interrompendo resposta...";}
+        StopVoiceEngine();if(conversation)resumeTimer.Start();UpdateLocalGate();
+    }
+    private void OpenVoiceSettings(object sender,RoutedEventArgs e){EndConversation(sender,e);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;}
+}

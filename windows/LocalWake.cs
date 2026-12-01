@@ -27,7 +27,7 @@ public partial class MainWindow {
         if(localWakeCapture!=null){StopLocalWake();if(!freeTalk)return;}
         if(localLoading||closed||busy||listening||conversation||testCapture!=null)return;
         var path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
-        if(!System.IO.Directory.Exists(path)){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";Status.Text="Pacote Vosk ausente";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}
+        if(!HasLocalRecognition){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";Status.Text="Pacote Vosk ausente";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){LocalWakeStatus.Text="Reconhecimento local inicial disponível em português.";return;}
         if(MessageBox.Show(freeTalk?"Iniciar conversa contínua local? O Vosk não envia áudio à internet. O texto reconhecido pode ser encaminhado à IA escolhida. O microfone volta a ouvir após a resposta; use Parar voz para encerrar.":"Ativar escuta local contínua do microfone? O reconhecimento Vosk não envia áudio à internet. Apenas comandos reconhecidos podem ser encaminhados à IA se ela estiver ativada. Pare pela opção Encerrar voz ou Desativar escuta local.","Nova • escuta local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         if(freeTalk)Voice.IsChecked=true;
@@ -39,6 +39,7 @@ public partial class MainWindow {
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=100};localWakeCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
                 string? result=null;int mode=System.Threading.Volatile.Read(ref localMode);
+                if(mode==1)MeasureVoiceFrame(ev.Buffer,ev.BytesRecorded);
                 try{
                     lock(localLock){
                         if(!ReferenceEquals(localWakeCapture,capture)||localRecognizer==null)return;

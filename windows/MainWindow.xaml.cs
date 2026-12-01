@@ -36,26 +36,25 @@ public partial class MainWindow : Window
     private long startedAt;
     private bool finishing;
     private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
-    private void EndConversation(object sender,RoutedEventArgs e){audioGeneration++;transcriptionCancel?.Cancel();StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";UpdateVoiceSessionUi();}
+    private void EndConversation(object sender,RoutedEventArgs e){bool voiceActive=conversation||localFreeTalk||localLoading;if(voiceActive&&busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();}audioGeneration++;transcriptionCancel?.Cancel();StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";UpdateVoiceSessionUi();}
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;UpdateVoiceSessionUi();return;}if(busy||listening||awaitingSpeech){resumeTimer.Start();return;}StartWhisper(true);}
     private async void BeginContinuous(object sender,RoutedEventArgs e){
         if(conversation||localFreeTalk||localLoading){EndConversation(sender,e);return;}
         if(busy||listening||closed)return;
-        bool local=SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)&&System.IO.Directory.Exists(System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3"));
+        bool local=HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase);
         bool online=Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password);
-        if(local&&(CloudSpeech.IsChecked!=true||!online)){await StartLocalWakeCore(true);return;}
-        if(online){
-            if(MessageBox.Show(this,"Iniciar conversa contínua? O áudio de cada turno falado será enviado à Groq para transcrição. A Nova responderá por voz e voltará a ouvir após a resposta. Encerre pelo botão Parar voz.","Nova • conversa por voz",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-            HandsFree.IsChecked=true;CloudSpeech.IsChecked=true;AutoSendVoice.IsChecked=true;Voice.IsChecked=true;conversation=true;wakePending=false;UpdateVoiceSessionUi();StartWhisper(true);return;
-        }
-        MessageBox.Show(this,"Para conversar por voz, conecte uma chave Groq na aba Inteligência (transcrição online) ou use o pacote Windows COMPLETO com Vosk e Piper para português offline.","Nova • preparar voz",MessageBoxButton.OK,MessageBoxImage.Information);
-        ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;
+        if(!local&&!online){MessageBox.Show(this,"Use o pacote Windows COMPLETO com Vosk para conversar em português sem chave, ou conecte uma chave Groq para reconhecimento online.","Nova • preparar voz",MessageBoxButton.OK,MessageBoxImage.Information);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;return;}
+        var mode=ChooseVoiceMode(local,online);
+        if(mode==0){await StartLocalWakeCore(true);return;}
+        if(mode!=1)return;
+        HandsFree.IsChecked=true;CloudSpeech.IsChecked=true;AutoSendVoice.IsChecked=true;Voice.IsChecked=true;conversation=true;wakePending=false;UpdateVoiceSessionUi();StartWhisper(true);
     }
     private void UpdateVoiceSessionUi(){
         if(VoiceSessionButton==null||VoiceSessionPanel==null)return;
         bool active=conversation||localFreeTalk||localLoading;
         VoiceSessionButton.Content=active?"Parar voz":"Conversar por voz";
         VoiceSessionPanel.Visibility=active?Visibility.Visible:Visibility.Collapsed;
+        if(active)voiceUiTimer.Start();else{voiceUiTimer.Stop();if(VoiceMicLevel!=null)VoiceMicLevel.Value=0;}
     }
 
     private void StartWhisper(bool resume=false){StopLocalWake();StopVoiceEngine();
@@ -72,7 +71,7 @@ public partial class MainWindow : Window
                 try{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);}catch{return;}
                 double energy=0;int count=ev.BytesRecorded/2;
                 for(int i=0;i+1<ev.BytesRecorded;i+=2){double sample=BitConverter.ToInt16(ev.Buffer,i);energy+=sample*sample;}
-                if(count==0)return;double rms=Math.Sqrt(energy/count);
+                if(count==0)return;double rms=Math.Sqrt(energy/count);System.Threading.Interlocked.Exchange(ref voiceLevel,(int)Math.Min(100,rms/150));
                 bool voiced=rms>Math.Clamp(noiseFloor*2.2,150,1800);
                 if(!voiced){noiseFloor=noiseFloor*.95+rms*.05;consecutiveVoiceFrames=0;}
                 else if(++consecutiveVoiceFrames>=2){System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);System.Threading.Volatile.Write(ref heardSpeech,true);}
@@ -138,7 +137,7 @@ public partial class MainWindow : Window
         try { speech = new SpeechSynthesizer();foreach(var v in speech.GetInstalledVoices().Where(v=>v.Enabled))VoiceChoice.Items.Add(v.VoiceInfo.Name);VoiceChoice.SelectedItem=speech.Voice.Name;speech.SpeakStarted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)mouthTimer.Start();}));speech.SpeakCompleted+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(closed||!ReferenceEquals(ev.Prompt,activePrompt))return;activePrompt=null;awaitingSpeech=false;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;UpdateConnectionStatus();if(conversation)resumeTimer.Start();})); } catch { }
         mouthTimer.Tick+=(_,_)=>{};
         try{if(System.IO.File.Exists(KeyPath))ApiKey.Password=Encoding.UTF8.GetString(ProtectedData.Unprotect(System.IO.File.ReadAllBytes(KeyPath),null,DataProtectionScope.CurrentUser));}catch{Status.Text="Chave salva indisponível";}
-        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVision();InitVoiceEngine();InitLocalWake();InitJarvis();LoadConnectionPreferences();InitMultiAi();LoadAutomationPreferences();InitCompanion();InitExperience();
+        LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVoiceSessionUi();InitVision();InitVoiceEngine();InitLocalWake();InitJarvis();LoadConnectionPreferences();InitMultiAi();LoadAutomationPreferences();InitCompanion();InitExperience();
         ResetChatWelcome();
         InitChatSessions();
     }
@@ -262,5 +261,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){if(!busy)SaveMemory();closed=true;transcriptionCancel?.Cancel();CancelAiTransport();RemoveAttachmentCore();StopOfflineRuntime();CancelPublicSearch();CancelAccountRequests();CloseExperience();CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){if(!busy)SaveMemory();closed=true;voiceUiTimer.Stop();transcriptionCancel?.Cancel();CancelAiTransport();RemoveAttachmentCore();StopOfflineRuntime();CancelPublicSearch();CancelAccountRequests();CloseExperience();CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }

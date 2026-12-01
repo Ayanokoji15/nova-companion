@@ -6,8 +6,14 @@ permissions:
 jobs:
   voice-pack:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - name: Obtain upstream portable assets
         shell: pwsh
         run: |
@@ -49,6 +55,9 @@ jobs:
           $env:Path = (Join-Path $pack 'piper') + ';' + $env:Path
           'Olá, sou a Nova.' | & (Join-Path $pack 'piper/piper.exe') --model (Join-Path $pack 'pt_BR-faber-medium.onnx') --output_file (Join-Path $PWD 'voice-test.wav')
           if ($LASTEXITCODE -ne 0 -or !(Test-Path 'voice-test.wav')) { throw 'Piper smoke test failed' }
+      - name: Verify Vosk recognizer with synthesized audio
+        shell: pwsh
+        run: dotnet run --project tests/VoiceSmoke/VoiceSmoke.csproj -c Release -- out/voice-pack/vosk-model-small-pt-0.3 voice-test.wav
       - uses: actions/upload-artifact@v4
         with:
           name: Nova-Voice-Pack-PT
