@@ -1,0 +1,2 @@
+# Nova Companion
+Leia PROJECT.md e docs/AI-COLLABORATION.md antes de alterar o código. Aplicativo WPF .NET 10, Android separado. Priorize qualidade de voz e vibe coding, experiência de usuário iniciante, segurança e regressão. Não sobrescreva branches de versão; trabalhe em branch de revisão. Preserve consentimento antes de envio de dados ou ações, filtros de caminhos e confirmação de cobrança. Não use credenciais reais em arquivos ou logs. Não declare testes que não foram executados.
