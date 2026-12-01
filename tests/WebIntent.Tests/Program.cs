@@ -184,6 +184,14 @@ Equal("Security OS env",NovaSecurityRules.AllowedEnvironment("SystemRoot").ToStr
 Equal("Security OAuth state mismatch",NovaSecurityRules.FixedState("abc","abd").ToString(),"False");
 Equal("Security OAuth state equal",NovaSecurityRules.FixedState("abc","abc").ToString(),"True");
 Equal("Security OAuth code controls",NovaSecurityRules.ValidOAuthCode("abc\n").ToString(),"False");
+Equal("Spoken polite launch",NovaInteractionRules.NormalizeAppOpen("Nova, você consegue abrir o War Thunder pra mim?"),"abrir War Thunder");
+Equal("Spoken direct launch",NovaInteractionRules.NormalizeAppOpen("Abre o Roblox."),"abrir Roblox");
+Equal("Spoken app label",NovaInteractionRules.NormalizeAppOpen("Inicie o aplicativo Discord por favor."),"abrir Discord");
+Equal("Spoken launch negation",NovaInteractionRules.NormalizeAppOpen("Nova, não abra o Roblox"),null);
+Equal("Spoken launch tutorial",NovaInteractionRules.NormalizeAppOpen("Como abrir o Roblox?"),null);
+Equal("Spoken launch website",NovaInteractionRules.NormalizeAppOpen("Abra o site do Roblox"),null);
+Equal("Spoken launch multiple actions",NovaInteractionRules.NormalizeAppOpen("Abra o Roblox e feche a Steam"),null);
+Equal("Spoken launch conditional",NovaInteractionRules.NormalizeAppOpen("Abra o Roblox se puder"),null);
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 
