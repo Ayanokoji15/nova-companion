@@ -14,3 +14,6 @@ Experiência inicial: abre no chat; navegação por tarefas; cartões Automátic
 
 v0.9.31 — IA local assistida (candidata)
 Configurações > Inteligência > Local: escolha Leve, Equilibrado ou Avançado; autorize instalação pelo WinGet e download. Progresso e cancelamento; configurações salvas. Pacote Standard continua sem modelos. Build manual com offline=true gera pacote separado com Ollama portátil e Qwen 1.5B, verificação SHA-256 e teste de inferência. Pacote offline precisa ser extraído integralmente e ativado pelo usuário. Não inclui voz offline. Compilação e testes pendentes.
+
+
+v0.9.32 — Nova redesign: chat minimalista, menu recolhível, entrada multiline, botão parar, copiar última resposta e sugestões na tela inicial. Versão anterior preservada. Cancelamento impede publicação da resposta atrasada, mas chamadas de rede podem levar tempo até encerrar. Teste visual pendente.

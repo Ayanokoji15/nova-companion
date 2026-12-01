@@ -49,6 +49,7 @@ public partial class MainWindow {
     private async Task<bool> EnsureLocalService(CancellationToken token,bool explicitStart){
         if(closed)return false;
         if(await LocalReady(token))return true;
+        token.ThrowIfCancellationRequested();
         if(!explicitStart&&!localStartApproved)return false;
         var exe=portableLocal?PortableExe:InstalledOllama;
         if(!IO.File.Exists(exe))return false;

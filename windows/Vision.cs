@@ -21,7 +21,7 @@ public partial class MainWindow {
         foreach(var screen in Forms.Screen.AllScreens)VisionMonitor.Items.Add(new MonitorChoice(screen.DeviceName+" • "+screen.Bounds.Width+" × "+screen.Bounds.Height+(screen.Primary?" (principal)":""),screen.DeviceName));
         VisionMonitor.SelectedItem=VisionMonitor.Items.Cast<MonitorChoice>().FirstOrDefault(x=>x.Device==old)??VisionMonitor.Items.Cast<MonitorChoice>().FirstOrDefault();
     }
-    private void ShowVision(object sender,RoutedEventArgs e){HideCodePage();ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Visible;if(liveVision)_=UpdateLiveFrame();}
+    private void ShowVision(object sender,RoutedEventArgs e){HideCodePage();ChatPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Visible;RestoreChatSidebar();if(liveVision)_=UpdateLiveFrame();}
     private void ClearVision(object sender,RoutedEventArgs e){StopLiveVisionCore();VisionState.Text="Captura descartada.";}
     private void EraseVision(){if(visionImage!=null)Array.Clear(visionImage);visionImage=null;VisionPreview.Source=null;}
     private async void CaptureVision(object sender,RoutedEventArgs e){

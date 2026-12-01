@@ -118,3 +118,7 @@ Polimento UX: iniciar no chat, navegação baseada em tarefas, ações principai
 
 ## v0.9.31 — Nova Offline (candidata Windows)
 Instalação assistida via WinGet oficial, download de modelo local permitido com confirmação, escolha de três tamanhos, progresso, cancelamento e verificação de espaço. O modelo e a autorização de iniciar serviço são persistidos localmente; processos iniciados pela Nova encerrados ao fechar. Ollama portátil opcional na build manual, porta loopback separada, modelo Qwen2.5 1.5B e licenças incluídas. Download Standard não aumenta vários GB. Sem instalação ou downloads silenciosos e sem uso de modelos cloud. Teste manual, build e compatibilidade do pacote offline pendentes. Android inalterado.
+
+
+## v0.9.32 — Chat redesign
+Interface escura inspirada em chats modernos, entrada central e seletor de IA junto ao compositor, menu recolhível, sugestões e cópia de resposta. Cancelamento lógico de turno, preservação do editor e do Smart API. Testes de compilação e visual pendentes.

@@ -21,15 +21,15 @@ public partial class MainWindow {
         ideWindow.SyncModel();
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.31 | Nova Code";
+        Title="Nova Companion • v0.9.32 | Nova Code";
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
         if(CodePage==null||CompanionSidebar==null)return;
         bool returning=CodePage.Visibility==Visibility.Visible;
         CodePage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Visible;
-        if(returning&&!busy&&!listening&&!awaitingSpeech)UpdateConnectionStatus();
-        Title="Nova Companion • v0.9.31";
+        RestoreChatSidebar();if(returning&&!busy&&!listening&&!awaitingSpeech)UpdateConnectionStatus();
+        Title="Nova Companion • v0.9.32";
     }
     private void WorkspaceShortcuts(object sender,KeyEventArgs e){
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
