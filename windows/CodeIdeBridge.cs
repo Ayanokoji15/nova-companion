@@ -4,7 +4,7 @@ using System.ComponentModel;
 namespace NovaCompanion;
 public partial class MainWindow {
     private CodeIdeWindow? ideWindow;
-    private bool startupIdeOpened;
+    private bool startupIdeOpened,ideRequestActive;
     private readonly List<Message> ideMessages=new();
     private void OpenIdeOnStartup(object sender,RoutedEventArgs e){
         if(startupIdeOpened)return;startupIdeOpened=true;
@@ -42,11 +42,11 @@ public partial class MainWindow {
         if(!e.Cancel&&offlineSetup!=null){offlineSetup.Cancel();e.Cancel=true;return;}
         if(!e.Cancel&&ideWindow!=null&&!ideWindow.ConfirmAppClose())e.Cancel=true;
     }
-    private void CancelIdeAgent(){webCancelGeneration++;CancelPublicSearch();CancelAccountRequests();}
+    private void CancelIdeAgent(){webCancelGeneration++;CancelAiTransport();CancelPublicSearch();CancelAccountRequests();}
     private async Task<string> AskIdeAgent(string prompt,string? context){
         if(busy||closed)return "Nova ocupada.";
         if(!CanUseSelectedChat)return "Ative IA online ou selecione um modelo local nas configurações.";
-        busy=true;int generation=webCancelGeneration;
+        busy=true;ideRequestActive=true;int generation=webCancelGeneration;
         try{
             var selected=new List<Message>();int remaining=42000;
             foreach(var m in ideMessages.TakeLast(20).Reverse()){
@@ -62,6 +62,6 @@ public partial class MainWindow {
             if(ideMessages.Count>40)ideMessages.RemoveRange(0,ideMessages.Count-40);
             return answer;
         }catch{return "Não foi possível consultar o provedor. Confira a conexão, credenciais e cotas.";}
-        finally{busy=false;UpdateConnectionStatus();}
+        finally{ideRequestActive=false;busy=false;UpdateConnectionStatus();}
     }
 }

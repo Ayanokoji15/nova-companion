@@ -116,7 +116,7 @@ public partial class MainWindow {
         try{
             if(p.Local){
                 if(IsCloudModel(cfg.Model))return new("Modelo remoto bloqueado.",false);
-                if(!await EnsureLocalService(CancellationToken.None,false))return new("Ollama não está iniciado. Abra Configurações > Inteligência > Preparar IA local.",false,true);
+                if(!await EnsureLocalService(AiTransportToken,false))return new("Ollama não está iniciado. Abra Configurações > Inteligência > Preparar IA local.",false,true);
                 using var tags=await localDiscovery.GetAsync(LocalBase+"/api/tags");
                 tags.EnsureSuccessStatusCode();using var models=JsonDocument.Parse(await tags.Content.ReadAsStringAsync());
                 bool installed=models.RootElement.GetProperty("models").EnumerateArray().Any(m=>m.TryGetProperty("name",out var n)&&n.GetString()==cfg.Model&&m.TryGetProperty("size",out var size)&&size.TryGetInt64(out var bytes)&&bytes>0&&(!m.TryGetProperty("remote_host",out var remote)||remote.ValueKind==JsonValueKind.Null||remote.ValueKind==JsonValueKind.String&&string.IsNullOrEmpty(remote.GetString())));
@@ -137,7 +137,7 @@ public partial class MainWindow {
                 if(id<2){body["reasoning_effort"]=id==1?"medium":"low";body["include_reasoning"]=false;}
                 req.Content=JsonContent.Create(body);
             }
-            using var res=await (p.Local?localChatHttp:providerHttp).SendAsync(req);
+            using var res=await (p.Local?localChatHttp:providerHttp).SendAsync(req,AiTransportToken);
             if(closed||generation!=webCancelGeneration||(!p.Local&&Online.IsChecked!=true))return new("Consulta interrompida.",false);
             int status=(int)res.StatusCode;
             if(!res.IsSuccessStatusCode){
@@ -152,7 +152,15 @@ public partial class MainWindow {
         catch(HttpRequestException){return new(p.Name+" indisponível. Confira a conexão ou serviço local.",false,!p.Paid);}
         catch{return new(p.Name+" retornou dados inválidos ou configuração incompatível.",false);}
     }
+    private CancellationTokenSource? activeAiTransport;
+    private CancellationToken AiTransportToken=>activeAiTransport?.Token??CancellationToken.None;
+    private void CancelAiTransport()=>activeAiTransport?.Cancel();
     private async Task<string> AskMultiAi(List<Message>? ideContext=null){
+        using var transport=new CancellationTokenSource(TimeSpan.FromMinutes(4));activeAiTransport=transport;
+        try{return await AskMultiAiCore(ideContext);}
+        finally{if(ReferenceEquals(activeAiTransport,transport))activeAiTransport=null;}
+    }
+    private async Task<string> AskMultiAiCore(List<Message>? ideContext){
         int id=AiIndex;int generation=webCancelGeneration;
         bool automatic=id==2||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id);
         if(!HasChatProvider)return "Configure uma chave ou modelo na aba Inteligência antes de conversar.";
@@ -161,8 +169,8 @@ public partial class MainWindow {
             if(!automatic)return await AskWithTools(ApiKey.Password);
             groqToolsAttempted=true;
             try{return await AskWithTools(ApiKey.Password);}
-            catch(HttpRequestException){if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";}
-            catch(TaskCanceledException){if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";}
+            catch(HttpRequestException){if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";}
+            catch(TaskCanceledException){if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";}
         }else if(id<2&&!automatic&&chatBlockedUntil>DateTimeOffset.UtcNow)return ChatFailure();
         var history=ideContext??BuildAiHistory();if(ideContext==null)AddCodeAttachment(history);
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. Responda no idioma do usuário. Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas, oriente o usuário a dizer 'pesquise ...'. Data local: "+DateTimeOffset.Now.ToString("O")+CompanionPrompt()+CodingPrompt()));
@@ -171,20 +179,20 @@ public partial class MainWindow {
         var failures=new List<string>();var started=DateTimeOffset.UtcNow;
         foreach(int candidate in chain){
             if(DateTimeOffset.UtcNow-started>TimeSpan.FromMinutes(3)){failures.Add("Limite de tempo da rota atingido; tente novamente manualmente.");break;}
-            if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
+            if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";
             if(automatic&&(AiProviders[candidate].Paid||AiRoutingPolicy.IsPaid(candidate)||candidate==13))continue;
             if(candidate!=5&&Online.IsChecked!=true)continue;
             if(groqToolsAttempted&&candidate==id){failures.Add(AiProviders[candidate].Name+" indisponível; tentando alternativa.");continue;}
             if(candidate is 0 or 1 or 12&&chatBlockedUntil>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
             if(providerCooldown.TryGetValue(candidate,out var until)&&until>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+until.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
-            if(candidate==5&&!AiConfigured(5)){if(await EnsureLocalService(CancellationToken.None,false))await DiscoverLocalModel();}
-            if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
+            if(candidate==5&&!AiConfigured(5)){if(await EnsureLocalService(AiTransportToken,false))await DiscoverLocalModel();}
+            if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";
             if(!AiConfigured(candidate)){if(!automatic)failures.Add("Configure "+AiProviders[candidate].Name+" em Inteligência.");continue;}
             if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,candidate!=id)){if(!automatic||candidate==id)return "Envio cancelado.";continue;}
-            if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
+            if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";
             Status.Text="Consultando "+AiProviders[candidate].Name+"...";
             var result=await CallProvider(candidate,history,generation);
-            if(closed||generation!=webCancelGeneration)return "Consulta interrompida.";
+            if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";
             if(result.Success){RefreshSmartStatus();return (automatic?"**"+AiProviders[candidate].Name+"**\n\n":"")+result.Text;}
             failures.Add(result.Text);
             if(!automatic)break;

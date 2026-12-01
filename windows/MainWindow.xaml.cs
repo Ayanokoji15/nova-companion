@@ -155,7 +155,7 @@ public partial class MainWindow : Window
     private void Send(object sender,RoutedEventArgs e){discardAudio=false;Submit();}
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter&&Keyboard.Modifiers!=ModifierKeys.Shift){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(){
-        var text=Input.Text.Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){webCancelGeneration++;CancelPublicSearch();CancelAccountRequests();Input.Clear();return;}if(busy||listening)return;lastInteraction=DateTimeOffset.UtcNow;
+        var text=Input.Text.Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());Input.Clear();return;}if(busy||listening)return;lastInteraction=DateTimeOffset.UtcNow;
         if(chatAttachment!=null){await SubmitAttachedTurn(text);return;}
         var companionRequest=IsCompanionCommand(text);var search=companionRequest||IsVisualQuestion(text)?null:WebIntentRules.Search(text);var website=companionRequest||search!=null?null:WebsiteIntent(text);var webCommand=website!=null||search!=null;var jarvisRequest=!webCommand&&IsJarvisRequest(text);StopVoiceEngine();busy=true;int turnGeneration=webCancelGeneration;int contextCount=messages.Count;SetChatPending(true);Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!webCommand&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
         try{
@@ -231,5 +231,5 @@ public partial class MainWindow : Window
         if(m.Groups[2].Value=="/"&&b==0)return "Não é possível dividir por zero.";
         double r=m.Groups[2].Value switch {"+"=>a+b,"-"=>a-b,"*"=>a*b,_=>a/b};return double.IsFinite(r)?r.ToString(CultureInfo.GetCultureInfo("pt-BR")):"Resultado fora do limite.";
     }
-    protected override void OnClosed(EventArgs e){closed=true;StopOfflineRuntime();CancelPublicSearch();CancelAccountRequests();CloseExperience();CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
+    protected override void OnClosed(EventArgs e){if(!busy)SaveMemory();closed=true;CancelAiTransport();RemoveAttachmentCore();StopOfflineRuntime();CancelPublicSearch();CancelAccountRequests();CloseExperience();CloseJarvis();StopLocalWake();StopVoiceEngine();SaveVoiceOptions();CloseVision();SaveName();SaveCompanion();SaveAutomationPreferences();SaveConnectionPreferences();SavePreferences();SaveUiLanguage();SaveAudioDevice();StopMicTest();closed=true;conversation=false;resumeTimer.Stop();discardAudio=true;CleanupAudio();mouthTimer.Stop();recognizer?.Dispose();speech?.Dispose();base.OnClosed(e);}
 }

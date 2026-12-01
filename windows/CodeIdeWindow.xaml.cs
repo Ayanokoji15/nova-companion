@@ -21,6 +21,7 @@ public partial class CodeIdeWindow:UserControl {
     private string[] files=Array.Empty<string>();
     private string lastAnswer="";
     private bool working;
+    private string? proposalFile,proposalBase;
     private readonly Action showChat,showSettings,emergency;
     private readonly Func<int> readModel;
     private readonly Func<bool> assistantBusy;
@@ -128,6 +129,11 @@ public partial class CodeIdeWindow:UserControl {
         f.New=false;f.Original=data;f.SavedText=Decode(data);if(restore)f.Editor.Text=f.SavedText;UpdateTab(f);
     }
     private async void SaveFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f||!f.Dirty)return;try{if(MessageBox.Show(HostWindow,"Salvar "+f.Relative+"? A versão anterior permanece nesta aba até o próximo salvamento.","Nova Code • salvar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;Persist(f,Encode(f,f.Editor.Text));Log("Salvo: "+f.Relative);await Index();}catch(Exception ex){IdeStatus.Text=ex.Message;}}
+    private async void SaveAllFiles(object sender,RoutedEventArgs e){
+        if(working)return;var dirty=open.Where(v=>v.Dirty).ToArray();if(dirty.Length==0)return;
+        if(MessageBox.Show(HostWindow,"Salvar "+dirty.Length+" arquivo(s) alterado(s)?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        int saved=0;foreach(var file in dirty){try{Persist(file,Encode(file,file.Editor.Text));saved++;}catch(Exception ex){Log("Não salvo: "+file.Relative+" • "+ex.Message);}}Log("Salvos "+saved+" de "+dirty.Length+" arquivos.");await Index();
+    }
     private void RestoreFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;try{if(f.Dirty){if(MessageBox.Show(HostWindow,"Descartar alterações não salvas desta aba?","Nova Code",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;f.Editor.Text=f.SavedText;return;}if(f.Undo==null){IdeStatus.Text="Nenhuma versão anterior nesta aba.";return;}if(MessageBox.Show(HostWindow,"Restaurar versão anterior de "+f.Relative+"?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Persist(f,f.Undo,true);Log("Restaurado: "+f.Relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
     private void CloseFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;if(f.Dirty&&MessageBox.Show(HostWindow,"Descartar alterações desta aba?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;open.Remove(f);Editors.Items.Remove(f.Tab);WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;}
     public bool ConfirmAppClose(){
@@ -140,25 +146,27 @@ public partial class CodeIdeWindow:UserControl {
     private void FocusAgent(object sender,RoutedEventArgs e)=>AgentInput.Focus();
     private void QuickPrompt(object sender,RoutedEventArgs e){if(sender is Button b){AgentInput.Text=b.Tag?.ToString()??"";IncludeFile.IsChecked=true;AgentInput.Focus();}}
     private void ClearOutput(object sender,RoutedEventArgs e)=>Output.Clear();
-    private void ClearAgent(object sender,RoutedEventArgs e){if(!working){AgentChat.Clear();lastAnswer="";clearAi();}}
+    private void ClearAgent(object sender,RoutedEventArgs e){if(!working){AgentChat.Clear();lastAnswer="";proposalFile=null;proposalBase=null;clearAi();}}
+    private void CopyAgentReply(object sender,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(lastAnswer))return;try{Clipboard.SetText(lastAnswer);IdeStatus.Text="Resposta copiada.";}catch{IdeStatus.Text="Não foi possível copiar.";}}
     private async void AskAgent(object sender,RoutedEventArgs e){
         if(working||string.IsNullOrWhiteSpace(AgentInput.Text))return;
         if(assistantBusy()){IdeStatus.Text="Nova ocupada em outra consulta. Seu texto foi mantido.";return;}
-        var prompt=AgentInput.Text.Trim();if(prompt.Length>18000){IdeStatus.Text="Pedido excede 18 mil caracteres.";return;}string? context=null;
+        var prompt=AgentInput.Text.Trim();if(prompt.Length>18000){IdeStatus.Text="Pedido excede 18 mil caracteres.";return;}string? context=null;proposalFile=null;proposalBase=null;
         if(IncludeFile.IsChecked==true){
             if(Current is not OpenFile f){IdeStatus.Text="Abra um arquivo para anexar.";return;}
             var value=f.Editor.Text;if(value.Length>18000){value=f.Editor.SelectedText;if(string.IsNullOrEmpty(value)||value.Length>18000){IdeStatus.Text="Selecione um trecho de até 18 mil caracteres.";return;}}
             if(MessageBox.Show(HostWindow,"Enviar conteúdo selecionado de "+f.Relative+" ao provedor e alternativas autorizadas? Revise segredos e dados privados.","Nova Code • contexto",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
-            context=f.Relative+"\n"+value;
+            context=f.Relative+"\n"+value;if(value==f.Editor.Text){proposalFile=f.Relative;proposalBase=f.Editor.Text;}
         }
         IncludeFile.IsChecked=false;working=true;agentWorking=true;ModelPicker.IsEnabled=false;AgentInput.Clear();AgentChat.AppendText("\nVOCÊ\n"+prompt+"\n\nNOVA\n");IdeStatus.Text="Consultando IA...";
         try{lastAnswer=await ask(prompt,context);AgentChat.AppendText(lastAnswer+"\n");if(AgentChat.Text.Length>180000)AgentChat.Text=AgentChat.Text[^180000..];AgentChat.ScrollToEnd();IdeStatus.Text="Resposta recebida. Revise antes de aplicar.";}catch{IdeStatus.Text="Consulta não concluída.";}finally{agentWorking=false;working=false;ModelPicker.IsEnabled=true;SyncModel();}
     }
     private void ReviewSuggestion(object sender,RoutedEventArgs e){
         if(working||Current is not OpenFile f)return;
+        if(proposalFile!=f.Relative||proposalBase!=f.Editor.Text){IdeStatus.Text="Para aplicar uma proposta, envie o arquivo inteiro e não altere o conteúdo antes de revisar.";return;}
         var fence=new string((char)96,3);
         var matches=System.Text.RegularExpressions.Regex.Matches(lastAnswer,@"(?ms)^\s*"+fence+@"[^\r\n]*\r?\n(.*?)^\s*"+fence+@"[ \t]*$");
-        var suggested=matches.Count==1?matches[0].Groups[1].Value:"";
+        var suggested=matches.Count==1?matches[0].Groups[1].Value:"";if(string.IsNullOrWhiteSpace(suggested)){IdeStatus.Text="A resposta não contém um único bloco completo de código.";return;}
         var w=new Window{Owner=HostWindow,Title="Revisar alteração • "+f.Relative,Width=1050,Height=650,Background=Background,Foreground=Foreground,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         var grid=new Grid{Margin=new Thickness(12)};grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.RowDefinitions.Add(new RowDefinition());grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition());
         var label=new TextBlock{Text="ESQUERDA: atual   |   DIREITA: proposta integral. Revise ou edite. Aplicar altera somente a aba, não o disco.",TextWrapping=TextWrapping.Wrap,Foreground=Foreground,Margin=new Thickness(4)};Grid.SetColumnSpan(label,2);grid.Children.Add(label);

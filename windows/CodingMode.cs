@@ -7,8 +7,8 @@ public partial class MainWindow {
     private sealed record CatalogModel(string Id,string Name,int Context){
         public override string ToString()=>Name+" • "+Id+" • "+Context+" tokens";
     }
-    private bool CodingActive=>ideWindow!=null||CodingModeEnabled?.IsChecked==true;
-    private string CodingContext=>ideWindow!=null?"":CodingActive?(CodingProject.Text??"").Trim():"";
+    private bool CodingActive=>ideRequestActive||CodingModeEnabled?.IsChecked==true;
+    private string CodingContext=>ideRequestActive?"":CodingActive?(CodingProject.Text??"").Trim():"";
     private int CodingOutput=>CodingActive?4096:1024;
     private List<Message> BuildAiHistory(){
         int budget=CodingActive?48000:18000;

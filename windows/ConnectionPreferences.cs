@@ -27,7 +27,7 @@ public partial class MainWindow {
         if(!connectionPreferencesReady)return;
         if(ReferenceEquals(sender,Online)){
             VisionPermissionsChanged(sender,e);
-            if(Online.IsChecked!=true){CancelAccountRequests();webCancelGeneration++;}
+            if(Online.IsChecked!=true){CancelAiTransport();CancelAccountRequests();webCancelGeneration++;}
             if(Online.IsChecked!=true&&conversation)EndConversation(this,new RoutedEventArgs());
             onlineLastFailed=false;
         }
