@@ -42,7 +42,7 @@ public partial class MainWindow : Window
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;UpdateVoiceSessionUi();return;}if(voiceMicMuted)return;if(busy||listening||awaitingSpeech||recorder!=null){resumeTimer.Start();return;}StartWhisper(true);}
     private async void BeginContinuous(object sender,RoutedEventArgs e){
         if(conversation||localFreeTalk||localLoading){EndConversation(sender,e);return;}
-        if(busy||listening||closed)return;
+        if(busy||listening||localDictation||closed)return;
         bool local=HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase);
         bool online=Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password);
         if(!local&&!online&&!VoxtralAvailable){MessageBox.Show(this,"Use o pacote Windows COMPLETO com Vosk para conversar em português sem chave, ou conecte uma chave Groq para reconhecimento online.","Nova • preparar voz",MessageBoxButton.OK,MessageBoxImage.Information);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;return;}
@@ -179,7 +179,7 @@ public partial class MainWindow : Window
         if(!listening&&HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){await StartLocalWakeCore(false,true,true);return;}
         if(!listening&&CloudSpeech.IsChecked==true&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){StartWhisper();return;}
         try{
-            if(listening){recognizer?.RecognizeAsyncCancel();return;}
+            if(listening){recognizer?.RecognizeAsyncStop();return;}
             if(recognizer!=null&&recognizer.RecognizerInfo.Culture.TwoLetterISOLanguageName!=CultureInfo.GetCultureInfo(SpeechLanguage).TwoLetterISOLanguageName){recognizer.Dispose();recognizer=null;} if(recognizer==null){var culture=CultureInfo.GetCultureInfo(SpeechLanguage);var info=SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.Name==culture.Name)??SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);if(info==null){ShowDictationHelp();return;}
             recognizer=new SpeechRecognitionEngine(info);recognizer.LoadGrammar(new DictationGrammar());recognizer.SetInputToDefaultAudioDevice();
             recognizer.SpeechRecognized+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed&&listening&&ev.Result.Confidence>=0.45)AppendDictation(ev.Result.Text);}));
@@ -206,7 +206,7 @@ public partial class MainWindow : Window
     private void Send(object sender,RoutedEventArgs e){discardAudio=false;Submit();}
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter&&Keyboard.Modifiers!=ModifierKeys.Shift){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(){
-        var text=Input.Text.Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());Input.Clear();return;}if(busy||listening)return;lastInteraction=DateTimeOffset.UtcNow;
+        var text=Input.Text.Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());Input.Clear();return;}if(busy||listening||localDictation)return;lastInteraction=DateTimeOffset.UtcNow;
         if(NovaInteractionRules.TryProvider(text,out var target)){var reply=SelectProviderByRequest(target,false);if(reply!=null){Input.Clear();Add("Você",text);Add(AssistantName,reply);messages.Add(new("user",text));messages.Add(new("assistant",reply));SaveMemory();if(Voice.IsChecked==true)_=SpeakVoice(reply);return;}}
         if(chatAttachment!=null){await SubmitAttachedTurn(text);return;}
         var appCommand=NovaInteractionRules.NormalizeAppOpen(text);var actionText=appCommand??text;var companionRequest=IsCompanionCommand(text);var search=appCommand!=null||companionRequest||IsVisualQuestion(text)?null:WebIntentRules.Search(text);var website=appCommand!=null||companionRequest||search!=null?null:WebsiteIntent(text);var webCommand=website!=null||search!=null;var jarvisRequest=!webCommand&&IsJarvisRequest(actionText);StopVoiceEngine();busy=true;int turnGeneration=webCancelGeneration;int contextCount=messages.Count;SetChatPending(true);Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!webCommand&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
