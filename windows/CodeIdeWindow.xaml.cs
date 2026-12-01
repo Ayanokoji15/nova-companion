@@ -149,10 +149,10 @@ public partial class CodeIdeWindow:UserControl {
     private void FocusAgent(object sender,RoutedEventArgs e){AgentInput.Focus();IdeStatus.Text="Descreva sua tarefa no Nova Agent.";}
     private void QuickPrompt(object sender,RoutedEventArgs e){if(sender is Button b&&!working){AgentInput.Text=b.Tag?.ToString()??"";IncludeFile.IsChecked=Current!=null;AgentInput.Focus();IdeStatus.Text=Current==null?"Abra um arquivo para incluir contexto.":"Pedido preparado. Revise e envie." ;}}
     private void ClearOutput(object sender,RoutedEventArgs e)=>Output.Clear();
-    private void ClearAgent(object sender,RoutedEventArgs e){if(!working){ClearProjectProposal();AgentChat.Clear();lastAnswer="";proposalFile=null;proposalBase=null;clearAi();}}
-    private void CopyAgentReply(object sender,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(lastAnswer))return;try{Clipboard.SetText(lastAnswer);IdeStatus.Text="Resposta copiada.";}catch{IdeStatus.Text="Não foi possível copiar.";}}
+    private void ClearAgent(object sender,RoutedEventArgs e){if(working){IdeStatus.Text="Aguarde ou cancele a operação antes de limpar o chat.";return;}ClearProjectProposal();AgentChat.Clear();lastAnswer="";proposalFile=null;proposalBase=null;clearAi();IdeStatus.Text="Chat do Code limpo.";}
+    private void CopyAgentReply(object sender,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(lastAnswer)){IdeStatus.Text="Ainda não há uma resposta para copiar.";return;}try{Clipboard.SetText(lastAnswer);IdeStatus.Text="Resposta copiada.";}catch{IdeStatus.Text="Não foi possível copiar.";}}
     private async void AskAgent(object sender,RoutedEventArgs e){
-        if(working||string.IsNullOrWhiteSpace(AgentInput.Text))return;
+        if(working){IdeStatus.Text="Já existe uma operação em andamento.";return;}if(string.IsNullOrWhiteSpace(AgentInput.Text)){IdeStatus.Text="Escreva uma mensagem para conversar.";AgentInput.Focus();return;}
         ClearProjectProposal();
         if(assistantBusy()){IdeStatus.Text="Nova ocupada em outra consulta. Seu texto foi mantido.";return;}
         var prompt=AgentInput.Text.Trim();if(NovaInteractionRules.TryProvider(prompt,out _)){AgentInput.Clear();lastAnswer=await ask(prompt,null);AgentChat.AppendText("\n"+lastAnswer+"\n");AgentChat.ScrollToEnd();SyncModel();IdeStatus.Text=lastAnswer;return;}if(prompt.Length>18000){IdeStatus.Text="Pedido excede 18 mil caracteres.";return;}string? context=null;proposalFile=null;proposalBase=null;
@@ -166,7 +166,7 @@ public partial class CodeIdeWindow:UserControl {
         try{lastAnswer=await ask(prompt,context);AgentChat.AppendText(lastAnswer+"\n");if(AgentChat.Text.Length>180000)AgentChat.Text=AgentChat.Text[^180000..];AgentChat.ScrollToEnd();IdeStatus.Text="Resposta recebida. Revise antes de aplicar.";}catch{IdeStatus.Text="Consulta não concluída.";}finally{agentWorking=false;working=false;ModelPicker.IsEnabled=true;SyncModel();}
     }
     private void ReviewSuggestion(object sender,RoutedEventArgs e){
-        if(working||Current is not OpenFile f)return;
+        if(working){IdeStatus.Text="Aguarde a operação atual para revisar.";return;}if(Current is not OpenFile f){IdeStatus.Text="Abra um arquivo e solicite uma sugestão de código antes de revisar.";return;}
         if(proposalFile!=f.Relative||proposalBase!=f.Editor.Text){IdeStatus.Text="Para aplicar uma proposta, envie o arquivo inteiro e não altere o conteúdo antes de revisar.";return;}
         var fence=new string((char)96,3);
         var matches=System.Text.RegularExpressions.Regex.Matches(lastAnswer,@"(?ms)^\s*"+fence+@"[^\r\n]*\r?\n(.*?)^\s*"+fence+@"[ \t]*$");
