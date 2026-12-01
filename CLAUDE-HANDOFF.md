@@ -59,3 +59,7 @@ Nenhum novo nesta etapa (só UI). Contratos para Nova Code (diff antes/depois, a
 1. Cores fixas do código C# ligadas aos temas.
 2. Nova Code: painel de alterações (diff) e etapas do agente, só com o que o backend já expõe.
 3. Central de IA, MCP Hub, Chat (Markdown/realce de código), onboarding.
+
+
+## Continuação ChatGPT (branch chatgpt-backend-v1)
+Base sincronizada: fb14e692, CI do Claude aprovado. Mudo na conversa Whisper: descarta áudio pendente, cancela transcrição em andamento e bloqueia reinício até reativar; o áudio já enviado não pode ser recuperado. Reconhecimento local continua com gate. Medidor Whisper já calculava RMS no código existente. Interrupção por microfone fica bloqueada durante mudo. Timer da tela de voz encerrado com janela. Nova Code: diff real de linhas com limites de complexidade, visão de mudanças e arquivos integrais, botão de descartar proposta; aplicar ainda prepara abas, não salva. Testes unitários adicionados; execução Windows pendente. Sem mudança na main ou na branch do Claude.

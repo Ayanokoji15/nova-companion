@@ -17,8 +17,8 @@ public partial class MainWindow {
         voiceUiTimer.Tick+=(_,_)=>{
             if(closed)return;
             var listeningNow=listening||localFreeTalk&&Volatile.Read(ref localMode)==1;
-            VoiceMicLevel.Value=listeningNow?Interlocked.Exchange(ref voiceLevel,0):0;
-            VoiceSessionHeading.Text=localLoading?"Preparando reconhecimento...":awaitingSpeech?"Nova está falando":busy?"Nova está pensando":listeningNow?"Nova está ouvindo":"Preparando próximo turno";
+            VoiceMicLevel.Value=listeningNow&&!voiceMicMuted?Interlocked.Exchange(ref voiceLevel,0):0;
+            VoiceSessionHeading.Text=voiceMicMuted?"Microfone silenciado":localLoading?"Preparando reconhecimento...":awaitingSpeech?"Nova está falando":busy?"Nova está pensando":listeningNow?"Nova está ouvindo":"Preparando próximo turno";
         };
     }
     private void MeasureVoiceFrame(byte[] data,int count){

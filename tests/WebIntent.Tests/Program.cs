@@ -134,6 +134,14 @@ try{
     bool denied=false;try{await client.Invoke("unknown",payload.RootElement,timeout.Token);}catch(InvalidOperationException){denied=true;}
     Equal("MCP undiscovered call denied",denied.ToString(),"True");
 }catch(Exception ex){Equal("MCP end-to-end integration",ex.GetType().Name,"success");}
+var diff=CodeDiffRules.Compare("a\r\nb\r\nc","a\nbeta\nc");
+Equal("diff added",diff.Added.ToString(),"1");
+Equal("diff removed",diff.Removed.ToString(),"1");
+Equal("diff context",diff.Lines.Count(v=>v.Kind==' ').ToString(),"2");
+Equal("diff unchanged",CodeDiffRules.Compare("a\r\nb","a\nb").Added.ToString(),"0");
+Equal("diff create",CodeDiffRules.Compare("","one\ntwo").Added.ToString(),"2");
+Equal("diff repeated lines",CodeDiffRules.Compare("a\na\nb","a\nb\na").Removed.ToString(),"1");
+Equal("diff bounded",CodeDiffRules.Compare(string.Join("\n",Enumerable.Repeat("a",1100)),string.Join("\n",Enumerable.Repeat("b",1100))).Simplified.ToString(),"True");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

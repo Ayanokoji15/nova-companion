@@ -17,14 +17,14 @@ public partial class MainWindow {
         return doc.RootElement.TryGetProperty(done?"text":"partial",out var value)?value.GetString()??"":"";
     }
     private async Task StartVoiceInterrupt(){
-        if(closed||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening||testCapture!=null||interruptCapture!=null)return;
+        if(closed||voiceMicMuted||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening||testCapture!=null||interruptCapture!=null)return;
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase))return;
         string path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
         if(!System.IO.Directory.Exists(path)){VoiceInterruptStatus.Text="Modelo Vosk ausente.";return;}
         int generation=++interruptGeneration;VoiceInterruptStatus.Text="Preparando reconhecimento de interrupção...";
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
-            if(closed||generation!=interruptGeneration||!awaitingSpeech||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening){model.Dispose();return;}
+            if(closed||voiceMicMuted||generation!=interruptGeneration||!awaitingSpeech||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening){model.Dispose();return;}
             interruptModel=model;interruptRecognizer=new Vosk.VoskRecognizer(model,16000f);
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=80};interruptCapture=capture;
             capture.DataAvailable+=(_,ev)=>{

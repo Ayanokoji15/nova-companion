@@ -15,7 +15,7 @@ public partial class MainWindow
         s.BackRequested+=()=>voiceStageDismissed=true;
         s.EndRequested+=()=>EndConversation(this,new RoutedEventArgs());
         s.InterruptRequested+=()=>InterruptVoiceTurn(this,new RoutedEventArgs());
-        s.MuteRequested+=()=>{voiceMicMuted=!voiceMicMuted;UpdateLocalGate();};
+        s.MuteRequested+=ToggleVoiceStageMute;
         s.AudioExpandedRequested+=FillVoiceStagePickers;
         s.DevicePicked+=(box,tag)=>
         {
@@ -27,6 +27,22 @@ public partial class MainWindow
         };
         voiceStageTimer.Tick+=VoiceStageTick;
         voiceStageTimer.Start();
+    }
+    private void ToggleVoiceStageMute(){
+        if(!conversation&&!localFreeTalk)return;
+        voiceMicMuted=!voiceMicMuted;
+        if(voiceMicMuted){
+            resumeTimer.Stop();StopVoiceInterrupt();System.Threading.Interlocked.Exchange(ref voiceLevel,0);
+            if(conversation){
+                discardAudio=true;audioGeneration++;transcriptionCancel?.Cancel();
+                if(recorder!=null)StopRecording();
+            }
+            Status.Text="Microfone silenciado";
+        }else if(conversation){
+            // A pending RecordingStopped callback owns cleanup; resume waits for it.
+            resumeTimer.Start();
+        }
+        UpdateLocalGate();UpdateVoiceSessionUi();
     }
     private void ReopenVoiceStage(object sender,RoutedEventArgs e)=>voiceStageDismissed=false;
     private void FillVoiceStagePickers()
@@ -69,7 +85,7 @@ public partial class MainWindow
         else if(micOn){state=VoiceOrbState.Listening;heading=name+" está ouvindo";hint="Fale naturalmente.";}
         else{state=VoiceOrbState.Idle;heading="Preparando próximo turno";}
         s.SetState(state,heading,hint);
-        s.SetMuteAvailable(localFreeTalk,voiceMicMuted);
+        s.SetMuteAvailable(localFreeTalk||conversation,voiceMicMuted);
         // intensidade: microfone (já medida pelo app, 0–100) ou saída (RMS da fala da Nova)
         double level=0;
         if(state==VoiceOrbState.Listening)level=Math.Clamp(VoiceMicLevel.Value/100.0,0,1);

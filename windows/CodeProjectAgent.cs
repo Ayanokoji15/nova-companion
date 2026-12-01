@@ -107,10 +107,7 @@ public partial class CodeIdeWindow {
         var panel=new DockPanel{Margin=new Thickness(12)};var note=new TextBlock{Text="Revise todas as abas. Aplicar prepara alterações no editor; nada será gravado no disco até Salvar todos. "+proposal.Summary,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)};DockPanel.SetDock(note,Dock.Top);panel.Children.Add(note);
         var apply=new Button{Content="Aplicar nas abas (sem salvar)",Padding=new Thickness(12),IsDefault=true};apply.Click+=(_,_)=>w.DialogResult=true;DockPanel.SetDock(apply,Dock.Bottom);panel.Children.Add(apply);
         var tabs=new TabControl();foreach(var change in proposal.Changes){
-            var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition());grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});grid.RowDefinitions.Add(new RowDefinition());
-            var beforeTitle=new TextBlock{Text="ANTES",Margin=new Thickness(6)};var afterTitle=new TextBlock{Text="PROPOSTA",Margin=new Thickness(6)};Grid.SetColumn(afterTitle,1);grid.Children.Add(beforeTitle);grid.Children.Add(afterTitle);
-            TextBox Pane(string value)=>new(){Text=value,IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.NoWrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,FontFamily=new System.Windows.Media.FontFamily("Consolas")};
-            var before=Pane(change.Create?"(arquivo novo)":proposal.Originals[change.Path]);var after=Pane(change.Content);Grid.SetRow(before,1);Grid.SetRow(after,1);Grid.SetColumn(after,1);grid.Children.Add(before);grid.Children.Add(after);tabs.Items.Add(new TabItem{Header=change.Path,Content=grid});
+            tabs.Items.Add(new TabItem{Header=change.Path,Content=BuildChangePreview(change.Create?"":proposal.Originals[change.Path],change.Content,change.Create)});
         }panel.Children.Add(tabs);w.Content=panel;if(w.ShowDialog()!=true)return;
         try{
             // Revalidate immediately before staging; the existing save path checks external conflicts.
