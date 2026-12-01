@@ -6,7 +6,7 @@ public partial class MainWindow {
     private string? codeRoot;
     private string? codePreviewPath;
     private string? codeAttachment;
-    private readonly string[] codeExtensions={".cs",".csproj",".sln",".xaml",".py",".js",".jsx",".ts",".tsx",".html",".css",".scss",".java",".kt",".kts",".go",".rs",".cpp",".c",".h",".hpp",".sql",".md",".vue",".svelte",".dart",".swift",".pas",".dfm",".toml",".gradle"};
+    private readonly string[] codeExtensions={".cs",".csproj",".sln",".xaml",".py",".js",".jsx",".ts",".tsx",".html",".css",".scss",".java",".kt",".kts",".go",".rs",".cpp",".c",".h",".hpp",".sql",".md",".vue",".svelte",".dart",".swift",".pas",".dfm",".toml",".gradle",".json",".yaml",".yml",".txt"};
     private readonly HashSet<string> excludedCodeDirs=new(StringComparer.OrdinalIgnoreCase){".git",".vs",".idea",".vscode","node_modules","bin","obj","dist","build","target","vendor","packages","__pycache__",".venv","venv","secrets","credentials","keys","private"};
     private bool CodeFileAllowed(string path){
         var name=IO.Path.GetFileName(path);

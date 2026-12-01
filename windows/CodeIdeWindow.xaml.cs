@@ -50,6 +50,7 @@ public partial class CodeIdeWindow:UserControl {
                 if(e.Key==Key.S){e.Handled=true;SaveFile(this,new RoutedEventArgs());}
                 else if(e.Key==Key.O){e.Handled=true;OpenProject(this,new RoutedEventArgs());}
                 else if(e.Key==Key.W){e.Handled=true;CloseFile(this,new RoutedEventArgs());}
+                else if(e.Key==Key.Enter&&AgentInput.IsKeyboardFocusWithin){e.Handled=true;AskProjectAgent(this,new RoutedEventArgs());}
             }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.F){e.Handled=true;FileFilter.Focus();}
         };
     }
@@ -76,7 +77,7 @@ public partial class CodeIdeWindow:UserControl {
             string selected=IO.Path.GetFullPath(picker.FolderName);
             var drive=new IO.DriveInfo(IO.Path.GetPathRoot(selected)!);
             if(drive.DriveType!=IO.DriveType.Fixed||IO.Path.TrimEndingDirectorySeparator(selected)==IO.Path.TrimEndingDirectorySeparator(drive.RootDirectory.FullName)||hasLink(selected))throw new InvalidOperationException("Escolha uma pasta local, não a raiz ou um link.");
-            root=selected;open.Clear();Editors.Items.Clear();WelcomePane.Visibility=Visibility.Visible;Breadcrumb.Text="Abra um arquivo no explorador";CursorStatus.Text="UTF-8";files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
+            root=selected;ClearProjectProposal();open.Clear();Editors.Items.Clear();WelcomePane.Visibility=Visibility.Visible;Breadcrumb.Text="Abra um arquivo no explorador";CursorStatus.Text="UTF-8";files=Array.Empty<string>();FileTree.Items.Clear();ClearAgent(this,new RoutedEventArgs());ProjectTitle.Text=IO.Path.GetFileName(IO.Path.TrimEndingDirectorySeparator(root));await Index();
         }catch(Exception ex){IdeStatus.Text=ex.Message;}
     }
     private async Task Index(){if(root==null||working)return;working=true;try{var r=root;var result=await Task.Run(()=>scan(r));files=result.Files;PopulateTree();IdeStatus.Text=files.Length+" arquivos"+(result.Limited?" • listagem parcial":"");}catch{IdeStatus.Text="Falha ao listar arquivos.";}finally{working=false;}}
@@ -146,10 +147,11 @@ public partial class CodeIdeWindow:UserControl {
     private void FocusAgent(object sender,RoutedEventArgs e)=>AgentInput.Focus();
     private void QuickPrompt(object sender,RoutedEventArgs e){if(sender is Button b){AgentInput.Text=b.Tag?.ToString()??"";IncludeFile.IsChecked=true;AgentInput.Focus();}}
     private void ClearOutput(object sender,RoutedEventArgs e)=>Output.Clear();
-    private void ClearAgent(object sender,RoutedEventArgs e){if(!working){AgentChat.Clear();lastAnswer="";proposalFile=null;proposalBase=null;clearAi();}}
+    private void ClearAgent(object sender,RoutedEventArgs e){if(!working){ClearProjectProposal();AgentChat.Clear();lastAnswer="";proposalFile=null;proposalBase=null;clearAi();}}
     private void CopyAgentReply(object sender,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(lastAnswer))return;try{Clipboard.SetText(lastAnswer);IdeStatus.Text="Resposta copiada.";}catch{IdeStatus.Text="Não foi possível copiar.";}}
     private async void AskAgent(object sender,RoutedEventArgs e){
         if(working||string.IsNullOrWhiteSpace(AgentInput.Text))return;
+        ClearProjectProposal();
         if(assistantBusy()){IdeStatus.Text="Nova ocupada em outra consulta. Seu texto foi mantido.";return;}
         var prompt=AgentInput.Text.Trim();if(prompt.Length>18000){IdeStatus.Text="Pedido excede 18 mil caracteres.";return;}string? context=null;proposalFile=null;proposalBase=null;
         if(IncludeFile.IsChecked==true){
