@@ -6,7 +6,7 @@ internal static class NovaModuleRules {
     internal static string Limit(string? text,int limit){var value=(text??"").Trim();return value.Length<=limit?value:value[..limit];}
     internal static string[] Queries(string text)=>text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Where(v=>v.Length<=250).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToArray();
     internal static string[] Completions(string prefix,string text){
-        if(prefix.Length==0||prefix.Length>100)return Array.Empty<string>();
+        if(prefix.Length==0||prefix.Length>100||text.Length>128000)return Array.Empty<string>();
         string[] keywords={"public","private","protected","internal","class","interface","return","async","await","function","const","let","var","string","bool","int","namespace","using","import","def","for","foreach","while","try","catch","throw","new","null","true","false"};
         return System.Text.RegularExpressions.Regex.Matches(text,@"[\p{L}_][\p{L}\p{N}_]{1,99}").Select(m=>m.Value).Concat(keywords).Where(v=>v.Length>prefix.Length&&v.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).OrderBy(v=>v.Length).ThenBy(v=>v,StringComparer.Ordinal).Take(15).ToArray();
     }

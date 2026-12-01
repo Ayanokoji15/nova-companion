@@ -21,7 +21,7 @@ public partial class MainWindow {
         try{WriteAccount(RoutineFile,next);novaReminders.Clear();novaReminders.AddRange(next);return true;}catch{return false;}
     }
     private void CheckNovaRoutines(){
-        if(closed||!routinesReady||busy||listening||conversation||localFreeTalk)return;
+        if(closed||!routinesReady||busy||listening||conversation||localFreeTalk||!IsActive)return;
         var now=DateTimeOffset.Now;var due=novaReminders.Where(r=>r.Due<=now).OrderBy(r=>r.Due).Take(5).ToArray();if(due.Length==0)return;
         var ids=due.Select(r=>r.Id).ToHashSet();var next=novaReminders.Where(r=>!ids.Contains(r.Id)).Concat(due.Where(r=>r.Daily).Select(r=>r with{Due=NovaModuleRules.NextDaily(r.Due,now)})).ToList();
         if(!SaveRoutines(next)){routineTimer.Stop();Status.Text="Lembretes pausados: falha ao salvar.";return;}

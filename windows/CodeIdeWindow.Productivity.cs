@@ -16,6 +16,22 @@ public partial class CodeIdeWindow {
         }
         lastStagedBatch=null;WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;IdeStatus.Text="Lote revertido nas abas. Disco não alterado.";UpdateSteps();
     }
+    private async void OpenGitReadTools(object sender,RoutedEventArgs e){
+        if(working||root==null){IdeStatus.Text="Abra uma pasta de projeto.";return;}
+        var w=new Window{Owner=HostWindow,Title="Git • consultar projeto",Width=480,Height=360,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var p=new StackPanel{Margin=new Thickness(18)};w.Content=p;
+        p.Children.Add(new TextBlock{Text="Consultas locais do Git. Não enviam alterações, não fazem commit e não acessam o GitHub.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)});
+        string[]? args=null;
+        void Choice(string name,string[] command){var button=new Button{Content=name};button.Click+=(_,_)=>{args=command;w.DialogResult=true;};p.Children.Add(button);}
+        Choice("Diferenças não preparadas",new[]{"--no-optional-locks","-c","core.fsmonitor=false","-c","core.hooksPath=NUL","diff","--no-ext-diff","--no-textconv","--stat","--"});
+        Choice("Diferenças preparadas",new[]{"--no-optional-locks","-c","core.fsmonitor=false","diff","--cached","--no-ext-diff","--no-textconv","--stat","--"});
+        Choice("Últimos 15 commits",new[]{"--no-optional-locks","log","-15","--oneline","--no-decorate","--no-show-signature","--"});
+        Choice("Branches locais",new[]{"--no-optional-locks","branch","--list","--no-color"});
+        if(w.ShowDialog()!=true||args==null)return;
+        var exe=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Git","cmd","git.exe");
+        if(!System.IO.File.Exists(exe)){Log("Git não encontrado. Instale Git for Windows pelo site oficial.");return;}
+        await RunCommand(exe,args,false);
+    }
     private void OpenLocalCompletion(object sender,RoutedEventArgs e){
         if(working||Current is not OpenFile file)return;
         var editor=file.Editor;int caret=editor.CaretOffset;
@@ -34,7 +50,7 @@ public partial class CodeIdeWindow {
         var task=AgentInput.Text.Trim();if(task.Length>6000){IdeStatus.Text="Descreva a tarefa em até 6 mil caracteres.";return;}
         if(MessageBox.Show(HostWindow,"Enviar somente o objetivo ao modelo selecionado para criar um plano? Não serão enviados arquivos nem executados comandos nesta etapa.","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         working=true;agentWorking=true;ModelPicker.IsEnabled=false;IdeStatus.Text="Planejando...";
-        try{var answer=await ask("Crie um plano de implementação para a tarefa. Separe etapas, arquivos que precisam ser examinados, testes e riscos. Não alegue ter lido o projeto nem executar ações. Objetivo: "+task,null);AgentChat.AppendText("\nPLANO • revise antes de trabalhar no projeto\n"+answer+"\n");lastAnswer=answer;AgentChat.ScrollToEnd();IdeStatus.Text="Plano pronto. Ajuste o objetivo e use Trabalhar no projeto.";}
+        try{var answer=await ask("NOVA_IDE_ISOLATED Crie um plano de implementação para a tarefa. Separe etapas, arquivos que precisam ser examinados, testes e riscos. Não alegue ter lido o projeto nem executar ações. Objetivo: "+task,null);AgentChat.AppendText("\nPLANO • revise antes de trabalhar no projeto\n"+answer+"\n");lastAnswer=answer;AgentChat.ScrollToEnd();IdeStatus.Text="Plano pronto. Ajuste o objetivo e use Trabalhar no projeto.";}
         catch{IdeStatus.Text="Não foi possível planejar.";}
         finally{working=false;agentWorking=false;ModelPicker.IsEnabled=true;SyncModel();}
     }
@@ -47,7 +63,7 @@ public partial class CodeIdeWindow {
         if(MessageBox.Show(HostWindow,"Enviar trecho autorizado do editor ao modelo selecionado para sugerir código? A Nova não salvará nem executará a sugestão.","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         working=true;agentWorking=true;ModelPicker.IsEnabled=false;IdeStatus.Text="Gerando sugestão...";
         try{
-            var answer=await ask("Sugira um trecho curto de código adequado ao contexto. Retorne somente o código, sem cercas Markdown ou explicações. Não execute nada.",context);
+            var answer=await ask("NOVA_IDE_ISOLATED Sugira um trecho curto de código adequado ao contexto. Retorne somente o código, sem cercas Markdown ou explicações. Não execute nada.",context);
             if(Current!=file||editor.Text!=original||editor.CaretOffset!=caret){IdeStatus.Text="Editor mudou; sugestão não aplicada.";AgentChat.AppendText("\nSUGESTÃO\n"+answer+"\n");return;}
             var w=new Window{Owner=HostWindow,Title="Revisar sugestão de código",Width=760,Height=520,WindowStartupLocation=WindowStartupLocation.CenterOwner};
             var p=new DockPanel{Margin=new Thickness(14)};var note=new TextBlock{Text="Revise ou edite a sugestão. Inserir modifica somente a aba na posição original do cursor. Não substitui a seleção nem salva o arquivo.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)};DockPanel.SetDock(note,Dock.Top);p.Children.Add(note);

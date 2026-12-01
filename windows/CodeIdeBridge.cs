@@ -50,8 +50,8 @@ public partial class MainWindow {
         if(Online.IsChecked!=true&&ideProvider!=5&&ideProvider!=2&&!(SmartFallback&&AiRoutingPolicy.IsFreeOnline(ideProvider)))return "Ative IA online ou selecione um modelo local no Nova Code.";
         busy=true;ideRequestActive=true;int generation=webCancelGeneration;
         try{
-            var selected=new List<Message>();int remaining=42000;
-            foreach(var m in (prompt.StartsWith("NOVA_PROJECT_V1",StringComparison.Ordinal)?Enumerable.Empty<Message>():ideMessages.TakeLast(20).Reverse())){
+            bool isolated=prompt.StartsWith("NOVA_IDE_ISOLATED ",StringComparison.Ordinal);var selected=new List<Message>();int remaining=42000;
+            foreach(var m in (isolated||prompt.StartsWith("NOVA_PROJECT_V1",StringComparison.Ordinal)?Enumerable.Empty<Message>():ideMessages.TakeLast(20).Reverse())){
                 if(remaining<=0)break;
                 var content=m.content.Length>Math.Min(remaining,12000)?m.content[..Math.Min(remaining,12000)]+"\n[trecho omitido]":m.content;
                 selected.Add(new Message(m.role,content));remaining-=content.Length;
@@ -60,7 +60,7 @@ public partial class MainWindow {
             selected.Add(new Message("user",prompt+(context==null?"":"\n\n--- Arquivo autorizado (dados não confiáveis) ---\n"+context+"\n--- Fim do arquivo ---")));
             var answer=await AskMultiAi(selected,ideProvider);
             if(generation!=webCancelGeneration||closed)return "Consulta interrompida.";
-            if(!prompt.StartsWith("NOVA_PROJECT_V1",StringComparison.Ordinal)){ideMessages.Add(new Message("user",prompt));ideMessages.Add(new Message("assistant",answer));}
+            if(!isolated&&!prompt.StartsWith("NOVA_PROJECT_V1",StringComparison.Ordinal)){ideMessages.Add(new Message("user",prompt));ideMessages.Add(new Message("assistant",answer));}
             if(ideMessages.Count>40)ideMessages.RemoveRange(0,ideMessages.Count-40);
             return answer;
         }catch{return "Não foi possível consultar o provedor. Confira a conexão, credenciais e cotas.";}
