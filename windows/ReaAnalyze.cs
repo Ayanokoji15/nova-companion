@@ -27,9 +27,9 @@ public partial class MainWindow {
         var installed=Note("");setupPanel.Children.Add(installed);
         void RefreshSetup()=>installed.Text="Node: "+(node??"não encontrado")+"\nREA: "+(entry??"não encontrada");
         var setupButtons=new WrapPanel();setupPanel.Children.Add(setupButtons);
-        Button Btn(string content,Panel parent,Action click){var button=new Button{Content=content,Margin=new Thickness(0,3,6,3),Padding=new Thickness(9,5)};button.Click+=(_,_)=>click();parent.Children.Add(button);return button;}
+        Button Btn(string content,Panel parent,Action click){var button=new Button{Content=content,Margin=new Thickness(0,3,6,3),Padding=new Thickness(9,5,9,5)};button.Click+=(_,_)=>click();parent.Children.Add(button);return button;}
         string? Pick(string title,string filter){var dlg=new Microsoft.Win32.OpenFileDialog{Title=title,Filter=filter,CheckFileExists=true,Multiselect=false};return dlg.ShowDialog(window)==true?dlg.FileName:null;}
-        bool TrustedPath(string path,string name)=>IO.Path.GetFileName(path).Equals(name,StringComparison.OrdinalIgnoreCase)&&IO.File.Exists(path)&&!path.StartsWith(@"\\")&&!CodePathHasLink(path);
+        bool TrustedPath(string path,string name)=>IO.Path.GetFileName(path).Equals(name,StringComparison.OrdinalIgnoreCase)&&IO.File.Exists(path)&&!path.StartsWith(@"\\")&&!CodePathHasLink(IO.Path.GetDirectoryName(path)!)&&(IO.File.GetAttributes(path)&IO.FileAttributes.ReparsePoint)==0;
         Btn("Selecionar node.exe",setupButtons,()=>{var selected=Pick("Selecione Node.js confiável","Node.js|node.exe");if(selected!=null&&TrustedPath(selected,"node.exe")){node=selected;RefreshSetup();}});
         Btn("Selecionar rea.mjs",setupButtons,()=>{var selected=Pick("Selecione o launcher REA oficial","REA|rea.mjs");if(selected!=null&&TrustedPath(selected,"rea.mjs")){entry=selected;RefreshSetup();}});
         Btn("Instalação oficial",setupButtons,()=>{try{Process.Start(new ProcessStartInfo("https://github.com/morluto/rea/blob/main/docs/getting-started/installation.md"){UseShellExecute=true});}catch{}});
@@ -43,16 +43,16 @@ public partial class MainWindow {
         var status=Note("Selecione um arquivo e inicie a análise.");top.Children.Add(status);
         var report=new TextBox{AcceptsReturn=true,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,FontFamily=new System.Windows.Media.FontFamily("Consolas"),FontSize=13};
         string evidence="";CancellationTokenSource? operation=null;bool explaining=false;
-        var run=new Button{Content="Analisar",Padding=new Thickness(12,6),Margin=new Thickness(0,3,6,3)};actions.Children.Add(run);
+        var run=new Button{Content="Analisar",Padding=new Thickness(12,6,12,6),Margin=new Thickness(0,3,6,3)};actions.Children.Add(run);
         var cancel=Btn("Cancelar",actions,()=>{operation?.Cancel();if(explaining){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();}});cancel.IsEnabled=false;
         var copy=Btn("Copiar evidência",actions,()=>{if(evidence.Length>0)try{Clipboard.SetText(evidence);}catch{status.Text="Não foi possível copiar.";}});copy.IsEnabled=false;
-        var explain=new Button{Content="Explicar com IA",IsEnabled=false,Padding=new Thickness(10,6),Margin=new Thickness(0,3,6,3)};actions.Children.Add(explain);
+        var explain=new Button{Content="Explicar com IA",IsEnabled=false,Padding=new Thickness(10,6,10,6),Margin=new Thickness(0,3,6,3)};actions.Children.Add(explain);
         void Active(bool active){run.IsEnabled=!active;choose.IsEnabled=!active;setup.IsEnabled=!active;cancel.IsEnabled=active;copy.IsEnabled=!active&&evidence.Length>0;explain.IsEnabled=!active&&evidence.Length>0;}
         run.Click+=async (_,_)=>{
             if(operation!=null||explaining||node==null||entry==null||target==null){status.Text="Configure Node e REA e escolha um arquivo.";return;}
             var tool=ReaMcpRules.ToolNames[Math.Clamp(mode.SelectedIndex,0,2)];
             try{
-                if(!TrustedPath(node,"node.exe")||!TrustedPath(entry,"rea.mjs")||target.StartsWith(@"\\")||CodePathHasLink(target)||!ReaMcpRules.AllowedExtension(tool,IO.Path.GetExtension(target))||new IO.FileInfo(target).Length>256_000_000)throw new InvalidOperationException("Arquivo local válido de até 256 MB e formato compatível são necessários.");
+                if(!TrustedPath(node,"node.exe")||!TrustedPath(entry,"rea.mjs")||target.StartsWith(@"\\")||CodePathHasLink(IO.Path.GetDirectoryName(target)!)||(IO.File.GetAttributes(target)&IO.FileAttributes.ReparsePoint)!=0||!ReaMcpRules.AllowedExtension(tool,IO.Path.GetExtension(target))||new IO.FileInfo(target).Length>256_000_000)throw new InvalidOperationException("Arquivo local válido de até 256 MB e formato compatível são necessários.");
                 if(MessageBox.Show(window,"Autoriza executar o Node e o launcher REA selecionados para inspecionar este arquivo próprio ou autorizado? O alvo não será executado. REA é código de terceiros com as permissões de sua conta.","Nova Analyze",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
                 evidence="";report.Clear();using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));operation=cts;Active(true);status.Text="Consultando REA pelo MCP...";
                 using var client=new ReaMcpClient(node,entry);evidence=await client.Analyze(tool,target,cts.Token);report.Text=evidence;status.Text="Evidência recebida. Revise antes de enviar a qualquer IA.";

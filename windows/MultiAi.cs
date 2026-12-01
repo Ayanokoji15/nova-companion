@@ -30,7 +30,8 @@ public partial class MainWindow {
         new("SambaNova • gratuito","https://api.sambanova.ai/v1/chat/completions","gpt-oss-120b"),
         new("OpenRouter • modelo gratuito específico","https://openrouter.ai/api/v1/chat/completions",""),
         new("SambaNova • Gemma","https://api.sambanova.ai/v1/chat/completions","gemma-4-31B-it"),
-        new("OpenRouter • catálogo premium","https://openrouter.ai/api/v1/chat/completions","",Paid:true)
+        new("OpenRouter • catálogo premium","https://openrouter.ai/api/v1/chat/completions","",Paid:true),
+        new("Nova Universal • API personalizada","","",Paid:true)
     };
     private sealed record AiConfig(string Model,string Key);
     private static readonly HttpClient providerHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(55),MaxResponseContentBufferSize=2_000_000};
@@ -43,6 +44,7 @@ public partial class MainWindow {
     private string ProviderPath(int id)=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"ai-"+id+".dpapi");
     private int AiIndex=>Math.Clamp(ChatModel.SelectedIndex,0,AiProviders.Length-1);
     private AiConfig ReadAiConfig(int id){
+        if(id==20){var universal=ActiveUniversalProfile();return universal==null?new("",""):new(universal.Model,"");}
         if(id==13)return new("","");
         if(id<2||id==12)return new(AiProviders[id].DefaultModel,ApiKey.Password.Trim());
         if(id==18)return new(AiProviders[id].DefaultModel,ReadAiConfig(16).Key);
@@ -59,9 +61,9 @@ public partial class MainWindow {
         if(!providerReady)return;
         int id=AiIndex;var p=AiProviders[id];var cfg=ReadAiConfig(id);
         ProviderKey.Password=id>=3?cfg.Key:"";ProviderModel.Text=cfg.Model;
-        bool editable=CanEditProvider(id);ProviderKey.IsEnabled=editable&&!p.Local;ProviderModel.IsEnabled=p.Paid||p.Local||id==17;
+        bool editable=CanEditProvider(id);ProviderKey.IsEnabled=editable&&!p.Local;ProviderModel.IsEnabled=id!=20&&(p.Paid||p.Local||id==17);
         ProviderSave.IsEnabled=editable;ProviderForget.IsEnabled=editable;
-        ProviderHint.Text=id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Conecte OpenRouter com um login, importe chaves existentes ou use Ollama local. Apenas rotas gratuitas autorizadas.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Use Preparar IA local para instalar Ollama e baixar um modelo com sua autorização.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
+        ProviderHint.Text=id==20?"Abra API universal para escolher e configurar um perfil. Cobrança possível, confirmação por consulta.":id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Conecte OpenRouter com um login, importe chaves existentes ou use Ollama local. Apenas rotas gratuitas autorizadas.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Use Preparar IA local para instalar Ollama e baixar um modelo com sua autorização.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
         ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";RefreshSmartStatus();
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
@@ -86,6 +88,7 @@ public partial class MainWindow {
     private static bool ValidProviderModel(string model)=>Regex.IsMatch(model??"",@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$");
     private static bool IsCloudModel(string model)=>Regex.IsMatch(model,@"(?:[-:]cloud)(?:$|[-:])",RegexOptions.IgnoreCase);
     private bool AiConfigured(int id){
+        if(id==20)return ActiveUniversalProfile() is UniversalProfile profile&&UniversalApiRules.ValidEndpoint(profile.Endpoint)&&ValidProviderModel(profile.Model);
         if(id==13)return PlanAllowed(planProfile);
         var c=ReadAiConfig(id);return ValidProviderModel(c.Model)&&(AiProviders[id].Local||!string.IsNullOrWhiteSpace(c.Key));
     }
@@ -101,6 +104,7 @@ public partial class MainWindow {
     }
     private sealed record AiReply(string Text,bool Success,bool Retryable=false);
     private async Task<AiReply> CallProvider(int id,List<Message> history,int generation){
+        if(id==20)return await CallUniversal(history,generation);
         var p=AiProviders[id];var cfg=ReadAiConfig(id);
         if(!AiConfigured(id))return new("Configure a chave e o modelo de "+p.Name+".",false);
         if(providerCooldown.TryGetValue(id,out var blocked)&&blocked>DateTimeOffset.UtcNow)return new(p.Name+" em espera até "+blocked.ToLocalTime().ToString("HH:mm:ss")+".",false,true);

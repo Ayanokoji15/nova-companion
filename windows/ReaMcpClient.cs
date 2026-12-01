@@ -48,7 +48,7 @@ internal sealed class ReaMcpClient:IDisposable {
     internal async Task<string> Analyze(string tool,string path,CancellationToken token){
         if(!ReaMcpRules.AllowedTool(tool))throw new InvalidOperationException("Ferramenta não autorizada.");
         using var registration=token.Register(Kill);
-        var init=await Request("initialize",new{protocolVersion="2025-11-25",capabilities=new{},clientInfo=new{name="Nova Analyze",version="0.9.37"}},token);
+        var init=await Request("initialize",new{protocolVersion="2025-11-25",capabilities=new{},clientInfo=new{name="Nova Analyze",version="0.9.38"}},token);
         if(!init.TryGetProperty("protocolVersion",out var protocol)||protocol.GetString()!="2025-11-25")throw new InvalidOperationException("Versão MCP incompatível.");
         await Send(new{jsonrpc="2.0",method="notifications/initialized"},token);
         string? cursor=null;bool found=false;

@@ -100,5 +100,14 @@ Equal("REA execution denied",ReaMcpRules.AllowedTool("run_process").ToString(),"
 Equal("REA archive extension",ReaMcpRules.AllowedExtension("inspect_artifact",".APK").ToString(),"True");
 Equal("REA script denied",ReaMcpRules.AllowedExtension("inspect_artifact",".ps1").ToString(),"False");
 Equal("REA managed archive denied",ReaMcpRules.AllowedExtension("inspect_managed_artifact",".zip").ToString(),"False");
+Equal("universal manual only",string.Join(",",AiRoutingPolicy.SmartChain(20,true)),"20");
+Equal("universal not in automatic",AiRoutingPolicy.Chain(2).Contains(20).ToString(),"False");
+Equal("universal persisted",AiRoutingPolicy.RestoreModel(20,true).ToString(),"20");
+Equal("universal requires consent",AiRoutingPolicy.CanSendPaid(20,0,10,false).ToString(),"False");
+Equal("universal HTTPS",UniversalApiRules.ValidEndpoint("https://example.com/v1/chat/completions").ToString(),"True");
+Equal("universal local HTTP",UniversalApiRules.ValidEndpoint("http://127.0.0.1:1234/v1/chat/completions").ToString(),"True");
+Equal("universal remote HTTP denied",UniversalApiRules.ValidEndpoint("http://example.com/v1/chat/completions").ToString(),"False");
+Equal("universal credentials in URL denied",UniversalApiRules.ValidEndpoint("https://user:pass@example.com/v1/chat/completions").ToString(),"False");
+Equal("universal query denied",UniversalApiRules.ValidEndpoint("https://example.com/v1/chat/completions?key=secret").ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
