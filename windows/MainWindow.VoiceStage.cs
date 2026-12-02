@@ -8,13 +8,17 @@ public partial class MainWindow
 {
     private readonly DispatcherTimer voiceStageTimer=new(){Interval=TimeSpan.FromMilliseconds(80)};
     private bool voiceStageWasActive,voiceStageDismissed,voiceMicMuted;
-    private int voiceStageBlocks;
+    private int voiceStageBlocks,voiceStagePresentation; // portrait (0), VRM (1), orb (2)
     private void VoiceStageStart(object? sender,EventArgs e)
     {
         var s=VoiceStageView;
         s.BackRequested+=()=>voiceStageDismissed=true;
-        s.FloatRequested+=()=>{FloatingAvatarEnabled.IsChecked=true;OpenFloatingAvatar();};
-        s.AvatarRequested+=()=>{if(Avatar3DEnabled.IsChecked==true)Avatar3DEnabled.IsChecked=false;else{avatarFailed=false;Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();}};
+        s.SetPresentation(voiceStagePresentation);
+        s.FloatRequested+=()=>{
+            FloatingAvatarEnabled.IsChecked=true;OpenFloatingAvatar();
+            if(floatingCompanion!=null){voiceStageDismissed=true;WindowState=WindowState.Minimized;}
+        };
+        s.AvatarRequested+=()=>SelectVoicePresentation((voiceStagePresentation+1)%3);
         s.EndRequested+=()=>EndConversation(this,new RoutedEventArgs());
         s.InterruptRequested+=()=>InterruptVoiceTurn(this,new RoutedEventArgs());
         s.MuteRequested+=ToggleVoiceStageMute;
@@ -29,6 +33,12 @@ public partial class MainWindow
         };
         voiceStageTimer.Tick+=VoiceStageTick;
         voiceStageTimer.Start();
+    }
+    private void SelectVoicePresentation(int mode){
+        voiceStagePresentation=Math.Clamp(mode,0,2);
+        VoiceStageView.SetPresentation(voiceStagePresentation);
+        if(voiceStagePresentation==1){avatarFailed=false;if(Avatar3DEnabled.IsChecked!=true)Avatar3DEnabled.IsChecked=true;}
+        RefreshAvatar3D();
     }
     private void ToggleVoiceStageMute(){
         if(!conversation&&!localFreeTalk)return;
@@ -92,7 +102,7 @@ public partial class MainWindow
         double level=0;
         if(state==VoiceOrbState.Listening)level=Math.Clamp(VoiceMicLevel.Value/100.0,0,1);
         else if(state==VoiceOrbState.Speaking&&Environment.TickCount64-System.Threading.Interlocked.Read(ref avatarLevelAt)<250)level=Math.Clamp(System.Threading.Volatile.Read(ref avatarLevel)*3.5,0,1);
-        s.SetLevel(level);
+        s.SetLevel(level,AvatarMotion.IsChecked==true);
         // transcrição: lê os parágrafos que o chat já recebeu
         var blocks=Chat.Document.Blocks;
         if(blocks.Count<voiceStageBlocks)voiceStageBlocks=blocks.Count;

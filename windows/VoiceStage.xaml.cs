@@ -8,7 +8,30 @@ public partial class VoiceStage : UserControl
     public event Action? BackRequested,MuteRequested,InterruptRequested,EndRequested,AudioExpandedRequested,FloatRequested,AvatarRequested;
     public event Action<ComboBox,object?>? DevicePicked;
     public Border AvatarHost=>StageAvatarHost;
-    public void ShowAvatar(bool visible){StageAvatarHost.Visibility=visible?Visibility.Visible:Visibility.Collapsed;Orb.Visibility=visible?Visibility.Collapsed:Visibility.Visible;}
+    private int presentation;
+    private bool modelShown;
+    public void SetPresentation(int mode)
+    {
+        presentation=Math.Clamp(mode,0,2);
+        RefreshPresentation();
+    }
+    public void ShowAvatar(bool visible){modelShown=visible;RefreshPresentation();}
+    private void RefreshPresentation()
+    {
+        bool vrm=presentation==1&&modelShown;
+        StageAvatarHost.Visibility=vrm?Visibility.Visible:Visibility.Collapsed;
+        Portrait.Visibility=!vrm&&presentation!=2?Visibility.Visible:Visibility.Collapsed;
+        Orb.Visibility=presentation==2?Visibility.Visible:Visibility.Collapsed;
+        AvatarButton.Content=presentation switch{1=>"Visual: VRM",2=>"Visual: esfera",_=>"Visual: retrato"};
+        VisualStatus.Text=presentation switch{1=>vrm?"Modelo VRM • alternativo":"VRM indisponível ou flutuante • retrato 2D",2=>"Esfera",_=>"Retrato 2D • NOVA"};
+    }
+    internal static Image CreatePortrait()=>new Image
+    {
+        Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/NovaPortrait.jpg",UriKind.Absolute)),
+        Stretch=System.Windows.Media.Stretch.Uniform,
+        RenderTransformOrigin=new Point(.5,.5),
+        RenderTransform=new System.Windows.Media.ScaleTransform(1,1)
+    };
     private void FloatClick(object sender,RoutedEventArgs e)=>FloatRequested?.Invoke();
     private void AvatarClick(object sender,RoutedEventArgs e)=>AvatarRequested?.Invoke();
     private bool filling;
@@ -19,7 +42,12 @@ public partial class VoiceStage : UserControl
         if(Heading.Text!=heading)Heading.Text=heading;
         if(Hint.Text!=hint)Hint.Text=hint;
     }
-    public void SetLevel(double level)=>Orb.Level=level;
+    public void SetLevel(double level,bool animate=true)
+    {
+        Orb.Level=level;
+        double scale=animate?1+Math.Clamp(level,0,1)*.025:1;
+        PortraitScale.ScaleX=scale;PortraitScale.ScaleY=scale;
+    }
     public void SetMuteAvailable(bool available,bool muted)
     {
         MuteButton.IsEnabled=available;

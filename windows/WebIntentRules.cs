@@ -64,6 +64,7 @@ internal static class WebIntentRules {
         if(NonWebCommand(t)||Regex.IsMatch(t,@"\b(?:arquivo|pasta) (?:local|no computador)\b"))return null;
         if(Regex.IsMatch(t,@"\b(nao pesquise|nao pesquisar|nao procure|nao busque|nao quero que (?:voce )?pesquise|nao precisa pesquisar)\b"))return null;
         if(Regex.IsMatch(t,@"^(?:nova )?(?:como|por que|porque|o que) \b"))return null;
+        if(Regex.IsMatch(t,@"^(?:(?:nova|ah|oi) )*(?:(?:quais (?:sao )?as|me (?:mostre|diga|fale)(?: as)?|quero (?:ver|saber)(?: as)?) )?(?:(?:ultimas|recentes) )?noticias(?: (?:de hoje|hoje|agora|mais recentes))?$"))return "notícias de hoje";
         var news=Regex.Match(text,@"^(?:(?:Nova|Ah|Oi)[, ]+)*(?:quais (?:são |sao )?as|me (?:mostre|diga|fale) (?:as )?)\s*(?:últimas|ultimas|recentes)?\s*not[ií]cias\s+(?:sobre|de|do|da)\s+(.+)$",RegexOptions.IgnoreCase);if(news.Success)return "notícias recentes "+news.Groups[1].Value.Trim().TrimEnd('?','!','.');
         var m=Regex.Match(text,@"\b(?:pesquise|pesquisar|procure|procurar|busque|buscar|encontre|consulte|faça (?:uma )?pesquisa|faca (?:uma )?pesquisa)\b[\s,:]*(.*)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);
         if(!m.Success)return null;

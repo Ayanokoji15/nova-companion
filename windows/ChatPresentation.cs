@@ -7,6 +7,12 @@ namespace NovaCompanion;
 public partial class MainWindow {
     private static readonly Regex SourceUrl=new(@"https?://[^\s<>]+",RegexOptions.IgnoreCase|RegexOptions.Compiled);
     private void AddReadableText(Paragraph paragraph,string text,bool allowLinks){
+        if(!allowLinks){paragraph.Inlines.Add(new Run(text));return;}
+        if(!text.Contains("```")){
+            text=Regex.Replace(text,@"(?m)^[ \t]*#{1,6}[ \t]+(.+)$","**$1**");
+            text=Regex.Replace(text,@"(?m)^[ \t]*[-*+][ \t]+","• ");
+            text=Regex.Replace(text,@"(?m)^[ \t]*(?:[-*_][ \t]*){3,}\r?$","");
+        }
         int offset=0;
         foreach(Match match in SourceUrl.Matches(text)){
             AddStyledText(paragraph,text[offset..match.Index]);
