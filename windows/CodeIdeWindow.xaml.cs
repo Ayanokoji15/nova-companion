@@ -127,7 +127,7 @@ public partial class CodeIdeWindow:UserControl {
                 if(!nodes.TryGetValue(prefix,out var node)){node=new TreeViewItem{Header=(leaf?"▧ ":"▸ ")+segments[i],Tag=leaf?path:null,IsExpanded=!leaf&&i==0};parent.Items.Add(node);nodes[prefix]=node;}parent=node;prefix+="\\";}
         }
     }
-    private void OpenTreeFile(object sender,MouseButtonEventArgs e){if(working||FileTree.SelectedItem is not TreeViewItem node||node.Tag is not string relative)return;try{LoadFile(relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
+    private void OpenTreeFile(object sender,MouseButtonEventArgs e){if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(FileTree.SelectedItem is not TreeViewItem node||node.Tag is not string relative)return;try{LoadFile(relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
     private static string Decode(byte[] data){var value=new UTF8Encoding(false,true).GetString(data);if(value.StartsWith('\uFEFF'))value=value[1..];if(value.Contains('\0'))throw new InvalidOperationException("Arquivo não UTF-8 textual.");return value;}
     private static byte[] Encode(OpenFile f,string text){var raw=new UTF8Encoding(false,true).GetBytes(text);return f.Original.AsSpan().StartsWith(new byte[]{239,187,191})?new byte[]{239,187,191}.Concat(raw).ToArray():raw;}
     private void LoadFile(string relative,bool create=false){
@@ -148,7 +148,7 @@ public partial class CodeIdeWindow:UserControl {
     private void UpdateCursor(){if(CursorStatus==null)return;if(Current is OpenFile f)CursorStatus.Text="Ln "+f.Editor.TextArea.Caret.Line+"  Col "+f.Editor.TextArea.Caret.Column+"  • UTF-8";else CursorStatus.Text="UTF-8";}
     private void ActiveFileChanged(object sender,SelectionChangedEventArgs e){if(Editors==null||Breadcrumb==null)return;if(WelcomePane!=null)WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;Breadcrumb.Text=Current?.Relative??"Abra um arquivo no explorador";UpdateCursor();}
     private void NewFile(object sender,RoutedEventArgs e){
-        if(working)return;if(root==null){IdeStatus.Text="Abra uma pasta de projeto ou crie o exemplo primeiro.";return;}var dialog=new Microsoft.Win32.SaveFileDialog{Title="Criar arquivo no projeto",InitialDirectory=root,AddExtension=false,OverwritePrompt=false,Filter="Código ou texto|*.*"};
+        if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(root==null){IdeStatus.Text="Abra uma pasta de projeto ou crie o exemplo primeiro.";return;}var dialog=new Microsoft.Win32.SaveFileDialog{Title="Criar arquivo no projeto",InitialDirectory=root,AddExtension=false,OverwritePrompt=false,Filter="Código ou texto|*.*"};
         if(dialog.ShowDialog(HostWindow)!=true)return;
         try{LoadFile(IO.Path.GetRelativePath(root,dialog.FileName),true);IdeStatus.Text="Novo arquivo em memória. Salve para criar.";}catch(Exception ex){IdeStatus.Text=ex.Message;}
     }
@@ -165,20 +165,20 @@ public partial class CodeIdeWindow:UserControl {
         }
         lastStagedBatch=null;f.New=false;f.Original=data;f.SavedText=Decode(data);if(restore)f.Editor.Text=f.SavedText;UpdateTab(f);
     }
-    private async void SaveFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f||!f.Dirty)return;try{if(MessageBox.Show(HostWindow,"Salvar "+f.Relative+"? A versão anterior permanece nesta aba até o próximo salvamento.","Nova Code • salvar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;Persist(f,Encode(f,f.Editor.Text));Log("Salvo: "+f.Relative);await Index();}catch(Exception ex){IdeStatus.Text=ex.Message;}}
+    private async void SaveFile(object sender,RoutedEventArgs e){if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(Current is not OpenFile f||!f.Dirty){IdeStatus.Text="Nada a salvar nesta aba.";return;}try{if(MessageBox.Show(HostWindow,"Salvar "+f.Relative+"? A versão anterior permanece nesta aba até o próximo salvamento.","Nova Code • salvar",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;Persist(f,Encode(f,f.Editor.Text));Log("Salvo: "+f.Relative);await Index();}catch(Exception ex){IdeStatus.Text=ex.Message;}}
     private async void SaveAllFiles(object sender,RoutedEventArgs e){
-        if(working)return;var dirty=open.Where(v=>v.Dirty).ToArray();if(dirty.Length==0)return;
+        if(working){IdeStatus.Text="Aguarde a operação atual.";return;}var dirty=open.Where(v=>v.Dirty).ToArray();if(dirty.Length==0){IdeStatus.Text="Nenhum arquivo alterado para salvar.";return;}
         if(MessageBox.Show(HostWindow,"Salvar "+dirty.Length+" arquivo(s) alterado(s)?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         int saved=0;foreach(var file in dirty){try{Persist(file,Encode(file,file.Editor.Text));saved++;}catch(Exception ex){Log("Não salvo: "+file.Relative+" • "+ex.Message);}}Log("Salvos "+saved+" de "+dirty.Length+" arquivos.");await Index();
     }
-    private void RestoreFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;try{if(f.Dirty){if(MessageBox.Show(HostWindow,"Descartar alterações não salvas desta aba?","Nova Code",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;f.Editor.Text=f.SavedText;return;}if(f.Undo==null){IdeStatus.Text="Nenhuma versão anterior nesta aba.";return;}if(MessageBox.Show(HostWindow,"Restaurar versão anterior de "+f.Relative+"?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Persist(f,f.Undo,true);Log("Restaurado: "+f.Relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
-    private void CloseFile(object sender,RoutedEventArgs e){if(working||Current is not OpenFile f)return;if(f.Dirty&&MessageBox.Show(HostWindow,"Descartar alterações desta aba?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;open.Remove(f);Editors.Items.Remove(f.Tab);WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;}
+    private void RestoreFile(object sender,RoutedEventArgs e){if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(Current is not OpenFile f){IdeStatus.Text="Abra um arquivo para reverter.";return;}try{if(f.Dirty){if(MessageBox.Show(HostWindow,"Descartar alterações não salvas desta aba?","Nova Code",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;f.Editor.Text=f.SavedText;return;}if(f.Undo==null){IdeStatus.Text="Nenhuma versão anterior nesta aba.";return;}if(MessageBox.Show(HostWindow,"Restaurar versão anterior de "+f.Relative+"?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;Persist(f,f.Undo,true);Log("Restaurado: "+f.Relative);}catch(Exception ex){IdeStatus.Text=ex.Message;}}
+    private void CloseFile(object sender,RoutedEventArgs e){if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(Current is not OpenFile f){IdeStatus.Text="Abra um arquivo para fechar.";return;}if(f.Dirty&&MessageBox.Show(HostWindow,"Descartar alterações desta aba?","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;open.Remove(f);Editors.Items.Remove(f.Tab);WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;}
     public bool ConfirmAppClose(){
         if(working){RequestCancel();MessageBox.Show(HostWindow,"Há uma operação da Nova Code em andamento. Encerre a operação e tente fechar novamente.","Nova Code",MessageBoxButton.OK,MessageBoxImage.Information);return false;}
         return DiscardDirty();
     }
     private void ExitIde(object sender,RoutedEventArgs e)=>showChat();
-    private void FocusExplorer(object sender,RoutedEventArgs e){if(working)return;if(root==null){OpenProject(sender,e);return;}FileTree.Focus();IdeStatus.Text="Explorador: clique duas vezes em um arquivo.";}
+    private void FocusExplorer(object sender,RoutedEventArgs e){if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(root==null){OpenProject(sender,e);return;}FileTree.Focus();IdeStatus.Text="Explorador: clique duas vezes em um arquivo.";}
     private void FocusSearch(object sender,RoutedEventArgs e){if(root==null){IdeStatus.Text="Abra uma pasta antes de buscar arquivos.";return;}FileFilter.Focus();FileFilter.SelectAll();IdeStatus.Text="Digite para filtrar os arquivos.";}
     private void FocusAgent(object sender,RoutedEventArgs e){AgentInput.Focus();IdeStatus.Text="Descreva sua tarefa no Nova Agent.";}
     private void QuickPrompt(object sender,RoutedEventArgs e){if(sender is Button b&&!working){AgentInput.Text=b.Tag?.ToString()??"";IncludeFile.IsChecked=Current!=null;AgentInput.Focus();IdeStatus.Text=Current==null?"Abra um arquivo para incluir contexto.":"Pedido preparado. Revise e envie." ;}}
@@ -215,11 +215,11 @@ public partial class CodeIdeWindow:UserControl {
     private void CancelOperation(object sender,RoutedEventArgs e)=>RequestCancel();
     public void RequestCancel(){if(agentWorking)cancelAi();commandCancel?.Cancel();if(working)IdeStatus.Text=agentWorking||commandCancel!=null?"Cancelamento solicitado.":"Aguarde o término da indexação.";else IdeStatus.Text="Nenhuma operação em andamento.";}
     private async void RunTests(object sender,RoutedEventArgs e){
-        if(working)return;if(root==null){IdeStatus.Text="Abra uma pasta antes de executar testes .NET.";return;}var picker=new Microsoft.Win32.OpenFileDialog{InitialDirectory=root,Filter="Projeto .NET|*.csproj;*.sln"};if(picker.ShowDialog(HostWindow)!=true)return;
+        if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(root==null){IdeStatus.Text="Abra uma pasta antes de executar testes .NET.";return;}var picker=new Microsoft.Win32.OpenFileDialog{InitialDirectory=root,Filter="Projeto .NET|*.csproj;*.sln"};if(picker.ShowDialog(HostWindow)!=true)return;
         try{var file=Resolve(IO.Path.GetRelativePath(root,picker.FileName));var exe=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"dotnet","dotnet.exe");if(!IO.File.Exists(exe)){Log("SDK .NET não encontrado. Nenhuma instalação automática.");return;}await RunCommand(exe,new[]{"test",file,"--no-restore"},true);}catch(Exception ex){Log(ex.Message);}
     }
     private async void GitStatus(object sender,RoutedEventArgs e){
-        if(working)return;if(root==null){IdeStatus.Text="Abra uma pasta Git antes de consultar o status.";return;}var exe=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Git","cmd","git.exe");
+        if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(root==null){IdeStatus.Text="Abra uma pasta Git antes de consultar o status.";return;}var exe=IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Git","cmd","git.exe");
         if(!IO.File.Exists(exe)){Log("Git não encontrado. Nenhuma instalação automática.");return;}await RunCommand(exe,new[]{"--no-optional-locks","-c","core.fsmonitor=false","status","--short","--branch"},false);
     }
     private async Task RunCommand(string exe,string[] args,bool tests){
