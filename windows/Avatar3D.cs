@@ -33,8 +33,9 @@ public partial class MainWindow {
     }
     private void RefreshAvatar3D(){
         if(!avatar3DReady||avatar3DClosing||closed||!IsLoaded)return;
+        var target=floating3DHost??(VoiceStageView.IsVisible?VoiceStageView.AvatarHost:null);
+        if(target==null){if(avatarWeb!=null)StopAvatar3D();return;}
         if(avatarFailed&&Avatar3DEnabled.IsChecked==true)return;
-        var target=floating3DHost??Avatar3DHost;
         if(Avatar3DEnabled.IsChecked!=true||SelectedAvatarFile()==null){
             StopAvatar3D();
             Avatar3DStatus.Text=SelectedAvatarFile()==null?"Modelo padrão ausente. Extraia o ZIP completo ou importe um VRM.":"Avatar 3D desativado.";
@@ -106,8 +107,9 @@ public partial class MainWindow {
     }
     private void SetAvatarFallback(Border host,bool visible){
         host.Visibility=visible?Visibility.Collapsed:Visibility.Visible;
-        if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
-        else if(floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+        if(ReferenceEquals(host,VoiceStageView.AvatarHost))VoiceStageView.ShowAvatar(!visible);
+        else if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
+        else if(ReferenceEquals(host,floating3DHost)&&floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
     private void AvatarFailure(string message){avatarFailed=true;StopAvatar3D();Avatar3DStatus.Text=message+" Use Tentar novamente ou desative o avatar.";}
     private void RetryAvatar3D(object sender,RoutedEventArgs e){avatarFailed=false;StopAvatar3D();Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();SaveAvatar3DSettings();}
