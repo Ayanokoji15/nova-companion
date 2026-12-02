@@ -3,18 +3,18 @@ using System.Text.Json;
 using NAudio.Wave;
 namespace NovaCompanion;
 public partial class MainWindow {
-    private const string StopGrammar="[\"pare\",\"pare de falar\",\"silêncio\",\"silencio\",\"[unk]\"]";
+    private const string StopGrammar="[\"pare\",\"para\",\"pare de falar\",\"para de falar\",\"silêncio\",\"silencio\",\"nova pare\",\"[unk]\"]";
     private Vosk.VoskRecognizer? localStopRecognizer;
     private WaveInEvent? interruptCapture;
     private Vosk.Model? interruptModel;
     private Vosk.VoskRecognizer? interruptRecognizer;
     private readonly object interruptLock=new();
     private int interruptGeneration;
-    private static bool IsStopWord(string text)=>NormalizeWake(text).TrimEnd('.','!','?') is "pare" or "para" or "pare de falar" or "para de falar" or "silencio" or "nova pare";
+    private static bool IsStopWord(string text)=>NovaVoiceRules.IsStopWord(text);
     private static string ReadStopWord(Vosk.VoskRecognizer recognizer,byte[] bytes,int count){
-        bool done=recognizer.AcceptWaveform(bytes,count);
-        using var doc=JsonDocument.Parse(done?recognizer.Result():recognizer.PartialResult());
-        return doc.RootElement.TryGetProperty(done?"text":"partial",out var value)?value.GetString()??"":"";
+        if(!recognizer.AcceptWaveform(bytes,count))return ""; // Do not interrupt on an unstable partial hypothesis.
+        using var doc=JsonDocument.Parse(recognizer.Result());
+        return doc.RootElement.TryGetProperty("text",out var value)?value.GetString()??"":"";
     }
     private async Task StartVoiceInterrupt(){
         if(closed||voiceMicMuted||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening||testCapture!=null||interruptCapture!=null)return;
@@ -25,7 +25,7 @@ public partial class MainWindow {
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
             if(closed||voiceMicMuted||generation!=interruptGeneration||!awaitingSpeech||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening){model.Dispose();return;}
-            interruptModel=model;interruptRecognizer=new Vosk.VoskRecognizer(model,16000f);
+            interruptModel=model;interruptRecognizer=new Vosk.VoskRecognizer(model,16000f,StopGrammar);
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=80};interruptCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
                 try{

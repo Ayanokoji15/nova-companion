@@ -11,7 +11,8 @@ internal static class NovaModuleRules {
         return System.Text.RegularExpressions.Regex.Matches(text,@"[\p{L}_][\p{L}\p{N}_]{1,99}").Select(m=>m.Value).Concat(keywords).Where(v=>v.Length>prefix.Length&&v.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).OrderBy(v=>v.Length).ThenBy(v=>v,StringComparer.Ordinal).Take(15).ToArray();
     }
     internal static string BalanceHint(string text){
-        if(text.Length==0)return"";
+        if(text.Length==0||text.Length>128000)return"";
+        var stack=new Stack<char>();bool orderMismatch=false;
         int curly=0,paren=0,bracket=0;bool str=false,verbatim=false,chr=false,lineComment=false,blockComment=false;
         for(int i=0;i<text.Length;i++){
             char c=text[i];char n=i+1<text.Length?text[i+1]:'\0';
@@ -24,13 +25,19 @@ internal static class NovaModuleRules {
             if(c=='@'&&n=='"'){str=true;verbatim=true;i++;continue;}
             if(c=='"'){str=true;verbatim=false;continue;}
             if(c=='\''){chr=true;continue;}
+            if(c is '{' or '(' or '[')stack.Push(c);
+            else if(c is '}' or ')' or ']'){
+                char expected=c=='}'?'{':c==')'?'(':'[';
+                if(stack.Count==0||stack.Pop()!=expected)orderMismatch=true;
+            }
             if(c=='{')curly++;else if(c=='}')curly--;else if(c=='(')paren++;else if(c==')')paren--;else if(c=='[')bracket++;else if(c==']')bracket--;
         }
-        var parts=new List<string>(3);
+        var parts=new List<string>(4);
+        if(orderMismatch)parts.Add("ordem dos delimitadores");
         if(curly!=0)parts.Add("chaves "+(curly>0?"+":"")+curly);
         if(paren!=0)parts.Add("parênteses "+(paren>0?"+":"")+paren);
         if(bracket!=0)parts.Add("colchetes "+(bracket>0?"+":"")+bracket);
-        return parts.Count==0?"":"  • ⚠ desbalanceado: "+string.Join(", ",parts);
+        return parts.Count==0?"":"  • ⚠ possível desbalanceamento: "+string.Join(", ",parts);
     }
     internal static bool ValidReminder(string title,DateTimeOffset due,DateTimeOffset now)=>!string.IsNullOrWhiteSpace(title)&&title.Length<=160&&due>now&&due<=now.AddYears(1);
     internal static DateTimeOffset NextDaily(DateTimeOffset due,DateTimeOffset now){var local=due.ToLocalTime().DateTime;var next=now.ToLocalTime().Date.Add(local.TimeOfDay);if(next<=now.ToLocalTime().DateTime)next=next.AddDays(1);return new DateTimeOffset(next,TimeZoneInfo.Local.GetUtcOffset(next));}

@@ -20,7 +20,7 @@ public partial class MainWindow {
             var listeningNow=listening||localFreeTalk&&Volatile.Read(ref localMode)==1;
             VoiceMicLevel.Value=listeningNow&&!voiceMicMuted?Interlocked.Exchange(ref voiceLevel,0):0;
             if(realtimeTurn is { } live&&!voiceMicMuted&&listeningNow&&!live.Failed)Status.Text=string.IsNullOrWhiteSpace(live.Partial)?live.Stage:"Voxtral • "+live.Partial;
-            VoiceSessionHeading.Text=voiceMicMuted?"Microfone silenciado":localLoading?"Preparando reconhecimento...":awaitingSpeech?"Nova está falando":busy?"Nova está pensando":listeningNow?"Nova está ouvindo":"Preparando próximo turno";
+            VoiceSessionHeading.Text=voiceMicMuted?T("Microfone silenciado"):localLoading?T("Preparando reconhecimento..."):awaitingSpeech?AssistantName+" "+T("está falando"):busy?AssistantName+" "+T("está pensando"):listeningNow?AssistantName+" "+T("está ouvindo"):T("Preparando próximo turno");
         };
     }
     private void MeasureVoiceFrame(byte[] data,int count){

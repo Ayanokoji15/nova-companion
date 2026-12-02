@@ -205,6 +205,28 @@ Equal("Provider speech strips one header",NovaInteractionRules.StripProviderHead
 Equal("Provider speech strips repeated headers",NovaInteractionRules.StripProviderHeaders("**OpenRouter Free**\r\n\r\nOpenRouter Free\r\n\r\nOlá!",new[]{"OpenRouter Free"}),"Olá!");
 Equal("Provider speech preserves inline mention",NovaInteractionRules.StripProviderHeaders("O OpenRouter Free é um provedor.",new[]{"OpenRouter Free"}),"O OpenRouter Free é um provedor.");
 Equal("Provider speech preserves unknown heading",NovaInteractionRules.StripProviderHeaders("**Estudos**\n\nOlá!",new[]{"OpenRouter Free"}),"**Estudos**\n\nOlá!");
+Equal("Stop exact command",NovaVoiceRules.IsStopWord("Nova, pare!").ToString(),"False");
+Equal("Stop wake command",NovaVoiceRules.IsStopWord("Nova pare!").ToString(),"True");
+Equal("Stop accented",NovaVoiceRules.IsStopWord("Silêncio.").ToString(),"True");
+Equal("Stop rejects longer sentence",NovaVoiceRules.IsStopWord("não pare de falar").ToString(),"False");
+Equal("Stop rejects unknown",NovaVoiceRules.IsStopWord("[unk]").ToString(),"False");
+var prefDir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"nova-pref-test-"+Guid.NewGuid().ToString("N"));
+try{
+    System.IO.Directory.CreateDirectory(prefDir);
+    var pref=System.IO.Path.Combine(prefDir,"settings.txt");
+    NovaPreferenceFile.WriteAllText(pref,"primeiro");
+    Equal("Atomic preference create",System.IO.File.ReadAllText(pref),"primeiro");
+    NovaPreferenceFile.WriteAllText(pref,"segundo");
+    Equal("Atomic preference replacement",System.IO.File.ReadAllText(pref),"segundo");
+    Equal("Atomic preference no orphan",System.IO.Directory.GetFiles(prefDir).Length.ToString(),"1");
+}finally{System.IO.Directory.Delete(prefDir,true);}
+Equal("Balance nested delimiters",NovaModuleRules.BalanceHint("class C { void F() { int[] a = {1}; } }"),"");
+Equal("Balance mismatched order",NovaModuleRules.BalanceHint(")(").Contains("ordem").ToString(),"True");
+Equal("Balance crossed delimiters",NovaModuleRules.BalanceHint("{[}]").Contains("ordem").ToString(),"True");
+Equal("Balance missing delimiter",NovaModuleRules.BalanceHint("if (x) {").Contains("chaves +1").ToString(),"True");
+Equal("Balance comments ignored",NovaModuleRules.BalanceHint("/* { */ // )"),"");
+Equal("Balance quoted content",NovaModuleRules.BalanceHint("var s = \"{[(\";"),"");
+Equal("Balance oversized skipped",NovaModuleRules.BalanceHint(new string('{',128001)),"");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

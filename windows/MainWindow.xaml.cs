@@ -74,10 +74,10 @@ public partial class MainWindow : Window
             }
             var liveTurn=realtimeTurn;
             audioStream=new System.IO.MemoryStream();
-            recorder=new NAudio.Wave.WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new NAudio.Wave.WaveFormat(16000,16,1),BufferMilliseconds=100};
+            var capture=new NAudio.Wave.WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new NAudio.Wave.WaveFormat(16000,16,1),BufferMilliseconds=100};recorder=capture;
             audioWriter=new NAudio.Wave.WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(audioStream),recorder.WaveFormat);
             recorder.DataAvailable+=(_,ev)=>{
-                if(voiceMicMuted||discardAudio)return;
+                if(!ReferenceEquals(recorder,capture)||voiceMicMuted||discardAudio)return;
                 if(liveTurn?.Failed==true){Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(realtimeTurn,liveTurn)&&!finishing)StopRecording();}));return;}
                 try{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);liveTurn?.Append(ev.Buffer,ev.BytesRecorded);}catch{return;}
                 double energy=0;int count=ev.BytesRecorded/2;
@@ -87,11 +87,11 @@ public partial class MainWindow : Window
                 if(!voiced){noiseFloor=noiseFloor*.95+rms*.05;consecutiveVoiceFrames=0;}
                 else if(++consecutiveVoiceFrames>=2){System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);System.Threading.Volatile.Write(ref heardSpeech,true);}
             };
-            recorder.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>await FinishWhisper(ev.Exception)));
+            capture.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>{if(ReferenceEquals(recorder,capture))await FinishWhisper(ev.Exception);}));
             recorder.StartRecording();listening=true;Mic.Content=T("Finalizar");Status.Text=wakePending?"Aguardando nome: "+wakeWord:conversation?"Conversa contínua • ouvindo":"Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();UpdateVoiceSessionUi();
         }catch{conversation=false;discardAudio=true;CleanupAudio();Status.Text="Não consegui acessar o microfone. Confira as permissões do Windows.";UpdateVoiceSessionUi();}
     }
-    private void StopRecording(){if(finishing)return;finishing=true;silenceTimer.Stop();recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;CleanupAudio();}}
+    private void StopRecording(){if(finishing)return;finishing=true;silenceTimer.Stop();recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;conversation=false;wakePending=false;CleanupAudio();Status.Text="Falha ao encerrar a gravação. Inicie uma nova conversa por voz.";UpdateVoiceSessionUi();}}
     private void CleanupAudio(){realtimeTurn?.Dispose();realtimeTurn=null;silenceTimer.Stop();recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content=T("Microfone");}
     private async Task FinishWhisper(Exception? error){
         if(recorder==null)return;
@@ -132,13 +132,13 @@ public partial class MainWindow : Window
                 }
                 result=remainder;
             }
-            if(conversation){ShowChat(this,new RoutedEventArgs());Input.Text=result;Input.Focus();busy=false;submitted=true;Submit();}else{AppendDictation(result);Status.Text="Ditado inserido. Revise e envie quando quiser.";}
+            if(conversation){busy=false;submitted=true;Submit(result);}else{AppendDictation(result);Status.Text="Ditado inserido. Revise e envie quando quiser.";}
         }catch(OperationCanceledException){if(!closed&&generation==audioGeneration)Status.Text="Transcrição cancelada ou tempo limite.";}catch{if(!closed){Status.Text=liveTurn!=null?"Voxtral Realtime: "+(string.IsNullOrWhiteSpace(liveTurn.Failure)?"Falha na transcrição.":liveTurn.Failure):"Falha na transcrição • use o modo local ou texto";if(liveTurn!=null)MessageBox.Show(this,Status.Text,"NOVA • Voxtral Realtime",MessageBoxButton.OK,MessageBoxImage.Warning);}}finally{if(ReferenceEquals(transcriptionCancel,transcribe))transcriptionCancel=null;if(!submitted){busy=false;if(conversation&&!closed&&(voiceMicMuted||generation!=audioGeneration&&discardAudio)){if(!voiceMicMuted)resumeTimer.Start();}else if(resumeVoiceAfterCancel&&generation==audioGeneration&&conversation&&!closed){resumeVoiceAfterCancel=false;resumeTimer.Start();}else conversation=false;}resumeVoiceAfterCancel=false;if(!closed)UpdateVoiceSessionUi();Array.Clear(bytes);}
     }
     private static readonly string PreferencesPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","settings-v051.json");
     private record Preferences(int Personality,int Language,int Effort,bool Voice,double Rate,double Volume,bool Topmost,string? VoiceName);
     private void LoadPreferences(){try{if(!System.IO.File.Exists(PreferencesPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<Preferences>(System.IO.File.ReadAllText(PreferencesPath));if(p==null)return;Personality.SelectedIndex=Math.Clamp(p.Personality,0,Personality.Items.Count-1);LanguageChoice.SelectedIndex=Math.Clamp(p.Language,0,LanguageChoice.Items.Count-1);Intelligence.SelectedIndex=Math.Clamp(p.Effort,0,Intelligence.Items.Count-1);Voice.IsChecked=p.Voice;VoiceRate.Value=p.Rate;VoiceVolume.Value=p.Volume;FloatMode.IsChecked=p.Topmost;if(p.VoiceName!=null&&VoiceChoice.Items.Contains(p.VoiceName))VoiceChoice.SelectedItem=p.VoiceName;}catch{}}
-    private void SavePreferences(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PreferencesPath)!);var p=new Preferences(Personality.SelectedIndex,LanguageChoice.SelectedIndex,Intelligence.SelectedIndex,Voice.IsChecked==true,VoiceRate.Value,VoiceVolume.Value,Topmost,VoiceChoice.SelectedItem as string);System.IO.File.WriteAllText(PreferencesPath,System.Text.Json.JsonSerializer.Serialize(p));}catch{}}
+    private void SavePreferences(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PreferencesPath)!);var p=new Preferences(Personality.SelectedIndex,LanguageChoice.SelectedIndex,Intelligence.SelectedIndex,Voice.IsChecked==true,VoiceRate.Value,VoiceVolume.Value,Topmost,VoiceChoice.SelectedItem as string);NovaPreferenceFile.WriteAllText(PreferencesPath,System.Text.Json.JsonSerializer.Serialize(p));}catch{}}
     private static readonly string KeyPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","groq.dpapi");
     private bool closed;
     private record Message(string role,string content);
@@ -174,15 +174,16 @@ public partial class MainWindow : Window
         if(busy)return;
         if(recorder!=null){StopRecording();return;}
         StopLocalWake();StopVoiceEngine();if(testCapture!=null)StopMicTest();
-        if(!listening&&HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){await StartLocalWakeCore(false,true,true);return;}
+        if(!listening&&HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){if(!HasVoskNativeLibrary()){Status.Text="Biblioteca Vosk indisponível. Confira o pacote completo ou use outro modo de ditado.";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}await StartLocalWakeCore(false,true,true);return;}
         if(!listening&&CloudSpeech.IsChecked==true&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){StartWhisper();return;}
         try{
             if(listening){recognizer?.RecognizeAsyncStop();return;}
+            if(SelectedMicrophone!=-1){MessageBox.Show(this,"O ditado nativo do Windows utiliza somente o dispositivo padrão do sistema. Selecione Dispositivo padrão do Windows nas configurações de áudio do NOVA (ou utilize Vosk/Whisper). Nenhum microfone foi aberto.","NOVA • ditado do Windows",MessageBoxButton.OK,MessageBoxImage.Information);return;}
             if(recognizer!=null&&recognizer.RecognizerInfo.Culture.TwoLetterISOLanguageName!=CultureInfo.GetCultureInfo(SpeechLanguage).TwoLetterISOLanguageName){recognizer.Dispose();recognizer=null;} if(recognizer==null){var culture=CultureInfo.GetCultureInfo(SpeechLanguage);var info=SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.Name==culture.Name)??SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x=>x.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);if(info==null){ShowDictationHelp();return;}
             recognizer=new SpeechRecognitionEngine(info);recognizer.LoadGrammar(new DictationGrammar());recognizer.SetInputToDefaultAudioDevice();
             recognizer.SpeechRecognized+=(_,ev)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed&&listening&&ev.Result.Confidence>=0.45)AppendDictation(ev.Result.Text);}));
             recognizer.RecognizeCompleted+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{listening=false;Mic.Content="Microfone";if(!closed)Status.Text="Revise a transcrição e envie";}));}
-            speech?.SpeakAsyncCancelAll();listening=true;Mic.Content=T("Parar");Status.Text="Ouvindo...";recognizer.RecognizeAsync(RecognizeMode.Single);
+            speech?.SpeakAsyncCancelAll();listening=true;Mic.Content=T("Parar");Status.Text="Ouvindo • microfone padrão do Windows";recognizer.RecognizeAsync(RecognizeMode.Single);
         }catch{listening=false;Mic.Content="Microfone";ShowDictationHelp();}
     }
     private void AppendDictation(string text){if(closed||string.IsNullOrWhiteSpace(text))return;Input.Text+=(Input.Text.Length>0&&!char.IsWhiteSpace(Input.Text[^1])?" ":"")+text.Trim();Input.CaretIndex=Input.Text.Length;Input.Focus();}
@@ -203,11 +204,11 @@ public partial class MainWindow : Window
     private void ClearMemory(object sender,RoutedEventArgs e)=>ClearAllChatSessions();
     private void Send(object sender,RoutedEventArgs e){discardAudio=false;Submit();}
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter&&Keyboard.Modifiers!=ModifierKeys.Shift){e.Handled=true;discardAudio=false;Submit();}}
-    private async void Submit(){
-        var text=Input.Text.Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());Input.Clear();return;}if(busy||listening||localDictation)return;lastInteraction=DateTimeOffset.UtcNow;
-        if(NovaInteractionRules.TryProvider(text,out var target)){var reply=SelectProviderByRequest(target,false);if(reply!=null){Input.Clear();Add("Você",text);Add(AssistantName,reply);messages.Add(new("user",text));messages.Add(new("assistant",reply));SaveMemory();if(Voice.IsChecked==true)_=SpeakVoice(reply);return;}}
-        if(chatAttachment!=null){await SubmitAttachedTurn(text);return;}
-        var appCommand=NovaInteractionRules.NormalizeAppOpen(text);var actionText=appCommand??text;var companionRequest=IsCompanionCommand(text);var search=appCommand!=null||companionRequest||IsVisualQuestion(text)?null:WebIntentRules.Search(text);var website=appCommand!=null||companionRequest||search!=null?null:WebsiteIntent(text);var webCommand=website!=null||search!=null;var jarvisRequest=!webCommand&&IsJarvisRequest(actionText);StopVoiceEngine();busy=true;int turnGeneration=webCancelGeneration;int contextCount=messages.Count;SetChatPending(true);Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!webCommand&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
+    private async void Submit(string? voiceText=null){
+        bool spoken=voiceText!=null;var text=(voiceText??Input.Text).Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());if(!spoken)Input.Clear();return;}if(busy||listening||localDictation)return;lastInteraction=DateTimeOffset.UtcNow;
+        if(NovaInteractionRules.TryProvider(text,out var target)){var reply=SelectProviderByRequest(target,false);if(reply!=null){if(!spoken)Input.Clear();Add("Você",text);Add(AssistantName,reply);messages.Add(new("user",text));messages.Add(new("assistant",reply));SaveMemory();if(Voice.IsChecked==true)_=SpeakVoice(reply);return;}}
+        if(!spoken&&chatAttachment!=null){await SubmitAttachedTurn(text);return;}
+        var appCommand=NovaInteractionRules.NormalizeAppOpen(text);var actionText=appCommand??text;var companionRequest=IsCompanionCommand(text);var search=appCommand!=null||companionRequest||IsVisualQuestion(text)?null:WebIntentRules.Search(text);var website=appCommand!=null||companionRequest||search!=null?null:WebsiteIntent(text);var webCommand=website!=null||search!=null;var jarvisRequest=!webCommand&&IsJarvisRequest(actionText);StopVoiceEngine();busy=true;int turnGeneration=webCancelGeneration;int contextCount=messages.Count;SetChatPending(true);if(!spoken)Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!webCommand&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
         try{
             var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var weather=WeatherPlace(text);var navigation=companionRequest||webCommand?null:NavigateCommand(text);var answer=companionRequest?CompanionCommand(text):website!=null?OpenWebsiteConfirmed(website):search!=null?await HandleWebSearch(search,WebIntentRules.BrowserSearch(text)):navigation??(jarvisRequest?await RunJarvisCommand(actionText):memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):weather!=null?await WeatherAnswer(weather):IsDollarQuery(text)?await DollarQuote():LocalDialogue(text)??Respond(CleanCommand(actionText)));if(closed)return;
             if(answer.StartsWith("Comando não reconhecido")&&CanUseSelectedChat){

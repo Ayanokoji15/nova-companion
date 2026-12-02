@@ -60,6 +60,13 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: Verify shared release version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content windows/NovaCompanion.csproj -Raw)).Project.PropertyGroup.Version
+          $gradle = Get-Content android/app/build.gradle -Raw
+          if ($gradle -notmatch "versionName\s+'([^']+)'") { throw 'Android version missing' }
+          if ($Matches[1] -cne $version) { throw "Windows and Android version mismatch" }
       - name: Run web intent regression tests
         run: dotnet run --project tests/WebIntent.Tests/WebIntent.Tests.csproj -c Release
       - name: Audit Windows NuGet dependencies (direct and transitive)

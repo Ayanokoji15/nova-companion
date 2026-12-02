@@ -254,3 +254,12 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 - Windows e Android alinhados em 0.9.44; Nova Code recebe feedback e atalhos; distribuição inclui procedimento de verificação e checksums.
 - Revisão ChatGPT identificou SHA256SUMS.txt do APK gerado mas ausente do upload; corrigido o caminho de upload e adicionada validação local no CI. Auditoria npm integral preservada.
 - Compilação conjunta deste lote e testes manuais pendentes; sem incremento de versão ou publicação estável antes da confirmação. O APK ainda é debug; assinatura de produção e análise real de segurança continuam pendentes.
+
+## 13. Integração do PR #5 — ChatGPT + Mistral
+- Reconciliação manual do head Mistral `fdf1a06` com central `2897d5c`: preservadas correções de voz, preferências atômicas e testes; removido timer vazio. BalanceHint usa cache por edição, limite de tamanho e verificação de ordem dos delimitadores. Heurística, não parser completo.
+- CI conjunto e testes Windows pendentes. Preparação da candidata V1.0, sem publicação estável.
+
+## 14. RC2 — correção do avatar padrão (ChatGPT)
+- Feedback do usuário: a RC1 abriu retrato estático em vez do Companion 3D. Alterado para VRM por padrão; perfis antigos com 3D habilitado e retrato padrão migram uma vez; seleção explícita posterior é preservada. Retrato permanece uma escolha manual, não substituto silencioso do modelo 3D.
+- WebView2 permanece visível durante inicialização. Falhas exibem diagnóstico, esfera e botão Tentar novamente. Avatar flutuante acompanha modo visual. Respeitada preferência de animação do Windows.
+- O VRM distribuído ainda é o modelo alternativo VTubeMe CC BY 4.0, NÃO a personagem do retrato. A criação/importação de um VRM articulado da personagem escolhida continua pendente; não apresentar imagem estática como 3D. Testes físicos pendentes.
