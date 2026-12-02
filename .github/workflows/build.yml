@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Fetch and validate licensed VRM
@@ -43,7 +43,7 @@ jobs:
           python3 windows/avatar3d/validate_model.py out/avatar-pack/model.vrm
           cp windows/avatar3d/AVATAR-LICENSE.txt out/avatar-pack/LICENSE.txt
           (cd out/avatar-pack && sha256sum model.vrm > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Avatar-Pack
           path: out/
@@ -54,17 +54,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - name: Run web intent regression tests
         run: dotnet run --project tests/WebIntent.Tests/WebIntent.Tests.csproj -c Release
       - name: Audit Windows NuGet dependencies (direct and transitive)
         run: dotnet restore windows/NovaCompanion.csproj -p:NuGetAudit=true -p:NuGetAuditMode=all "-p:WarningsAsErrors=NU1903%3BNU1904%3BNU1900%3BNU1905"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: Build local avatar renderer
@@ -80,7 +80,7 @@ jobs:
           if (!(Test-Path dist/index.html)) { throw 'Avatar renderer missing' }
       - run: dotnet publish windows/NovaCompanion.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/windows
       - name: Include default avatar in standard Windows package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: Nova-Avatar-Pack
           path: out/windows/
@@ -108,7 +108,7 @@ jobs:
           Get-ChildItem out/windows -File -Recurse | Measure-Object Length -Sum
           $base = (Resolve-Path out/windows).Path
           Get-ChildItem $base -File -Recurse | ForEach-Object { $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); $relative = $_.FullName.Substring($base.Length+1).Replace('\','/'); "$hash  $relative" } | Set-Content -Encoding utf8 (Join-Path $base 'SHA256SUMS.txt')
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Update-Windows-x64-${{ github.ref_name }}
           path: out/windows/
@@ -123,7 +123,7 @@ jobs:
           & $iscc "/DAppVersion=$version" windows/NovaSetup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
           Get-ChildItem out/installer -Filter *.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content -Encoding utf8 out/installer/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Installer-Windows-x64-${{ github.ref_name }}
           path: out/installer/
@@ -134,7 +134,7 @@ jobs:
         run: dotnet publish windows/NovaCompanion.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=false -o out/lite
       - name: Include default avatar in lightweight package
         if: github.event_name == 'workflow_dispatch' && inputs.lite
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: Nova-Avatar-Pack
           path: out/lite/
@@ -147,7 +147,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Default avatar invalid' }
           $expected = ((Get-Content out/lite/avatar-pack/SHA256SUMS.txt -Raw).Trim() -split '\s+')[0]
           if ((Get-FileHash out/lite/avatar-pack/model.vrm -Algorithm SHA256).Hash -ne $expected) { throw 'Default avatar checksum mismatch' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.event_name == 'workflow_dispatch' && inputs.lite
         with:
           name: Nova-Update-Lite-Requer-DotNet10
@@ -160,11 +160,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: Nova-Update-Windows-x64-${{ github.ref_name }}
           path: complete
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: Nova-Voice-Pack-PT
           path: complete
@@ -176,7 +176,7 @@ jobs:
           test -f complete/voice-pack/piper/piper.exe
           test -s complete/voice-pack/pt_BR-faber-medium.onnx
           test -f complete/voice-pack/vosk-model-small-pt-0.3/am/final.mdl || test -f complete/voice-pack/vosk-model-small-pt-0.3/final.mdl
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Companion-Windows-COMPLETO
           path: complete/
@@ -188,16 +188,16 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: Nova-Companion-Windows-COMPLETO
           path: complete-rea/
@@ -232,7 +232,7 @@ jobs:
           Write-Host "Compressed package: $bytes bytes"
           if ($bytes -gt 990000000) { throw 'Complete REA package exceeds 990 MB safety margin; use regular complete package and install REA separately.' }
           Get-FileHash $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  Nova-Companion-COMPLETO-REA.zip" } | Set-Content dist-rea/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Companion-Windows-COMPLETO-REA
           path: dist-rea/
@@ -245,17 +245,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: Nova-Update-Windows-x64-${{ github.ref_name }}
           path: offline-dist/
       - name: Assemble portable offline package
         shell: pwsh
         run: ./windows/build-offline.ps1 -Destination offline-dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Offline-Windows-x64-${{ github.ref_name }}
           path: offline-dist/
@@ -266,10 +266,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -283,7 +283,7 @@ jobs:
       - name: Install SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: gradle --no-daemon -p android assembleDebug
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Companion-Android
           path: android/app/build/outputs/apk/debug/*.apk

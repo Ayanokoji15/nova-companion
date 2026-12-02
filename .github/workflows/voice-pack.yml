@@ -8,10 +8,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - name: Obtain upstream portable assets
@@ -58,7 +58,7 @@ jobs:
       - name: Verify Vosk recognizer with synthesized audio
         shell: pwsh
         run: dotnet run --project tests/VoiceSmoke/VoiceSmoke.csproj -c Release -- out/voice-pack/vosk-model-small-pt-0.3 voice-test.wav
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Nova-Voice-Pack-PT
           path: out/
