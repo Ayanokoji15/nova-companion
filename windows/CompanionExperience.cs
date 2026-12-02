@@ -10,7 +10,6 @@ public partial class MainWindow {
     private readonly DispatcherTimer avatarTimer=new(){Interval=TimeSpan.FromMilliseconds(50)};
     private readonly DispatcherTimer companionTimer=new(){Interval=TimeSpan.FromSeconds(30)};
     private Window? floatingCompanion;
-    private CompanionAvatar? floatingAvatar;
     private Border? floatingFallback;
     private TextBlock? floatingState;
     private double avatarLevel,avatarSmooth;
@@ -38,7 +37,6 @@ public partial class MainWindow {
         avatarSmooth=avatarSmooth*.4+raw*.6;
         string state=awaitingSpeech&&voiceOutput!=null?"speaking":listening||localAwake?"listening":busy?"thinking":DateTimeOffset.UtcNow-lastInteraction<TimeSpan.FromSeconds(6)?"happy":"idle";
         string label=state switch{"speaking"=>"Falando","listening"=>"Ouvindo","thinking"=>"Pensando","happy"=>"Disponível",_=>"Em espera"};
-        void Update(CompanionAvatar a){a.Palette=AvatarPalette.SelectedIndex;a.Motion=AvatarMotion.IsChecked==true;a.Mood=state;a.Level=avatarSmooth;a.Phase=Environment.TickCount64/1000d;a.InvalidateVisual();}
         UpdateAvatar3D(state);
         if(floatingState!=null)floatingState.Text=AssistantName+" • "+label;
     }
@@ -61,7 +59,7 @@ public partial class MainWindow {
         var drag=new TextBlock{Text="NOVA  •  arraste aqui",Padding=new Thickness(8),TextAlignment=TextAlignment.Center};drag.SetResourceReference(TextBlock.ForegroundProperty,"Nova.Fg.Accent");drag.SetResourceReference(TextBlock.BackgroundProperty,"Nova.Bg.Surface");panel.Children.Add(drag);panel.Children.Add(floatingFallback);panel.Children.Add(floating3DHost);panel.Children.Add(floatingState);panel.Children.Add(buttons);
         var w=new Window{Title="Nova Companion • Avatar",Width=250,Height=400,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Topmost=true,ShowInTaskbar=false,Content=panel,Left=SystemParameters.WorkArea.Right-265,Top=SystemParameters.WorkArea.Bottom-415};
         w.SetResourceReference(Window.BackgroundProperty,"Nova.Bg.Sidebar");drag.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed)try{w.DragMove();}catch{}};
-        w.Closed+=(_,_)=>{StopAvatar3D();floatingCompanion=null;floatingAvatar=null;floatingState=null;floating3DHost=null;floatingFallback=null;if(!closed){FloatingAvatarEnabled.IsChecked=false;SaveExperience();RefreshAvatar3D();}};
+        w.Closed+=(_,_)=>{StopAvatar3D();floatingCompanion=null;floatingState=null;floating3DHost=null;floatingFallback=null;if(!closed){FloatingAvatarEnabled.IsChecked=false;SaveExperience();RefreshAvatar3D();}};
         floatingCompanion=w;w.Show();RefreshAvatar3D();
     }
     private void SpontaneousChanged(object sender,RoutedEventArgs e){

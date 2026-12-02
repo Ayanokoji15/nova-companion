@@ -25,7 +25,7 @@ public partial class MainWindow
             if(ReferenceEquals(box,s.Mic))AudioInput.SelectedItem=tag;
             else if(ReferenceEquals(box,s.Out))AudioOutput.SelectedItem=tag;
             else if(ReferenceEquals(box,s.Voice))VoiceChoice.SelectedItem=tag;
-            else if(ReferenceEquals(box,s.Lang))Language.SelectedItem=tag;
+            else if(ReferenceEquals(box,s.Lang))LanguageChoice.SelectedItem=tag;
         };
         voiceStageTimer.Tick+=VoiceStageTick;
         voiceStageTimer.Start();
@@ -53,7 +53,7 @@ public partial class MainWindow
         s.FillPicker(s.Mic,AudioInput.Items.Cast<object>(),AudioInput.SelectedItem);
         s.FillPicker(s.Out,AudioOutput.Items.Cast<object>(),AudioOutput.SelectedItem);
         s.FillPicker(s.Voice,VoiceChoice.Items.Cast<object>(),VoiceChoice.SelectedItem);
-        s.FillPicker(s.Lang,Language.Items.Cast<object>(),Language.SelectedItem);
+        s.FillPicker(s.Lang,LanguageChoice.Items.Cast<object>(),LanguageChoice.SelectedItem);
     }
     private void VoiceStageTick(object? sender,EventArgs e)
     {
