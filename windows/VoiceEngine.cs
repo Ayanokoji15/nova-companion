@@ -28,7 +28,7 @@ public partial class MainWindow {
     private void StopVoiceEngine(){
         voiceGeneration++;StopVoiceInterrupt();voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
         awaitingSpeech=false;activePrompt=null;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;
-        mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;
+        Mouth.Visibility=Visibility.Collapsed;
     }
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
     private async Task SpeakVoice(string text,bool proactive=false,bool force=false,bool test=false){
@@ -59,12 +59,12 @@ public partial class MainWindow {
             using var stream=new System.IO.MemoryStream(wav,false);using var reader=new WaveFileReader(stream);using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
             var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             player.PlaybackStopped+=(_,e)=>{if(e.Exception!=null)finished.TrySetException(e.Exception);else finished.TrySetResult(true);};
-            player.Init(new AvatarMeterProvider(reader,level=>SetAvatarAudio(level,generation)));player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";mouthTimer.Start();player.Play();
+            player.Init(new AvatarMeterProvider(reader,level=>SetAvatarAudio(level,generation)));player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";player.Play();
             using var registration=cts.Token.Register(()=>finished.TrySetCanceled(cts.Token));
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!closed&&generation==voiceGeneration){Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");if(test){var reason=ex is System.Net.Http.HttpRequestException h&&h.StatusCode.HasValue?"HTTP "+(int)h.StatusCode.Value+" — confira a chave, o plano e os limites da Mistral.": "Confira o motor selecionado, a conexão, a voz instalada e a saída de áudio.";MessageBox.Show(this,reason,"NOVA • falha no teste de voz",MessageBoxButton.OK,MessageBoxImage.Warning);}}}
-        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
+        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;Mouth.Visibility=Visibility.Collapsed;if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){
         using var synth=new SpeechSynthesizer();using var stream=new System.IO.MemoryStream();
@@ -94,7 +94,7 @@ public partial class MainWindow {
             var bytes=new byte[8194];int carry=0;
             void StartPlayback(){
                 if(started)return;token.ThrowIfCancellationRequested();if(closed||generation!=voiceGeneration)throw new OperationCanceledException();
-                voiceOutput=player;player.Play();started=true;mouthTimer.Start();Status.Text=AssistantName+" • falando";
+                voiceOutput=player;player.Play();started=true;Status.Text=AssistantName+" • falando";
                 VoiceLatency.Text="Primeiro áudio em "+clock.ElapsedMilliseconds+" ms (motor neural, sem tempo da IA).";
             }
             while(true){

@@ -154,11 +154,11 @@ public partial class CodeIdeWindow:UserControl {
         editor.SyntaxHighlighting=HighlightingManager.Instance.GetDefinitionByExtension(IO.Path.GetExtension(relative));
         var tab=new TabItem{Header=IO.Path.GetFileName(relative),Content=editor,ToolTip=relative};
         var f=new OpenFile{Relative=relative,Editor=editor,Tab=tab,Original=bytes,SavedText=content,New=create};open.Add(f);
-        editor.TextChanged+=(_,_)=>UpdateTab(f);editor.TextArea.Caret.PositionChanged+=(_,_)=>UpdateCursor();
+        editor.TextChanged+=(_,_)=>{UpdateTab(f);UpdateCursor();};editor.TextArea.Caret.PositionChanged+=(_,_)=>UpdateCursor();
         Editors.Items.Add(tab);Editors.SelectedItem=tab;WelcomePane.Visibility=Visibility.Collapsed;UpdateTab(f);UpdateCursor();
     }
     private void UpdateTab(OpenFile f){f.Tab.Header=IO.Path.GetFileName(f.Relative)+(f.Dirty?" •":"");}
-    private void UpdateCursor(){if(CursorStatus==null)return;if(Current is OpenFile f)CursorStatus.Text="Ln "+f.Editor.TextArea.Caret.Line+"  Col "+f.Editor.TextArea.Caret.Column+"  • UTF-8";else CursorStatus.Text="UTF-8";}
+    private void UpdateCursor(){if(CursorStatus==null)return;if(Current is OpenFile f)CursorStatus.Text="Ln "+f.Editor.TextArea.Caret.Line+"  Col "+f.Editor.TextArea.Caret.Column+"  • UTF-8"+NovaModuleRules.BalanceHint(f.Editor.Text);else CursorStatus.Text="UTF-8";}
     private void ActiveFileChanged(object sender,SelectionChangedEventArgs e){if(Editors==null||Breadcrumb==null)return;if(WelcomePane!=null)WelcomePane.Visibility=Editors.Items.Count==0?Visibility.Visible:Visibility.Collapsed;Breadcrumb.Text=Current?.Relative??"Abra um arquivo no explorador";UpdateCursor();}
     private void NewFile(object sender,RoutedEventArgs e){
         if(working){IdeStatus.Text="Aguarde a operação atual.";return;}if(root==null){IdeStatus.Text="Abra uma pasta de projeto ou crie o exemplo primeiro.";return;}var dialog=new Microsoft.Win32.SaveFileDialog{Title="Criar arquivo no projeto",InitialDirectory=root,AddExtension=false,OverwritePrompt=false,Filter="Código ou texto|*.*"};

@@ -21,7 +21,7 @@ public partial class MainWindow {
     private void StopProactive(){
         proactiveAllowed=false;proactiveCancel?.Cancel();if(proactiveSpeaking)StopVoiceEngine();
         if(proactivePrompt!=null&&ReferenceEquals(activePrompt,proactivePrompt)){
-            activePrompt=null;awaitingSpeech=false;try{speech?.SpeakAsyncCancelAll();}catch{}mouthTimer.Stop();Mouth.Visibility=Visibility.Collapsed;
+            activePrompt=null;awaitingSpeech=false;try{speech?.SpeakAsyncCancelAll();}catch{}Mouth.Visibility=Visibility.Collapsed;
         }
         proactivePrompt=null;
         if(ProactiveEnabled!=null&&ProactiveEnabled.IsChecked==true)ProactiveEnabled.IsChecked=false;
