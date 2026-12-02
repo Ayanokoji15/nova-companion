@@ -176,6 +176,11 @@ jobs:
           test -f complete/voice-pack/piper/piper.exe
           test -s complete/voice-pack/pt_BR-faber-medium.onnx
           test -f complete/voice-pack/vosk-model-small-pt-0.3/am/final.mdl || test -f complete/voice-pack/vosk-model-small-pt-0.3/final.mdl
+      - name: Generate complete package checksums
+        run: |
+          base=$(cd complete && pwd)
+          cd "$base" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          wc -l SHA256SUMS.txt
       - uses: actions/upload-artifact@v6
         with:
           name: Nova-Companion-Windows-COMPLETO
@@ -283,6 +288,11 @@ jobs:
       - name: Install SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: gradle --no-daemon -p android assembleDebug
+      - name: Generate APK checksum
+        run: |
+          cd android/app/build/outputs/apk/debug
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v6
         with:
           name: Nova-Companion-Android
