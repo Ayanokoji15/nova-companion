@@ -13,6 +13,8 @@ public partial class MainWindow
     {
         var s=VoiceStageView;
         s.BackRequested+=()=>voiceStageDismissed=true;
+        s.FloatRequested+=()=>{FloatingAvatarEnabled.IsChecked=true;OpenFloatingAvatar();};
+        s.AvatarRequested+=()=>{if(Avatar3DEnabled.IsChecked==true)Avatar3DEnabled.IsChecked=false;else{avatarFailed=false;Avatar3DEnabled.IsChecked=true;RefreshAvatar3D();}};
         s.EndRequested+=()=>EndConversation(this,new RoutedEventArgs());
         s.InterruptRequested+=()=>InterruptVoiceTurn(this,new RoutedEventArgs());
         s.MuteRequested+=ToggleVoiceStageMute;
@@ -57,12 +59,12 @@ public partial class MainWindow
     {
         if(closed)return;
         var s=VoiceStageView;
-        bool active=conversation||localFreeTalk||localLoading;
+        bool active=conversation||localFreeTalk||(localLoading&&!localDictation);
         if(!active)
         {
             if(voiceStageWasActive){voiceMicMuted=false;s.ClearTranscript();}
             voiceStageWasActive=false;voiceStageDismissed=false;
-            if(s.Visibility!=Visibility.Collapsed)s.Visibility=Visibility.Collapsed;
+            if(s.Visibility!=Visibility.Collapsed){s.Visibility=Visibility.Collapsed;RefreshAvatar3D();}
             return;
         }
         if(!voiceStageWasActive)
@@ -72,7 +74,7 @@ public partial class MainWindow
         }
         bool show=!voiceStageDismissed&&ChatPage.Visibility==Visibility.Visible&&CodePage.Visibility!=Visibility.Visible;
         var target=show?Visibility.Visible:Visibility.Collapsed;
-        if(s.Visibility!=target){s.Visibility=target;if(show)s.Focus();}
+        if(s.Visibility!=target){s.Visibility=target;if(show)s.Focus();RefreshAvatar3D();}
         if(!show)return;
         // estado
         bool micOn=listening||localFreeTalk&&System.Threading.Volatile.Read(ref localMode)==1;
