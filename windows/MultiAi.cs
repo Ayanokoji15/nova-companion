@@ -203,7 +203,7 @@ public partial class MainWindow {
             Status.Text="Consultando "+AiProviders[candidate].Name+"...";
             var result=await CallProvider(candidate,history,generation);
             if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";
-            if(result.Success){RefreshSmartStatus();return (automatic?"**"+AiProviders[candidate].Name+"**\n\n":"")+result.Text;}
+            if(result.Success){RefreshSmartStatus();var body=NovaInteractionRules.StripProviderHeaders(result.Text,AiProviders.Select(p=>p.Name));return (automatic?"**"+AiProviders[candidate].Name+"**\n\n":"")+body;}
             failures.Add(result.Text);
             if(!automatic)break;
         }
