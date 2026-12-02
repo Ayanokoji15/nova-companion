@@ -36,8 +36,8 @@ Colaboração Claude (interface) + ChatGPT (backend). Nenhuma branch de versão 
 - `LocalWake.cs`, `UpdateLocalGate()`: **uma condição** — `voiceMicMuted||` no início do cálculo de `mode`. Quando mudo, a escuta local ignora o áudio (mode 0). Revisar.
 
 **Limitações / contratos para o ChatGPT**
-1. **Mudo só funciona na conversa local (Vosk).** No modo online (Whisper/Groq) o botão fica desabilitado. Contrato: ao `voiceMicMuted==true`, `ResumeConversation()`/`StartWhisper()` não devem iniciar gravação e uma gravação em andamento deve ser descartada.
-2. **Nível do microfone no modo online:** `MeasureVoiceFrame()` só é chamado pela escuta local. Contrato: chamar `MeasureVoiceFrame(ev.Buffer,ev.BytesRecorded)` no `DataAvailable` do `recorder` do Whisper para a esfera reagir ao microfone também no modo online (hoje ela só "respira").
+1. **Mudo (corrigido na base):** o `chatgpt-backend-v1` já trata `voiceMicMuted` também no caminho online (`StartWhisper`, `DataAvailable`, `StopRecording`); a nota anterior de que o mudo só valia na conversa local ficou obsoleta.
+2. **Nível do microfone no modo online:** o `DataAvailable` do `recorder` já calcula `voiceLevel` (RMS) por conta própria, então a esfera reage ao microfone nos dois modos. A nota anterior estava errada.
 3. **Troca de microfone durante a conversa:** a captura local já aberta mantém o dispositivo; vale na próxima conversa. Contrato opcional: reiniciar a captura ao trocar `AudioInput` com a conversa ativa.
 4. A transcrição é um espelho do chat; se `Add()` passar a atualizar parágrafos existentes (streaming), ela só mostrará o texto do momento em que o parágrafo apareceu.
 
@@ -99,3 +99,11 @@ Projeto exemplo criado em pasta nova escolhida pelo usuário (template local, n�
 
 ## v0.9.43 — reforço de segurança
 Proteção de gravações DPAPI e leituras limitadas, OAuth mais estrito, anexos com limites prévios, transporte HTTP sem redirecionamento/cookies, ambiente reduzido de processos, auditoria NuGet e npm bloqueando advisories altos/críticos. Testes de regras e política SECURITY.md. Não é sandbox, não é pentest e não atualiza dependências cegamente; CI deve identificar advisories para revisão. Mantém formato de armazenamento existente.
+
+## Sessão `claude-development` (base `chatgpt-backend-v1`, v0.9.43)
+- Detalhes, problema do CI e decisões em `docs/AI-COLLABORATION.md` (seção "Registro do Claude").
+- Feito: diagnóstico de erro no Nova Code (`CodeIdeWindow.Diagnostics.cs`, botão "Corrigir erro com a Nova"); auditoria estática de handlers (nenhum ausente).
+- Pendente: revisão de arquitetura (duplicação, condições de corrida), roteamento de IA (seleção automática, cota, fallback), MCP, terminal livre (decisão de segurança), testes automatizados.
+- Verificação: nenhuma compilação/execução (CI da base bloqueado no avatar renderer).
+
+- Avatar 3D (`windows/avatar3d/src.js`): piscar irregular, visemas (aa/ih/ou/ee/oh) na fala, pose suavizada entre estados. Só `node --check` (sintaxe) e o build do CI; sem teste visual.

@@ -182,3 +182,10 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 ---
 
 *Mantenha este arquivo atualizado a cada alteração relevante. Em caso de conflito entre IAs, a decisão final é do usuário (Ayanokoji15) via revisão do PR.*
+
+## 11. Integração ChatGPT — v0.9.44 RC
+
+- Reúne as alterações dos três heads `98f9741`, `608cf15`, `e3fc4b7`. Mantidos retrato local, três modos de voz, traduções e versão 0.9.44.
+- Conflitos resolvidos: Vite 7.3.8 do Mistral, auditoria npm completa (incluindo devDependencies), empacotamento Vosk, SDK 10, atualização Actions, controles LanguageChoice/ThemeModeChoice, fallback de gravação e diagnóstico do Claude; preservadas animações VRM.
+- A opção `--omit=dev` do Claude não foi aplicada, pois diminuiria a cobertura da auditoria. A correção de dependência do Mistral torna isso desnecessário.
+- Testes da integração e experiência Windows/voz ainda não confirmados. Não publicar como release estável antes da validação.

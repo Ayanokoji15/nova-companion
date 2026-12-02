@@ -5,7 +5,7 @@ const host=window.chrome?.webview;
 const status=document.querySelector('#status');
 const send=(type,detail='')=>host?.postMessage({type,detail});
 let renderer,vrm=null,head=null,paused=false,state={mood:'idle',level:0,motion:true,quality:1,framing:0};
-let loadId=0,frame=0,last=0,elapsed=0;let bounds=null,mouth=0,materials=[],lastTint='';const gaze=new THREE.Object3D();
+let loadId=0,frame=0,last=0,elapsed=0;let blinkAt=-10,nextBlink=1.5,doubleBlink=false;const pose={x:0,y:0,happy:0};let bounds=null,mouth=0,materials=[],lastTint='';const gaze=new THREE.Object3D();
 const scene=new THREE.Scene();scene.add(gaze);
 scene.background=new THREE.Color('#202638');
 const camera=new THREE.PerspectiveCamera(33,1,.03,30);
@@ -65,14 +65,27 @@ function tick(now){
  const delta=Math.min(.06,clock.getDelta());elapsed+=delta;
  if(vrm){
  const motion=state.motion!==false;
- const speaking=state.mood==='speaking';
- const blink=motion?Math.max(0,1-Math.abs(elapsed%4.6-4.37)/.11):0;
- expression('blink',blink);
- expression('happy',state.mood==='happy'?.28:state.mood==='idle'?.08:0);
+ const speaking=state.mood==='speaking',listening=state.mood==='listening',thinking=state.mood==='thinking';
+ // piscar irregular (2–6 s), com piscada dupla ocasional
+ if(elapsed>=nextBlink){blinkAt=elapsed;nextBlink=elapsed+2.2+Math.random()*3.6;doubleBlink=Math.random()<.18;}
+ const pulse=t=>Math.max(0,1-Math.abs(t-.1)/.1),since=elapsed-blinkAt;
+ expression('blink',motion?Math.max(pulse(since),doubleBlink?pulse(since-.28):0):0);
+ // pose suavizada entre estados (sem saltos ao mudar de humor)
+ const ease=1-Math.exp(-delta*4);
+ pose.x+=((thinking?.035:0)-pose.x)*ease;pose.y+=((thinking?-.1:listening?.04:0)-pose.y)*ease;
+ pose.happy+=((state.mood==='happy'?.28:state.mood==='idle'?.08:listening?.12:0)-pose.happy)*ease;
+ expression('happy',pose.happy);
  expression('relaxed',0);
- const targetMouth=speaking?Math.min(.85,Math.max(0,state.level*5.5)):0;mouth=THREE.MathUtils.lerp(mouth,targetMouth,1-Math.exp(-delta*16));expression('aa',mouth);
- expression('oh',mouth*.12*(.5+.5*Math.sin(elapsed*8)));
- if(head){head.rotation.x=motion?(state.mood==='thinking'?.035:Math.sin(elapsed*.9)*.012):0;head.rotation.y=motion?Math.sin(elapsed*.55)*.035:0;head.rotation.z=motion?Math.sin(elapsed*.7)*.018:0;}
+ // boca: abertura segue o nível (ataque rápido, soltura lenta) e mistura visemas
+ const open=speaking?Math.min(.85,Math.max(0,state.level*5.5)):0;
+ mouth=THREE.MathUtils.lerp(mouth,open,1-Math.exp(-delta*(open>mouth?18:9)));
+ const sh=(f,p)=>.5+.5*Math.sin(elapsed*f+p);
+ expression('aa',mouth*(.7+.3*sh(7.3,0)));
+ expression('ih',mouth*.3*sh(5.1,1.7));
+ expression('ou',mouth*.3*sh(4.3,3.1));
+ expression('ee',mouth*.2*sh(6.2,2.2));
+ expression('oh',mouth*.22*sh(3.7,4.4));
+ if(head){head.rotation.x=motion?pose.x+Math.sin(elapsed*.9)*.012:0;head.rotation.y=motion?pose.y+Math.sin(elapsed*.55)*.035:0;head.rotation.z=motion?Math.sin(elapsed*.7)*.018:0;}
  const chest=vrm.humanoid.getNormalizedBoneNode('chest');if(chest)chest.rotation.x=motion?Math.sin(elapsed*1.55)*.009:0;
  gaze.position.copy(camera.position);if(motion){gaze.position.x+=Math.sin(elapsed*.31)*.035;gaze.position.y+=Math.sin(elapsed*.43)*.018;}
  const tintKey=state.material+':'+state.tint;if(tintKey!==lastTint){lastTint=tintKey;for(const m of materials)m.mat.color.copy(m.original);const m=materials[state.material];const colors=['','#e8a4c3','#c4b2ff','#87d9e1','#c69b80'];if(m&&colors[state.tint])m.mat.color.multiply(new THREE.Color(colors[state.tint]));}

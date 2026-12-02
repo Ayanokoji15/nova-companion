@@ -229,9 +229,27 @@ public partial class MainWindow {
         var drives=new List<string>();foreach(var d in IO.DriveInfo.GetDrives()){try{if(d.IsReady&&d.DriveType==IO.DriveType.Fixed)drives.Add(d.Name+$" livre: {d.AvailableFreeSpace/1073741824d:F1} GB");}catch{}}
         using var p=Process.GetCurrentProcess();return cpu+"\n"+memory+"\nNova RAM: "+(p.WorkingSet64/1048576)+" MB\n"+string.Join("\n",drives)+"\nGPU: não medida nesta versão.";
     }
-    private void JarvisExample(object sender,RoutedEventArgs e){if(jarvisJob==null&&sender is Button b&&b.Tag is string command)JarvisCommand.Text=command;}
+    private void JarvisExample(object sender,RoutedEventArgs e){
+        if(jarvisJob!=null){JarvisResult.Text="Já existe uma tarefa em andamento.";return;}
+        if(sender is Button b&&b.Tag is string command){JarvisCommand.Text=command;JarvisCommand.BringIntoView();JarvisCommand.Focus();JarvisResult.Text="Exemplo preparado. Revise e clique em Revisar e executar.";JarvisResult.BringIntoView();}
+    }
+    private void OpenJarvisWebsiteDialog(object sender,RoutedEventArgs e){
+        if(busy||listening||jarvisJob!=null){JarvisResult.Text="Finalize a operação atual.";return;}
+        var w=new Window{Owner=this,Title="NOVA • abrir site",Width=520,Height=240,MinHeight=220,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+        var p=new StackPanel{Margin=new Thickness(16)};
+        p.Children.Add(new TextBlock{Text="Nome ou endereço HTTPS do site",TextWrapping=TextWrapping.Wrap});
+        var input=new TextBox{MaxLength=1500,Margin=new Thickness(0,8,0,8)};p.Children.Add(input);
+        var open=new Button{Content="Revisar abertura",IsDefault=true};p.Children.Add(open);open.Click+=(_,_)=>w.DialogResult=true;
+        var cancel=new Button{Content="Cancelar",IsCancel=true,Margin=new Thickness(0,6,0,0)};p.Children.Add(cancel);
+        w.Content=p;w.Loaded+=(_,_)=>input.Focus();
+        if(w.ShowDialog()==true){
+            var url=WebIntentRules.Resolve(input.Text);
+            JarvisResult.Text=url==null?"Informe um nome conhecido ou um endereço HTTPS válido.":OpenWebsiteConfirmed(url);
+            JarvisResult.BringIntoView();
+        }
+    }
     private async void RunJarvisPanel(object sender,RoutedEventArgs e){
-        if(busy||listening||jarvisJob!=null)return;var command=JarvisCommand.Text.Trim();if(command.Length==0)return;
+        if(busy||listening||jarvisJob!=null){JarvisResult.Text="Finalize a operação atual.";return;}var command=JarvisCommand.Text.Trim();if(command.Length==0){JarvisResult.Text="Digite um comando ou selecione Exemplo de tarefa.";JarvisCommand.Focus();return;}
         busy=true;try{JarvisResult.Text=await RunJarvisCommand(command);}finally{busy=false;if(conversation&&!awaitingSpeech)resumeTimer.Start();}
     }
     private void ToggleJarvisStartup(object sender,RoutedEventArgs e){

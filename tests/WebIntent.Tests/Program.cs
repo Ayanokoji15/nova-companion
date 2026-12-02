@@ -35,6 +35,10 @@ Equal("clarification polite",WebIntentRules.Followup("O ChatGPT, por favor"),"ht
 Equal("search spoken",WebIntentRules.Search("Ah, Nova, consegue pesquisar na internet sobre War Thunder pra mim?"),"War Thunder");
 Equal("search google",WebIntentRules.Search("Nova, pesquise no Google War Thunder"),"War Thunder");
 Equal("search suffix",WebIntentRules.Search("Nova, pesquise War Thunder na internet."),"War Thunder");
+Equal("news today spoken",WebIntentRules.Search("Nova, me fale as notícias de hoje"),"notícias de hoje");
+Equal("news today short",WebIntentRules.Search("Notícias de hoje"),"notícias de hoje");
+Equal("news today negative",WebIntentRules.Search("Não me fale as notícias de hoje"),null);
+Equal("news topic preserved",WebIntentRules.Search("Quais são as últimas notícias de War Thunder?"),"notícias recentes War Thunder");
 Equal("news question",WebIntentRules.Search("Nova, quais são as últimas notícias de War Thunder?"),"notícias recentes War Thunder");
 Equal("search negative",WebIntentRules.Search("Nova, não quero que você pesquise War Thunder"),null);
 Equal("note content",WebIntentRules.Search("Nova, crie um bloco de notas escrito: pesquise isso"),null);
