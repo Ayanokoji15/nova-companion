@@ -10,10 +10,13 @@ Cada pacote gerado pela CI da branch central (`chatgpt-backend-v1`) inclui um `S
 | Artefato | Conteúdo | Checksum |
 |---|---|---|
 | `Nova-Update-Windows-x64-*` | EXE single-file + avatar-pack | `SHA256SUMS.txt` (todos os arquivos) |
-| `Nova-Installer-Windows-x64-*` | Instalador Inno Setup | `SHA256SUMS.txt` |
+| `Nova-Installer-Windows-x64-*` | Instalador Inno Setup padrão (núcleo + avatar) | `SHA256SUMS.txt` |
+| `Nova-Installer-Windows-x64-FULL` | Instalador único com seleção de componentes: núcleo (fixo), voz offline (opcional) e pacote Offline (opcional, quando gerado na mesma run) | `SHA256SUMS.txt` |
 | `Nova-Companion-Windows-COMPLETO` | EXE + voz (Piper/Vosk) + avatar | `SHA256SUMS.txt` (todos os arquivos) |
 | `Nova-Companion-Windows-COMPLETO-REA` | Pacote completo + REA 7.0.0 | `SHA256SUMS.txt` do ZIP |
 | `Nova-Companion-Android` | APK debug | `SHA256SUMS.txt` |
+
+O instalador FULL (instalador único) instala os mesmos arquivos do pacote COMPLETO e permite desmarcar componentes na tela "Seleção de componentes" do Inno Setup; a pasta `voice-pack` e/ou `offline` só é criada em `{app}` se o componente correspondente ficar marcado. Preferir o instalador FULL no lugar de baixar pacotes separados.
 
 **Regra:** só distribua arquivos cujo checksum confira com o `SHA256SUMS.txt` da mesma build (o texto do `VERSAO.txt` dentro do pacote indica commit, branch e número da run).
 
