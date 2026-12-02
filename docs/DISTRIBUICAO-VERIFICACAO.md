@@ -77,3 +77,43 @@ com `windows-latest`; nunca comitar o `.pfx`. O instalador Inno Setup aceita `Si
 5. [ ] Testes de regras (179/179) e smoke do REA/MCP aprovados na mesma run.
 6. [ ] `VERSAO.txt` apontando para o commit exato que está sendo distribuído.
 7. [ ] Registrar data, hashes e links na seção 10 do `AI_COLLABORATION.md`.
+
+## 7. Dependências distribuídas e licenças (auditoria T-011, Mistral — 02/12/2026)
+
+Inventário do que é efetivamente **distribuído** ao usuário final, com licença e mecanismo de verificação.
+
+### 7.1 NuGet (Windows, `windows/NovaCompanion.csproj`)
+
+| Pacote | Versão | Licença | Uso | Verificação |
+|---|---|---|---|---|
+| PdfPig | 0.1.16 (estável mais recente) | Apache-2.0 | Extração de texto de PDF em anexos (`ChatAttachments`) | Página NuGet conferida 02/12/2026 |
+| AvalonEdit | 6.3.1.120 (estável mais recente) | MIT | Editor do Nova Code | Página NuGet conferida 02/12/2026 |
+| System.IdentityModel.Tokens.Jwt | 8.25.0 (estável mais recente; era 8.23.0) | MIT | Validação de JWT em conexões de conta (`AccountConnections`) | Página NuGet conferida 02/12/2026; sem avisos conhecidos na série 8.x |
+| System.Speech | 10.0.0 | MIT | Reconhecimento/síntese de voz local (`MainWindow`, `VoiceEngine`) | Sem avisos conhecidos; reconferir versão na próxima auditoria |
+| NAudio | 2.2.1 | MIT | Captura/reprodução de áudio (`VoiceEngine`, `VoiceInterrupt`, `LocalWake`, `AudioDevices`) | Sem avisos conhecidos; reconferir versão na próxima auditoria |
+| Vosk | 0.3.38 (estável mais recente) | Apache-2.0 | Reconhecimento offline (`LocalWake`, `VoiceInterrupt`, `VoiceSessionUi`); DLLs nativas `libvosk` + MinGW empacotadas e verificadas pela CI | Página NuGet conferida 02/12/2026 |
+| Microsoft.Web.WebView2 | 1.0.4370.26 (estável mais recente; era 1.0.2903.40, ~2 anos defasada) | Proprietária Microsoft (gratuita) | Avatar 3D e prévia HTML (`Avatar3D`, `CodeIdeWindow.Demo`) | Página NuGet conferida 02/12/2026; o navegador em si vem do runtime Evergreen, atualizado pelo Windows Update |
+
+`dotnet restore -p:NuGetAudit=true -p:NuGetAuditMode=all` com `NU1900/1903/1904/1905` como erro roda na CI a cada build — avisos de vulnerabilidade (baixa a crítica) quebram a build.
+
+### 7.2 Componentes nativos distribuídos
+
+| Componente | Origem fixa | Licença | Nota |
+|---|---|---|---|
+| Avatar VRM "Nova" (VTubeMe) | `https://vtubeme.com/media/free/nova/model.vrm` | CC BY 4.0 | `AVATAR-LICENSE.txt` viaja em todos os pacotes (`avatar-pack/LICENSE.txt`); checksum validado pela CI |
+| Piper (TTS) | release `2023.11.14-2` do GitHub rhasspy/piper | MIT | Avisos no voice-pack |
+| Vozes Piper | `rhasspy/piper-voices` v1.0.0 (pt_BR/faber/medium) | MIT | Avisos no voice-pack |
+| Modelo Vosk pt-BR | `vosk-model-small-pt-0.3` (alphacephei.com) | Apache-2.0 | Avisos no voice-pack |
+| REA + Node.js | `rea-agents@7.0.0` pinado; node.exe do runner | MIT /Node.js | `UPSTREAM.txt` no pacote REA |
+| Ollama | baixado no runtime de `https://ollama.com/download/windows` | MIT | Instalado por escolha do usuário (componente Offline) |
+| Modelos Qwen (opcional) | pull via Ollama, por escolha do usuário | Apache-2.0 / Tongyi Qianwen (conforme modelo) | Não empacotado; licença exibida pelo Ollama no ato do pull |
+
+### 7.3 Web (avatar3d) e Android
+
+- `three` 0.169.0 / `@pixiv/three-vrm` 3.2.0 / `vite` 7.3.8 — MIT; `npm audit --audit-level=high` bloqueia a CI; licenças coletadas por `collect-licenses.js` em `avatar3d/dist/licenses`. three/three-vrm seguem no domínio do ChatGPT (avatar); bump proposital não feito nesta auditoria.
+- **Android: zero dependências de terceiros** — só SDK Android 35 + Kotlin stdlib; permissões mínimas (`INTERNET`, `RECORD_AUDIO`), `allowBackup=false`.
+
+### 7.4 Pendências desta auditoria
+
+- Reconfirmar NAudio/System.Speech contra o NuGet na próxima rodada (páginas instáveis no momento da consulta).
+- Assinatura digital (seção 5) e varredura física Defender/VirusTotal (seções 3-4) continuam dependendo do usuário.
