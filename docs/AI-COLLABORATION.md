@@ -31,3 +31,12 @@ Equipe: ChatGPT (geral/UI/voz/avatar), Mistral (segurança, auditoria, falhas de
 ### Alterações do Claude (esta branch)
 - `CodeIdeWindow.Diagnostics.cs` (novo) + 4 linhas em `RunCommand` (`CodeIdeWindow.xaml.cs`) + botão "Corrigir erro com a Nova" (`CodeIdeWindow.xaml`): após comando com código de saída > 0, o fim da saída (6 mil caracteres, caminho do projeto substituído por `<projeto>`) vai para o campo do agente. Nada é enviado automaticamente; "Trabalhar no projeto" mantém a revisão de contexto.
 - Testes: verificação estática de que todo `Click`/evento dos XAML tem handler (CodeIdeWindow 42, MainWindow 129, VoiceStage 9: nenhum ausente). **Não compilado nem executado** (sem dotnet aqui; CI bloqueado como descrito).
+
+### Caça a bugs (Claude, revisão estática — nada executado)
+Verificado sem achados: eventos XAML sem handler (nenhum), `.Result/.Wait` (só em objetos Vosk), `HttpClient` (todos estáticos, sem redirecionamento), captura/saída de áudio (`using`/`Dispose`), contenção de caminhos (`Within`, `Resolve`, `SafeJarvisPath`).
+Achados:
+1. **Nova Code bloqueia nomes legítimos** (`CodeWorkspace.cs`, `CodeFileAllowed`): a regex de nomes sem âncora rejeita `TokenService.cs`, `Tokenizer.cs`, `PasswordBox.xaml`, `SecretsManager.cs`; e `Resolve` rejeita qualquer parte do caminho que comece com `.` (`.github/`, `.gitignore`, `.eslintrc`). É conservador por desenho, mas atrapalha projetos reais. Proposta (decisão do Mistral/usuário): manter o filtro de nome só para extensões de dados/config (`.json .yaml .yml .toml .txt .env*`) e confiar em `LooksSensitive` (conteúdo) + consentimento antes de enviar código-fonte; liberar `.gitignore` e `.github/`.
+2. **Gravação de preferências não atômica** (`File.WriteAllText` direto, ~9 pontos: `SavePreferences`, `SaveAudioDevice`, `SaveVoiceOptions`, `SaveHistoryChoice`, `SaveUiLanguage`, `SaveName`, Avatar, Experience, `UiTheme`): queda de energia no meio do arquivo corrompe a preferência. Proposta: helper `AtomicFile.WriteAllText` (temp + `File.Replace`).
+3. `Persist` (Nova Code) cria `.nova-*.tmp` na pasta do projeto; se o app cair entre criar e substituir, o arquivo sobra no projeto do usuário.
+4. Timers permanentes (menor): `voiceStageTimer` (80 ms) e `stepTimer` (300 ms) rodam o tempo todo com trabalho trivial; poderiam parar quando a tela está oculta.
+5. Já corrigido pelo ChatGPT: tela de voz aparecia durante o carregamento do ditado (`localLoading` sem `!localDictation`).
