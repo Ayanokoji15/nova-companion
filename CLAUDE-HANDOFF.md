@@ -99,3 +99,9 @@ Projeto exemplo criado em pasta nova escolhida pelo usuário (template local, n�
 
 ## v0.9.43 — reforço de segurança
 Proteção de gravações DPAPI e leituras limitadas, OAuth mais estrito, anexos com limites prévios, transporte HTTP sem redirecionamento/cookies, ambiente reduzido de processos, auditoria NuGet e npm bloqueando advisories altos/críticos. Testes de regras e política SECURITY.md. Não é sandbox, não é pentest e não atualiza dependências cegamente; CI deve identificar advisories para revisão. Mantém formato de armazenamento existente.
+
+## Sessão `claude-development` (base `chatgpt-backend-v1`, v0.9.43)
+- Detalhes, problema do CI e decisões em `docs/AI-COLLABORATION.md` (seção "Registro do Claude").
+- Feito: diagnóstico de erro no Nova Code (`CodeIdeWindow.Diagnostics.cs`, botão "Corrigir erro com a Nova"); auditoria estática de handlers (nenhum ausente).
+- Pendente: revisão de arquitetura (duplicação, condições de corrida), roteamento de IA (seleção automática, cota, fallback), MCP, terminal livre (decisão de segurança), testes automatizados.
+- Verificação: nenhuma compilação/execução (CI da base bloqueado no avatar renderer).
