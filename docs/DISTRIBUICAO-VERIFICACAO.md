@@ -16,7 +16,7 @@ Cada pacote gerado pela CI da branch central (`chatgpt-backend-v1`) inclui um `S
 | `Nova-Companion-Windows-COMPLETO-REA` | Pacote completo + REA 7.0.0 | `SHA256SUMS.txt` do ZIP |
 | `Nova-Companion-Android` | APK debug | `SHA256SUMS.txt` |
 
-O instalador FULL (instalador único) instala os mesmos arquivos do pacote COMPLETO e permite desmarcar componentes na tela "Seleção de componentes" do Inno Setup; a pasta `voice-pack` e/ou `offline` só é criada em `{app}` se o componente correspondente ficar marcado. Preferir o instalador FULL no lugar de baixar pacotes separados.
+O instalador FULL (instalador único) instala os mesmos arquivos do pacote COMPLETO e permite desmarcar componentes na tela "Seleção de componentes" do Inno Setup; a pasta `voice-pack` e/ou `offline` só é criada em `{app}` se o componente correspondente ficar marcado.  Preferir o instalador FULL no lugar de baixar pacotes separados. **O REA não vai dentro do instalador FULL:** o pacote REA inclui runtime Node + dependências npm (centenas de MB adicionais) e é distribuído separadamente (`Nova-Companion-Windows-COMPLETO-REA`); embutir o Node no instalador elevaria o instalador a ~1 GB. Decisão registrada na revisão do PR #6 (02/12/2026).
 
 **Regra:** só distribua arquivos cujo checksum confira com o `SHA256SUMS.txt` da mesma build (o texto do `VERSAO.txt` dentro do pacote indica commit, branch e número da run).
 
