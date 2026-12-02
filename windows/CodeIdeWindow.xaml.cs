@@ -43,17 +43,30 @@ public partial class CodeIdeWindow:UserControl {
     }
     private readonly List<OpenFile> open=new();
     private OpenFile? Current=>open.FirstOrDefault(f=>ReferenceEquals(f.Tab,Editors.SelectedItem));
+    private void CycleTabs(bool back){
+        if(open.Count<2)return;
+        int index=open.FindIndex(f=>ReferenceEquals(f.Tab,Editors.SelectedItem));
+        int next=((index<0?0:index)+(back?-1:1)+open.Count)%open.Count;
+        Editors.SelectedItem=open[next].Tab;IdeStatus.Text="Aba: "+open[next].Relative;
+    }
     public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,Func<int> selected,Action<int> choose,Action chat,Action settings,Action stop,Func<bool> isAssistantBusy,Action claudeSettings){
         scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;readModel=selected;showChat=chat;showSettings=settings;emergency=stop;assistantBusy=isAssistantBusy;configureClaude=claudeSettings;
         InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=readModel();modelReady=true;AiLabel.Text="IA independente do chat • revisão antes de salvar";
         PreviewKeyDown+=(_,e)=>{
-            if(Keyboard.Modifiers==ModifierKeys.Control){
+            var mods=Keyboard.Modifiers;
+            if(mods==ModifierKeys.Control){
                 if(e.Key==Key.S){e.Handled=true;SaveFile(this,new RoutedEventArgs());}
                 else if(e.Key==Key.O){e.Handled=true;OpenProject(this,new RoutedEventArgs());}
                 else if(e.Key==Key.W){e.Handled=true;CloseFile(this,new RoutedEventArgs());}
+                else if(e.Key==Key.Tab){e.Handled=true;CycleTabs(false);}
                 else if(e.Key==Key.Space&&Current?.Editor.IsKeyboardFocusWithin==true){e.Handled=true;OpenLocalCompletion(this,new RoutedEventArgs());}
                 else if(e.Key==Key.Enter&&AgentInput.IsKeyboardFocusWithin){e.Handled=true;AskProjectAgent(this,new RoutedEventArgs());}
-            }else if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.F){e.Handled=true;FileFilter.Focus();}
+            }else if(mods==(ModifierKeys.Control|ModifierKeys.Shift)&&(e.Key==Key.Tab||e.Key==Key.S||e.Key==Key.F)){
+                e.Handled=true;
+                if(e.Key==Key.Tab)CycleTabs(true);
+                else if(e.Key==Key.S)SaveAllFiles(this,new RoutedEventArgs());
+                else FileFilter.Focus();
+            }
         };
     }
     private void SelectIdeModel(object sender,SelectionChangedEventArgs e){if(!modelReady||ModelPicker.SelectedIndex<0||agentWorking)return;chooseModel(ModelPicker.SelectedIndex);SyncModel();}
