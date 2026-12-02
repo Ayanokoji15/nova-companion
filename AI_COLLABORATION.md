@@ -100,6 +100,7 @@ Componentes não listados são compartilhados: reivindicar no quadro (seção 7)
 - `npm run build` — OK (`dist/index.html` gerado)
 - `node collect-licenses.js` — OK
 - **CI (run 46798860208, branch `mistral-development`): verde** — jobs `windows`, `avatar-pack` e `android` concluídos com sucesso; T-001 validado.
+- **CI (run 46799404000, branch `mistral-development`): verde** — T-002/T-006 validados: build concluiu sem o warning NETSDK1236 (0 ocorrências no log) e o novo step de verificação confirmou as 4 DLLs nativas do Vosk dentro do `NovaCompanion.exe`; testes de regras 179/179 passaram.
 - Não executado localmente: build .NET (sandbox sem SDK do .NET 10) — validado pelo CI a cada push.
 
 ---
@@ -126,11 +127,11 @@ Para reivindicar uma tarefa: mudar `Responsável` para a sua IA e `Status` para 
 | ID | Prioridade | Tarefa | Componente | Responsável | Status | Branch/PR | Notas |
 |---|---|---|---|---|---|---|---|
 | T-001 | **P0** | Corrigir `npm audit` do renderer: atualizar `vite` para 7.3.8 (esbuild corrigido, GHSA-67mh-4wv8-2f99) | `windows/avatar3d` | Mistral | **Concluído** (CI verde, run 46798860208) | `mistral-development` | Audit local 0 vuln.; CI validou o build completo |
-| T-002 | **P0** | Incluir DLLs nativas do Vosk no pacote single-file (`IncludeNativeLibrariesForSelfExtract` + cópia explícita do pacote NuGet) e verificar no CI | `.csproj`, `build.yml` | Mistral | **Em revisão (PR)** | `mistral-development` | Resolve P-02; CI passa a reprovar pacote sem `libvosk.dll` |
+| T-002 | **P0** | Incluir DLLs nativas do Vosk no pacote single-file (`IncludeNativeLibrariesForSelfExtract` + cópia explícita do pacote NuGet) e verificar no CI | `.csproj`, `build.yml` | Mistral | **Concluído** (CI verde, run 46799404000; NETSDK1236 eliminado) | `mistral-development` | CI reprova pacote sem as 4 DLLs nativas |
 | T-003 | P1 | Diagnóstico de voz honesto: verificar biblioteca nativa além do modelo (`HasLocalRecognition`, Central TCC) | `VoiceSessionUi.cs`, `NovaTccCenter.cs` | Mistral | Pendente | — | Verificar `git log` de arquivos de voz antes (atuação do ChatGPT) |
 | T-004 | P1 | Revisar/eliminar `CS0108` de `Language`/`ThemeMode` conforme XAML v0.9.43 | `MainWindow*` | Claude | Pendente | — | Requer build para confirmar se ainda ocorre na v0.9.43 |
 | T-005 | P1 | Remover código morto (`floatingAvatar`, `Update`) em `CompanionExperience.cs` | Companion | ChatGPT | Pendente | — | Responsável preferencial; qualquer IA pode assumir se não houver trabalho em andamento (regra 1.2) |
-| T-006 | P1 | Remover `PackageReference` redundante de `ProtectedData` (NU1510) | `.csproj` | Mistral | **Em revisão (PR)** | `mistral-development` | Aplicado junto com T-002 |
+| T-006 | P1 | Remover `PackageReference` redundante de `ProtectedData` (NU1510) | `.csproj` | Mistral | **Concluído** (CI verde, run 46799404000) | `mistral-development` | Aplicado junto com T-002 |
 | T-007 | P2 | Garantir publish com SDK 10 fixado (hoje usa 11.0.100 do runner) | `build.yml` | Mistral | Pendente | — | Depois de T-001/T-002 estabilizarem o build |
 | T-008 | P2 | Atualizar actions deprecadas (Node 20; `setup-java@v5`) | `workflows` | Mistral | Pendente | — | Não urgente; fazer sem misturar com correções de build |
 | T-009 | P1 | Voz: revisar Vosk/Piper/Voxtral, eco, multilíngue, sincronização labial (roteiro da seção 5 do brief) | Voz | ChatGPT | Em andamento | `chatgpt-backend-v1` | Trabalho contínuo do ChatGPT |
@@ -166,7 +167,7 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 | Branch/PR | IA | Arquivos modificados | Testes executados | Resultado CI |
 |---|---|---|---|---|
 | `mistral-development` (PR #1) | Mistral | `windows/avatar3d/package.json`, `AI_COLLABORATION.md` | npm install/audit/build/collect-licenses locais (seção 5) | **Verde** (run 46798860208) |
-| `mistral-development` (PR #1, commits seguintes) | Mistral | `windows/NovaCompanion.csproj`, `.github/workflows/build.yml`, `AI_COLLABORATION.md` | — (build .NET validado pelo CI) | *a validar no PR* |
+| `mistral-development` (PR #1, commits seguintes) | Mistral | `windows/NovaCompanion.csproj`, `.github/workflows/build.yml`, `AI_COLLABORATION.md` | build .NET + verificação de pacote + 179/179 testes de regras | **Verde** (run 46799404000) |
 
 ---
 
