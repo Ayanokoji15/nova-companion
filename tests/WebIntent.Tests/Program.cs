@@ -220,6 +220,13 @@ try{
     Equal("Atomic preference replacement",System.IO.File.ReadAllText(pref),"segundo");
     Equal("Atomic preference no orphan",System.IO.Directory.GetFiles(prefDir).Length.ToString(),"1");
 }finally{System.IO.Directory.Delete(prefDir,true);}
+Equal("Balance nested delimiters",NovaModuleRules.BalanceHint("class C { void F() { int[] a = {1}; } }"),"");
+Equal("Balance mismatched order",NovaModuleRules.BalanceHint(")(").Contains("ordem").ToString(),"True");
+Equal("Balance crossed delimiters",NovaModuleRules.BalanceHint("{[}]").Contains("ordem").ToString(),"True");
+Equal("Balance missing delimiter",NovaModuleRules.BalanceHint("if (x) {").Contains("chaves +1").ToString(),"True");
+Equal("Balance comments ignored",NovaModuleRules.BalanceHint("/* { */ // )"),"");
+Equal("Balance quoted content",NovaModuleRules.BalanceHint("var s = \"{[(\";"),"");
+Equal("Balance oversized skipped",NovaModuleRules.BalanceHint(new string('{',128001)),"");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 
