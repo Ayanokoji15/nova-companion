@@ -160,7 +160,7 @@ public partial class CodeIdeWindow:UserControl {
             if(new IO.FileInfo(path).Length>128000)throw new InvalidOperationException("Arquivo alterado externamente.");
             var current=IO.File.ReadAllBytes(path);if(!current.SequenceEqual(f.Original))throw new InvalidOperationException("Arquivo alterado externamente. Reabra antes de salvar.");
             var temp=IO.Path.Combine(IO.Path.GetDirectoryName(path)!,".nova-"+Guid.NewGuid().ToString("N")+".tmp");
-            try{using(var stream=new IO.FileStream(temp,IO.FileMode.CreateNew,IO.FileAccess.Write,IO.FileShare.None)){stream.Write(data);stream.Flush(true);}Resolve(f.Relative);if(new IO.FileInfo(path).Length>128000||!IO.File.ReadAllBytes(path).SequenceEqual(f.Original))throw new InvalidOperationException("Conflito externo.");IO.File.Replace(temp,path,null);}finally{if(IO.File.Exists(temp))IO.File.Delete(temp);}
+            try{using(var stream=new IO.FileStream(temp,IO.FileMode.CreateNew,IO.FileAccess.Write,IO.FileShare.None)){stream.Write(data);stream.Flush(true);}Resolve(f.Relative);if(new IO.FileInfo(path).Length>128000||!IO.File.ReadAllBytes(path).SequenceEqual(f.Original))throw new InvalidOperationException("Conflito externo.");try{IO.File.Replace(temp,path,null);}catch(Exception ex)when(ex is PlatformNotSupportedException or IO.IOException){IO.File.Move(temp,path,true);}}finally{if(IO.File.Exists(temp))IO.File.Delete(temp);}
             f.Undo=current;
         }
         lastStagedBatch=null;f.New=false;f.Original=data;f.SavedText=Decode(data);if(restore)f.Editor.Text=f.SavedText;UpdateTab(f);
