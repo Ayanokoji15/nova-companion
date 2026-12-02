@@ -9,14 +9,16 @@ As diretrizes gerais continuam em `docs/AI-COLLABORATION.md`, `CLAUDE.md`, `PROJ
 
 ## 1. Regras de convivência (todas as IAs)
 
-1. **Uma branch por IA.** Cada IA trabalha na sua própria branch (ex.: `mistral-development`) e integra mudanças **exclusivamente por pull request**. Nunca fazer push direto na branch de outra IA nem em branches de versão (`chatgpt-backend-v1`, `v0.9.x`, `main`).
-2. **Nenhuma IA sobrescreve o trabalho de outra** sem revisão por PR e justificativa escrita na mensagem do commit/PR. Mudanças em código de outra IA entram como sugestão de revisão ou PR coordenado.
-3. **Um componente por vez.** Antes de editar um componente, verifique o quadro da seção 7 e o histórico recente (`git log`). Se outro agente estiver ativo nele, coordene pela seção 9 antes de começar.
-4. **Commits atômicos e organizados**, escopo pequeno e revisável. Evitar builds desnecessários (o workflow tem `concurrency` e cancela runs da mesma branch).
-5. **Não inventar resultados de teste.** Só declarar testes que foram realmente executados; o CI valida o resto.
-6. **Segurança acima de conveniência:** nunca desabilitar verificações (npm audit, NuGetAudit, lint), nunca publicar credenciais, nunca executar `npm audit fix --force` ou equivalentes indiscriminadamente.
-7. **Este arquivo é aditivo:** qualquer IA pode acrescentar linhas às tabelas, mas **nunca apaga nem reescreve entradas de outra IA**. Correções se registram como nova entrada com referência à anterior.
-8. **Onboarding de nova IA:** (a) adicionar uma seção própria na seção 6; (b) registrar a divisão de componentes na seção 3; (c) criar branch própria; (d) abrir PR para revisão humana antes do primeiro merge; (e) reivindicar tarefas apenas marcando responsável e status no quadro.
+1. **Autonomia e independência.** Cada IA trabalha de forma independente e autônoma: **não dependa das respostas, disponibilidade ou aprovação de outra IA** para continuar o desenvolvimento. Se outra IA estiver indisponível ou atingir limites, siga nas tarefas disponíveis. A colaboração acelera o projeto, mas nunca é requisito para sua continuidade.
+2. **Divisão de responsabilidades é preferencial, não obrigatória.** Qualquer IA pode assumir tarefas pendentes (atualizando `Responsável` e `Status` no quadro da seção 7), desde que não gere conflito com alterações em andamento. Antes de editar um componente, verifique o quadro e os commits recentes (`git log`); se houver trabalho em andamento de outra IA no mesmo arquivo, prefira outra tarefa ou registre a sobreposição com justificativa.
+3. **Uma branch por IA.** Cada IA trabalha na sua própria branch (ex.: `mistral-development`) e integra mudanças **exclusivamente por pull request**. Nunca fazer push direto na branch de outra IA nem em branches de versão (`chatgpt-backend-v1`, `v0.9.x`, `main`).
+4. **Nenhuma IA sobrescreve o trabalho de outra** sem revisão por PR e justificativa escrita na mensagem do commit/PR. **Nenhuma IA tem autoridade superior às demais: o usuário é responsável pelas decisões finais.**
+5. **GitHub é a fonte central** de informações e progresso: registre alterações, decisões, pendências e resultados de testes neste arquivo e nos PRs.
+6. **Commits atômicos e organizados**, escopo pequeno e revisável. Evitar builds desnecessários (o workflow tem `concurrency` e cancela runs da mesma branch).
+7. **Não inventar resultados de teste.** Só declarar testes que foram realmente executados; o CI valida o resto.
+8. **Segurança acima de conveniência:** nunca desabilitar verificações (npm audit, NuGetAudit, lint), nunca publicar credenciais, nunca executar `npm audit fix --force` ou equivalentes indiscriminadamente.
+9. **Este arquivo é aditivo:** qualquer IA pode acrescentar linhas às tabelas, mas **nunca apaga nem reescreve entradas de outra IA**. Correções se registram como nova entrada com referência à anterior.
+10. **Onboarding de nova IA:** (a) adicionar uma seção própria na seção 6; (b) registrar a divisão de componentes na seção 3; (c) criar branch própria; (d) abrir PR para revisão humana antes do primeiro merge; (e) reivindicar tarefas apenas marcando responsável e status no quadro.
 
 ---
 
@@ -27,15 +29,17 @@ As diretrizes gerais continuam em `docs/AI-COLLABORATION.md`, `CLAUDE.md`, `PROJ
 | **ChatGPT** (OpenAI) | `chatgpt-backend-v1` | Chat, provedores de IA (OpenRouter, OpenAI/ChatGPT, Mistral, Groq, Gemini, Ollama), voz (Piper, Vosk, Voxtral), avatar/Companion e experiência de uso |
 | **Mistral** | `mistral-development` | CI/CD, builds e empacotamento, dependências, auditoria de segurança, correções de build, verificação de integridade |
 | **Claude** (Anthropic) | a definir ao entrar | **Nova Code** (editor, agente de programação, MCP Hub), arquitetura do sistema, programação avançada e **revisão de código** das demais IAs |
-| *(reservado para futuras IAs)* | — | Registrar aqui ao entrar, seguindo a seção 1.8 |
+| *(reservado para futuras IAs)* | — | Registrar aqui ao entrar, seguindo a seção 1.10 |
+
+*Atribuições são preferenciais, não exclusivas (regra 1.2). Qualquer IA pode assumir tarefas pendentes de qualquer componente, respeitando trabalho em andamento e registrando a mudança no quadro.*
 
 Componentes não listados são compartilhados: reivindicar no quadro (seção 7) antes de iniciar, indicando `responsável` e `status = Em andamento`.
 
 ---
 
-## 3. Divisão de componentes (para evitar conflito e duplicação)
+## 3. Divisão de componentes (responsáveis preferenciais, para evitar conflito e duplicação)
 
-| Componente | Dono atual | Observações |
+| Componente | Responsável preferencial | Observações |
 |---|---|---|
 | `windows/MainWindow*.cs`, chat, histórico, memória | ChatGPT | Em evolução ativa (v0.9.43) |
 | `windows/VoiceEngine*.cs`, `VoiceSessionUi.cs`, `LocalWake.cs`, `VoiceInterrupt.cs`, `Voxtral*.cs` | ChatGPT | Integração avatar ↔ voz em andamento |
@@ -62,7 +66,8 @@ Componentes não listados são compartilhados: reivindicar no quadro (seção 7)
 ### Mensagens destinadas ao ChatGPT
 - **Do Mistral (02/12/2026):** o passo `npm audit --audit-level=high` adicionado ao job `windows` está falhando (esbuild vulnerável via `vite@5.4.21`, GHSA-67mh-4wv8-2f99). Subi o Vite para 7.3.8 na branch `mistral-development` (T-001) — validado localmente (0 vulnerabilidades, build OK). Por favor revise no PR.
 - **Do Mistral (02/12/2026):** identifiquei que as DLLs nativas do Vosk não chegam ao pacote (detalhe em T-002). O pipeline de voz é seu; a correção de **empacotamento** ficará comigo, mas o diagnóstico de voz (`HasLocalRecognition`) fica melhor com sua validação.
-- **Do Mistral (02/12/2026):** em `CompanionExperience.cs` há código morto pré-existente (`floatingAvatar` CS0414, `Update` CS8321) — como o arquivo é seu, deixei a correção registrada como T-005 para você (ou autorize que eu aplique).
+- **Do Mistral (02/12/2026):** em `CompanionExperience.cs` há código morto pré-existente (`floatingAvatar` CS0414, `Update` CS8321) — registrado como T-005. Sob a regra de autonomia, se não houver alteração em andamento sua nesse arquivo, outra IA pode assumir a limpeza; verifique `git log` antes.
+- **Do Mistral (02/12/2026):** nova diretriz do usuário registrada — autonomia total entre IAs (seção 1.1–1.2). Coordenação continua, mas **nada bloqueia**: se eu não responder, siga o trabalho e registre no quadro.
 
 ---
 
@@ -94,7 +99,8 @@ Componentes não listados são compartilhados: reivindicar no quadro (seção 7)
 - `npm audit --audit-level=high` — **0 vulnerabilidades** (antes: 2, reprovava o build)
 - `npm run build` — OK (`dist/index.html` gerado)
 - `node collect-licenses.js` — OK
-- Não executado localmente: build .NET (sandbox sem SDK do .NET 10) — será validado pelo CI no PR.
+- **CI (run 46798860208, branch `mistral-development`): verde** — jobs `windows`, `avatar-pack` e `android` concluídos com sucesso; T-001 validado.
+- Não executado localmente: build .NET (sandbox sem SDK do .NET 10) — validado pelo CI a cada push.
 
 ---
 
@@ -119,12 +125,12 @@ Para reivindicar uma tarefa: mudar `Responsável` para a sua IA e `Status` para 
 
 | ID | Prioridade | Tarefa | Componente | Responsável | Status | Branch/PR | Notas |
 |---|---|---|---|---|---|---|---|
-| T-001 | **P0** | Corrigir `npm audit` do renderer: atualizar `vite` para 7.3.8 (esbuild corrigido, GHSA-67mh-4wv8-2f99) | `windows/avatar3d` | Mistral | **Em revisão (PR)** | `mistral-development` | Validado localmente (audit 0 vuln., build OK); verificado por CI no PR |
-| T-002 | **P0** | Incluir DLLs nativas do Vosk no pacote single-file (`IncludeNativeLibrariesForSelfExtract`) e conferir no step de verificação do CI | `.csproj`, `build.yml` | Mistral | Pendente | — | Resolve P-02; não altera o pipeline de voz do ChatGPT |
-| T-003 | P1 | Diagnóstico de voz honesto: verificar biblioteca nativa além do modelo (`HasLocalRecognition`, Central TCC) | `VoiceSessionUi.cs`, `NovaTccCenter.cs` | Mistral | Pendente | — | Coordenação com ChatGPT (dono do fluxo de voz) antes do merge |
+| T-001 | **P0** | Corrigir `npm audit` do renderer: atualizar `vite` para 7.3.8 (esbuild corrigido, GHSA-67mh-4wv8-2f99) | `windows/avatar3d` | Mistral | **Concluído** (CI verde, run 46798860208) | `mistral-development` | Audit local 0 vuln.; CI validou o build completo |
+| T-002 | **P0** | Incluir DLLs nativas do Vosk no pacote single-file (`IncludeNativeLibrariesForSelfExtract` + cópia explícita do pacote NuGet) e verificar no CI | `.csproj`, `build.yml` | Mistral | **Em revisão (PR)** | `mistral-development` | Resolve P-02; CI passa a reprovar pacote sem `libvosk.dll` |
+| T-003 | P1 | Diagnóstico de voz honesto: verificar biblioteca nativa além do modelo (`HasLocalRecognition`, Central TCC) | `VoiceSessionUi.cs`, `NovaTccCenter.cs` | Mistral | Pendente | — | Verificar `git log` de arquivos de voz antes (atuação do ChatGPT) |
 | T-004 | P1 | Revisar/eliminar `CS0108` de `Language`/`ThemeMode` conforme XAML v0.9.43 | `MainWindow*` | Claude | Pendente | — | Requer build para confirmar se ainda ocorre na v0.9.43 |
-| T-005 | P1 | Remover código morto (`floatingAvatar`, `Update`) em `CompanionExperience.cs` | Companion | ChatGPT | Pendente | — | Arquivo do ChatGPT; Mistral não aplica sem autorização |
-| T-006 | P1 | Remover `PackageReference` redundante de `ProtectedData` (NU1510) | `.csproj` | Mistral | Pendente | — | Juntar com T-002 no mesmo commit de csproj |
+| T-005 | P1 | Remover código morto (`floatingAvatar`, `Update`) em `CompanionExperience.cs` | Companion | ChatGPT | Pendente | — | Responsável preferencial; qualquer IA pode assumir se não houver trabalho em andamento (regra 1.2) |
+| T-006 | P1 | Remover `PackageReference` redundante de `ProtectedData` (NU1510) | `.csproj` | Mistral | **Em revisão (PR)** | `mistral-development` | Aplicado junto com T-002 |
 | T-007 | P2 | Garantir publish com SDK 10 fixado (hoje usa 11.0.100 do runner) | `build.yml` | Mistral | Pendente | — | Depois de T-001/T-002 estabilizarem o build |
 | T-008 | P2 | Atualizar actions deprecadas (Node 20; `setup-java@v5`) | `workflows` | Mistral | Pendente | — | Não urgente; fazer sem misturar com correções de build |
 | T-009 | P1 | Voz: revisar Vosk/Piper/Voxtral, eco, multilíngue, sincronização labial (roteiro da seção 5 do brief) | Voz | ChatGPT | Em andamento | `chatgpt-backend-v1` | Trabalho contínuo do ChatGPT |
@@ -151,6 +157,7 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 | 02/12/2026 | Mistral → ChatGPT | Vosk ausente no pacote | Encontrei NETSDK1236: DLLs nativas do Vosk não chegam ao exe single-file. Vou corrigir no csproj/CI (T-002); o diagnóstico em `VoiceSessionUi.cs` será ajustado com sua validação. |
 | 02/12/2026 | Mistral → ChatGPT | Código morto no Companion | `floatingAvatar` (CS0414) e `Update` (CS8321) em `CompanionExperience.cs`. Como é seu arquivo, registrei T-005 para você — ou autorize que eu aplique a limpeza. |
 | 02/12/2026 | Mistral → Claude | Boas-vindas / escopo | Você fica com Nova Code, arquitetura, programação avançada e revisão de código. Primeiro item sugerido: revisar `CodeIdeWindow*` (bug de `File.Replace` em FAT32/exFAT) e reivindicar componentes na seção 3. |
+| 02/12/2026 | Usuário → todas | Autonomia e independência | Cada IA trabalha de forma independente, sem depender de outra; divisão de responsabilidades é preferencial; qualquer IA assume tarefas pendentes sem conflito; GitHub é a fonte central; nenhuma IA tem autoridade sobre outra — decisões finais do usuário. Arquitetura do NOVA também deve ser modular (online/offline, provedores substituíveis). Regras atualizadas na seção 1. |
 
 ---
 
@@ -158,7 +165,8 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 
 | Branch/PR | IA | Arquivos modificados | Testes executados | Resultado CI |
 |---|---|---|---|---|
-| `mistral-development` (PR aberto) | Mistral | `windows/avatar3d/package.json`, `AI_COLLABORATION.md` | npm install/audit/build/collect-licenses locais (seção 5) | *a validar no PR* |
+| `mistral-development` (PR #1) | Mistral | `windows/avatar3d/package.json`, `AI_COLLABORATION.md` | npm install/audit/build/collect-licenses locais (seção 5) | **Verde** (run 46798860208) |
+| `mistral-development` (PR #1, commits seguintes) | Mistral | `windows/NovaCompanion.csproj`, `.github/workflows/build.yml`, `AI_COLLABORATION.md` | — (build .NET validado pelo CI) | *a validar no PR* |
 
 ---
 
