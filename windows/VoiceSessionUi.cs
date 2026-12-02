@@ -13,6 +13,7 @@ public partial class MainWindow {
             return IO.File.Exists(IO.Path.Combine(path,"final.mdl"))||IO.File.Exists(IO.Path.Combine(path,"am","final.mdl"));
         }
     }
+    internal static bool HasVoskNativeLibrary(){try{if(!System.Runtime.InteropServices.NativeLibrary.TryLoad("libvosk",out var handle))return false;System.Runtime.InteropServices.NativeLibrary.Free(handle);return true;}catch{return false;}}
     private void InitVoiceSessionUi(){
         voiceUiTimer.Tick+=(_,_)=>{
             if(closed)return;

@@ -28,6 +28,7 @@ public partial class MainWindow {
         if(localLoading||closed||busy||listening||conversation||testCapture!=null)return;
         var path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
         if(!HasLocalRecognition){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";Status.Text="Pacote Vosk ausente";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}
+        if(!HasVoskNativeLibrary()){LocalWakeStatus.Text="Biblioteca do Vosk ausente neste pacote. Baixe a vers\u00e3o COMPLETA atualizada e extraia o ZIP inteiro.";Status.Text="Biblioteca Vosk ausente";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){LocalWakeStatus.Text="Reconhecimento local inicial disponível em português.";return;}
         if(!authorized&&MessageBox.Show(freeTalk?"Iniciar conversa contínua local? O Vosk não envia áudio à internet. O texto reconhecido pode ser encaminhado à IA escolhida. O microfone volta a ouvir após a resposta; use Parar voz para encerrar.":"Ativar escuta local contínua do microfone? O reconhecimento Vosk não envia áudio à internet. Apenas comandos reconhecidos podem ser encaminhados à IA se ela estiver ativada. Pare pela opção Encerrar voz ou Desativar escuta local.","Nova • escuta local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         if(freeTalk)Voice.IsChecked=true;
