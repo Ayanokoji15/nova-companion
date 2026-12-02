@@ -2,11 +2,11 @@
 <Grid Margin="16,8,16,16">
 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="170"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto" MaxHeight="150"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 <DockPanel Margin="0,0,0,4"><Button x:Name="BackButton" DockPanel.Dock="Left" Content="← Voltar ao chat" Click="BackClick" Background="Transparent" ToolTip="Esc • a conversa por voz continua" AutomationProperties.Name="Voltar ao chat"/><TextBlock Text="Conversa por voz" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nova.Fg.Muted}" VerticalAlignment="Center" HorizontalAlignment="Right"/></DockPanel>
-<local:VoiceOrb x:Name="Orb" Grid.Row="1" MaxWidth="440" MaxHeight="440" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,4"/>
+<Grid Grid.Row="1" MaxWidth="560" MaxHeight="460" Margin="0,4"><local:VoiceOrb x:Name="Orb" MaxWidth="440" MaxHeight="440" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/><Border x:Name="StageAvatarHost" Visibility="Collapsed" ClipToBounds="True" CornerRadius="16" Background="{DynamicResource Nova.Bg.Surface}"/></Grid>
 <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,4,0,8"><TextBlock x:Name="Heading" Text="Preparando..." FontSize="26" FontWeight="SemiBold" TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/><TextBlock x:Name="Hint" Style="{DynamicResource Hint}" TextAlignment="Center" Margin="0,4,0,0"/></StackPanel>
 <ScrollViewer x:Name="TranscriptScroll" Grid.Row="3" MaxWidth="720" HorizontalAlignment="Stretch" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"><StackPanel x:Name="Transcript"/></ScrollViewer>
 <WrapPanel Grid.Row="4" HorizontalAlignment="Center" Margin="0,2">
-<Button x:Name="MuteButton" Content="Silenciar microfone" Click="MuteClick" Margin="4" ToolTip="Ctrl+M" AutomationProperties.Name="Silenciar microfone"/>
+<Button Content="Avatar flutuante" Click="FloatClick" Margin="4"/><Button Content="Avatar / esfera" Click="AvatarClick" Margin="4"/><Button x:Name="MuteButton" Content="Silenciar microfone" Click="MuteClick" Margin="4" ToolTip="Ctrl+M" AutomationProperties.Name="Silenciar microfone"/>
 <Button x:Name="InterruptButton" Content="Interromper" Click="InterruptClick" Margin="4" AutomationProperties.Name="Interromper resposta"/>
 <Button x:Name="EndButton" Content="Encerrar conversa" Click="EndClick" Background="{DynamicResource Nova.Bg.Danger}" Margin="4" AutomationProperties.Name="Encerrar conversa por voz"/>
 </WrapPanel>
