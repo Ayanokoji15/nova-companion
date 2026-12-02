@@ -5,11 +5,12 @@ namespace NovaCompanion;
 // Tela dedicada da conversa por voz. Só interface: o MainWindow informa estado/nível e recebe os cliques.
 public partial class VoiceStage : UserControl
 {
-    public event Action? BackRequested,MuteRequested,InterruptRequested,EndRequested,AudioExpandedRequested,FloatRequested,AvatarRequested;
+    public event Action? BackRequested,MuteRequested,InterruptRequested,EndRequested,AudioExpandedRequested,FloatRequested,AvatarRequested,AvatarRetryRequested;
     public event Action<ComboBox,object?>? DevicePicked;
     public Border AvatarHost=>StageAvatarHost;
-    private int presentation;
-    private bool modelShown,mutedNow;
+    private int presentation=1;
+    private bool modelShown,mutedNow,avatarRetry;
+    private string avatarStatus="Carregando modelo 3D...";
     private Func<string,string> translate=value=>value;
     public void Localize(Func<string,string> lookup){
         translate=lookup;
@@ -27,14 +28,18 @@ public partial class VoiceStage : UserControl
         RefreshPresentation();
     }
     public void ShowAvatar(bool visible){modelShown=visible;RefreshPresentation();}
+    public void SetAvatarStatus(string message,bool retry){avatarStatus=message;avatarRetry=retry;RefreshPresentation();}
+    private void AvatarRetryClick(object sender,RoutedEventArgs e)=>AvatarRetryRequested?.Invoke();
     private void RefreshPresentation()
     {
         bool vrm=presentation==1&&modelShown;
         StageAvatarHost.Visibility=vrm?Visibility.Visible:Visibility.Collapsed;
-        Portrait.Visibility=!vrm&&presentation!=2?Visibility.Visible:Visibility.Collapsed;
-        Orb.Visibility=presentation==2?Visibility.Visible:Visibility.Collapsed;
-        AvatarButton.Content=translate(presentation switch{1=>"Visual: VRM",2=>"Visual: esfera",_=>"Visual: retrato"});
-        VisualStatus.Text=translate(presentation switch{1=>vrm?"Modelo VRM • alternativo":"VRM indisponível ou flutuante • retrato 2D",2=>"Esfera",_=>"Retrato 2D • NOVA"});
+        Portrait.Visibility=presentation==0?Visibility.Visible:Visibility.Collapsed;
+        Orb.Visibility=presentation==2||presentation==1&&!vrm?Visibility.Visible:Visibility.Collapsed;
+        AvatarRetryButton.Visibility=presentation==1&&avatarRetry?Visibility.Visible:Visibility.Collapsed;
+        AvatarRetryButton.Content=translate("Tentar novamente");
+        AvatarButton.Content=translate(presentation switch{1=>"Visual: 3D",2=>"Visual: esfera",_=>"Visual: retrato"});
+        VisualStatus.Text=translate(presentation switch{1=>avatarStatus,2=>"Esfera",_=>"Retrato 2D • NOVA"});
     }
     internal static Image CreatePortrait()=>new Image
     {

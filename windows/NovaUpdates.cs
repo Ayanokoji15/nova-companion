@@ -15,7 +15,7 @@ public partial class MainWindow {
     private async Task CheckUpdateCore(){
         if(checkingUpdate||closed)return;checkingUpdate=true;UpdateStatus.Text="Verificando versões publicadas...";
         try{
-            using var req=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/Ayanokoji15/nova-companion/releases/latest");req.Headers.UserAgent.ParseAdd("NovaCompanion/1.0.0-rc.1");
+            using var req=new HttpRequestMessage(HttpMethod.Get,"https://api.github.com/repos/Ayanokoji15/nova-companion/releases/latest");req.Headers.UserAgent.ParseAdd("NovaCompanion/1.0.0-rc.2");
             using var res=await updateHttp.SendAsync(req);
             if(closed)return;
             if(res.StatusCode==System.Net.HttpStatusCode.NotFound){UpdateStatus.Text="Nenhuma release estável publicada no GitHub. Abra o site oficial para conferir versões de teste disponíveis.";return;}

@@ -11,25 +11,24 @@ public partial class MainWindow {
     private bool avatarWebReady,avatar3DReady,avatar3DClosing;
     private int avatarSession;
     private bool avatarLoaded;
-    private bool firstAvatarLaunch;
     private bool avatarFailed;
     private string? avatarLastState;
     private static string AvatarData=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"avatar3d");
     private static string AvatarModel=>IO.Path.Combine(AvatarData,"model.vrm");
     private static string BundledAvatar=>IO.Path.Combine(System.AppContext.BaseDirectory,"avatar-pack","model.vrm");
     private static string AvatarSettingsPath=>IO.Path.Combine(AvatarData,"settings.json");
-    private sealed record AvatarSettings(bool Enabled,int Quality,int Framing,int Presentation=0);
+    private sealed record AvatarSettings(bool Enabled,int Quality,int Framing,int Presentation=1,int VisualSchema=0);
     private string? SelectedAvatarFile()=>IO.File.Exists(AvatarModel)?AvatarModel:IO.File.Exists(BundledAvatar)?BundledAvatar:null;
     private void InitAvatar3D(){
-        firstAvatarLaunch=!IO.File.Exists(AvatarSettingsPath);
-        Avatar3DEnabled.IsChecked=SelectedAvatarFile()!=null;
-        try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);voiceStagePresentation=Math.Clamp(p.Presentation,0,2);if(voiceStagePresentation==1&&!p.Enabled)voiceStagePresentation=0;}}}catch{}
-        avatar3DReady=true;
+        voiceStagePresentation=1;
+        Avatar3DEnabled.IsChecked=true;
+        try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);voiceStagePresentation=p.VisualSchema<1&&p.Enabled&&p.Presentation==0?1:Math.Clamp(p.Presentation,0,2);if(voiceStagePresentation==1&&!p.Enabled)voiceStagePresentation=2;}}}catch{}
+        avatar3DReady=true;VoiceStageView.SetPresentation(voiceStagePresentation);SaveAvatar3DSettings();
         Loaded+=(_,_)=>RefreshAvatar3D();
     }
     private void SaveAvatar3DSettings(){
         if(!avatar3DReady)return;
-        try{IO.Directory.CreateDirectory(AvatarData);NovaPreferenceFile.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex,voiceStagePresentation)));}catch{}
+        try{IO.Directory.CreateDirectory(AvatarData);NovaPreferenceFile.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex,voiceStagePresentation,1)));}catch{}
     }
     private void RefreshAvatar3D(){
         if(!avatar3DReady||avatar3DClosing||closed||!IsLoaded)return;
@@ -39,7 +38,7 @@ public partial class MainWindow {
         if(avatarFailed&&Avatar3DEnabled.IsChecked==true)return;
         if(Avatar3DEnabled.IsChecked!=true||SelectedAvatarFile()==null){
             StopAvatar3D();
-            Avatar3DStatus.Text=SelectedAvatarFile()==null?"Modelo padrão ausente. Extraia o ZIP completo ou importe um VRM.":"Avatar 3D desativado.";
+            SetAvatarStatus(SelectedAvatarFile()==null?"Modelo 3D ausente. Extraia o pacote completo ou importe um VRM nas configurações.":"Avatar 3D desativado.",true);
             return;
         }
         if(ReferenceEquals(activeAvatarHost,target)&&avatarWeb!=null)return;
@@ -54,9 +53,9 @@ public partial class MainWindow {
             IO.Directory.CreateDirectory(AvatarData);
             web=new WebView2();avatarWeb=web;activeAvatarHost=target;
             target.Child=web;
-            // Keep the local portrait until the model has actually loaded.
-            SetAvatarFallback(target,true);
-            Avatar3DStatus.Text="Preparando avatar 3D...";
+            // Keep the WebView visible while initializing; report loading separately.
+            SetAvatarFallback(target,false);
+            SetAvatarStatus("Carregando modelo 3D...",false);
             var env=await CoreWebView2Environment.CreateAsync(null,IO.Path.Combine(AvatarData,"browser"));
             if(closed||session!=avatarSession)return;
             await web.EnsureCoreWebView2Async(env);
@@ -98,7 +97,7 @@ public partial class MainWindow {
                     var type=doc.RootElement.GetProperty("type").GetString();
                     if(type=="ready"){avatarWebReady=true;LoadAvatarModel();}
                     else if(type=="materials"&&doc.RootElement.TryGetProperty("names",out var names)&&names.ValueKind==JsonValueKind.Array){AvatarMaterial.Items.Clear();foreach(var name in names.EnumerateArray().Take(100)){if(name.ValueKind==JsonValueKind.String)AvatarMaterial.Items.Add(name.GetString()??"Material");}AvatarMaterial.SelectedIndex=AvatarMaterial.Items.Count>0?0:-1;AvatarTint.SelectedIndex=0;}
-                    else if(type=="loaded"){avatarLoaded=true;Avatar3DStatus.Text=IO.File.Exists(AvatarModel)?"Modelo VRM importado.":"Nova 3D • modelo VTubeMe (CC BY 4.0).";SetAvatarFallback(target,false);}
+                    else if(type=="loaded"){avatarLoaded=true;SetAvatarStatus(IO.File.Exists(AvatarModel)?"Modelo VRM importado.":"Modelo 3D alternativo • VTubeMe (CC BY 4.0)",false);SetAvatarFallback(target,false);}
                     else if(type=="error"){AvatarFailure("Não foi possível renderizar o modelo VRM. Confira o arquivo ou o WebView2.");}
                 }catch{}
             };
@@ -113,7 +112,8 @@ public partial class MainWindow {
         else if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         else if(ReferenceEquals(host,floating3DHost)&&floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
-    private void AvatarFailure(string message){avatarFailed=true;StopAvatar3D();Avatar3DStatus.Text=message+" Use Tentar novamente ou desative o avatar.";VoiceStageView.SetPresentation(voiceStagePresentation);}
+    private void SetAvatarStatus(string message,bool retry){Avatar3DStatus.Text=message;VoiceStageView.SetAvatarStatus(message,retry);if(floatingVisualStatus!=null)floatingVisualStatus.Text=message;}
+    private void AvatarFailure(string message){avatarFailed=true;StopAvatar3D();SetAvatarStatus(message,true);}
     private void RetryAvatar3D(object sender,RoutedEventArgs e){avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);SaveAvatar3DSettings();}
     private void LoadAvatarModel(){
         if(avatarWebReady&&avatarWeb?.CoreWebView2!=null){
@@ -145,7 +145,7 @@ public partial class MainWindow {
         if(!avatar3DReady||closed)return;
         avatarFailed=false;
         if(Avatar3DEnabled.IsChecked==true)voiceStagePresentation=1;
-        else if(voiceStagePresentation==1)voiceStagePresentation=0;
+        else if(voiceStagePresentation==1)voiceStagePresentation=2;
         VoiceStageView.SetPresentation(voiceStagePresentation);
         RefreshAvatar3D();SaveAvatar3DSettings();
     }
@@ -162,7 +162,7 @@ public partial class MainWindow {
         try{
             var isFloating=ReferenceEquals(activeAvatarHost,floating3DHost)&&floating3DHost!=null;
             bool paused=AvatarPause.IsChecked==true||(isFloating?floatingCompanion?.WindowState==WindowState.Minimized:WindowState==WindowState.Minimized||!IsVisible||activeAvatarHost?.IsVisible!=true);
-            var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,2),motion=AvatarMotion.IsChecked==true,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),material=AvatarMaterial.SelectedIndex,tint=Math.Clamp(AvatarTint.SelectedIndex,0,4),paused});
+            var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,2),motion=AvatarMotion.IsChecked==true&&SystemParameters.ClientAreaAnimation,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),material=AvatarMaterial.SelectedIndex,tint=Math.Clamp(AvatarTint.SelectedIndex,0,4),paused});
             if(message==avatarLastState)return;avatarWeb.CoreWebView2.PostWebMessageAsJson(message);avatarLastState=message;
         }catch{}
     }

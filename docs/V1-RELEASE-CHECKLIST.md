@@ -1,7 +1,7 @@
-# NOVA Companion 1.0.0 — candidata RC1
+# NOVA Companion 1.0.0 — candidata RC2
 
 ## Estado
-- 1.0.0-rc.1: candidata de estabilização, Windows e Android alinhados (Android versionCode 10).
+- 1.0.0-rc.2: candidata de estabilização, Windows e Android alinhados (Android versionCode 11).
 - Integração: ChatGPT (voz, Companion, experiência, regressões e integração) + Mistral (Nova Code, infraestrutura, segurança). Preservadas contribuições anteriores do Claude.
 - Base: central 2897d5c + Mistral fdf1a06; conflitos resolvidos preservando gravação atômica de preferências e entrada de voz isolada. Otimização do diagnóstico de delimitadores por revisão de texto.
 - Não é uma release pública. Sem tag estável, assinatura ou alegação de aprovação de antivírus.
@@ -23,4 +23,5 @@
 Somente após aprovação: atualizar versão Windows/Android/instalador e textos para 1.0.0, aumentar versionCode Android, executar nova compilação da central, validar os artefatos exatos, assinar e distribuir no site oficial. Não utilizar a mesma versão para binários diferentes. Não desativar verificações para obter CI verde.
 
 ## Regressões introduzidas neste ciclo
+O avatar VRM alternativo inicia por padrão na RC2; o modelo 3D da personagem do retrato ainda não existe neste pacote. Confirmar carregamento, migração das preferências, erro explícito, recuperação e janela flutuante.
 O teste de balanceamento de delimitadores é heurístico, não um parser. A gramática Vosk de interrupção depende do modelo e exige teste físico. O ditado nativo Windows só utiliza o dispositivo padrão; demais motores permitem escolha.

@@ -7,7 +7,7 @@ public partial class MainWindow
 {
     private readonly DispatcherTimer voiceStageTimer=new(){Interval=TimeSpan.FromMilliseconds(80)};
     private bool voiceStageWasActive,voiceStageDismissed,voiceMicMuted;
-    private int voiceStagePresentation; // portrait (0), VRM (1), orb (2)
+    private int voiceStagePresentation=1; // portrait (0), VRM (1), orb (2)
     private bool voiceStageInitialized;
     private void VoiceStageStart(object? sender,EventArgs e)
     {
@@ -20,6 +20,7 @@ public partial class MainWindow
             if(floatingCompanion!=null){voiceStageDismissed=true;WindowState=WindowState.Minimized;}
         };
         s.AvatarRequested+=()=>SelectVoicePresentation((voiceStagePresentation+1)%3);
+        s.AvatarRetryRequested+=()=>RetryAvatar3D(this,new RoutedEventArgs());
         s.EndRequested+=()=>EndConversation(this,new RoutedEventArgs());
         s.InterruptRequested+=()=>InterruptVoiceTurn(this,new RoutedEventArgs());
         s.MuteRequested+=ToggleVoiceStageMute;
@@ -43,7 +44,7 @@ public partial class MainWindow
         voiceStagePresentation=Math.Clamp(mode,0,2);
         VoiceStageView.SetPresentation(voiceStagePresentation);
         if(voiceStagePresentation==1){avatarFailed=false;if(Avatar3DEnabled.IsChecked!=true)Avatar3DEnabled.IsChecked=true;}
-        RefreshAvatar3D();SaveAvatar3DSettings();
+        RefreshAvatar3D();RefreshFloatingVisual();SaveAvatar3DSettings();
     }
     private void ToggleVoiceStageMute(){
         if(!conversation&&!localFreeTalk)return;
