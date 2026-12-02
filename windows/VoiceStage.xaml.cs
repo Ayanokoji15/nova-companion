@@ -5,8 +5,12 @@ namespace NovaCompanion;
 // Tela dedicada da conversa por voz. Só interface: o MainWindow informa estado/nível e recebe os cliques.
 public partial class VoiceStage : UserControl
 {
-    public event Action? BackRequested,MuteRequested,InterruptRequested,EndRequested,AudioExpandedRequested;
+    public event Action? BackRequested,MuteRequested,InterruptRequested,EndRequested,AudioExpandedRequested,FloatRequested,AvatarRequested;
     public event Action<ComboBox,object?>? DevicePicked;
+    public Border AvatarHost=>StageAvatarHost;
+    public void ShowAvatar(bool visible){StageAvatarHost.Visibility=visible?Visibility.Visible:Visibility.Collapsed;Orb.Visibility=visible?Visibility.Collapsed:Visibility.Visible;}
+    private void FloatClick(object sender,RoutedEventArgs e)=>FloatRequested?.Invoke();
+    private void AvatarClick(object sender,RoutedEventArgs e)=>AvatarRequested?.Invoke();
     private bool filling;
     public VoiceStage(){InitializeComponent();}
     public void SetState(VoiceOrbState state,string heading,string hint)
