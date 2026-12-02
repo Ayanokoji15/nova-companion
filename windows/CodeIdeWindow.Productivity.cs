@@ -33,7 +33,8 @@ public partial class CodeIdeWindow {
         await RunCommand(exe,args,false);
     }
     private void OpenLocalCompletion(object sender,RoutedEventArgs e){
-        if(working||Current is not OpenFile file)return;
+        if(working){IdeStatus.Text="Aguarde a operação atual.";return;}
+        if(Current is not OpenFile file){IdeStatus.Text="Abra um arquivo para sugestões locais.";return;}
         var editor=file.Editor;int caret=editor.CaretOffset;
         var text=editor.Text;int start=caret;while(start>0&&(char.IsLetterOrDigit(text[start-1])||text[start-1]=='_')&&caret-start<100)start--;
         var prefix=text[start..caret];var candidates=NovaModuleRules.Completions(prefix,text);
@@ -46,7 +47,8 @@ public partial class CodeIdeWindow {
         menu.IsOpen=true;IdeStatus.Text="Sugestões locais • nenhuma chamada à IA.";
     }
     private async void PlanCodeTask(object sender,RoutedEventArgs e){
-        if(working||assistantBusy()||string.IsNullOrWhiteSpace(AgentInput.Text))return;
+        if(working||assistantBusy()){IdeStatus.Text="Finalize a operação atual antes de planejar.";return;}
+        if(string.IsNullOrWhiteSpace(AgentInput.Text)){IdeStatus.Text="Descreva a tarefa para gerar um plano.";AgentInput.Focus();return;}
         var task=AgentInput.Text.Trim();if(task.Length>6000){IdeStatus.Text="Descreva a tarefa em até 6 mil caracteres.";return;}
         if(MessageBox.Show(HostWindow,"Enviar somente o objetivo ao modelo selecionado para criar um plano? Não serão enviados arquivos nem executados comandos nesta etapa.","Nova Code",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         working=true;agentWorking=true;ModelPicker.IsEnabled=false;IdeStatus.Text="Planejando...";
@@ -55,7 +57,8 @@ public partial class CodeIdeWindow {
         finally{working=false;agentWorking=false;ModelPicker.IsEnabled=true;SyncModel();}
     }
     private async void SuggestCodeFragment(object sender,RoutedEventArgs e){
-        if(working||assistantBusy()||Current is not OpenFile file)return;
+        if(working||assistantBusy()){IdeStatus.Text="Finalize a operação atual antes de sugerir código.";return;}
+        if(Current is not OpenFile file){IdeStatus.Text="Abra um arquivo para sugerir código.";return;}
         var editor=file.Editor;int caret=editor.CaretOffset;string original=editor.Text;
         string context=editor.SelectedText;
         if(string.IsNullOrWhiteSpace(context)){int from=Math.Max(0,caret-3500),to=Math.Min(original.Length,caret+1500);context=original[from..caret]+"\n[CURSOR]\n"+original[caret..to];}
