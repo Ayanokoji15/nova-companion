@@ -15,6 +15,18 @@ internal static class NovaInteractionRules{
         var app=name switch{"war thunder" or "warthunder" => "War Thunder","roblox" or "roblox player" => "Roblox","calculadora" or "calculator" => "calculadora","bloco de notas" or "notepad" => "bloco de notas","gerenciador de tarefas" or "task manager" => "gerenciador de tarefas","google chrome" or "chrome" => "Chrome","steam" => "Steam","discord" => "Discord","paint" => "Paint","explorador" => "explorador",_=>null};
         return app==null?null:"abrir "+app;
     }
+    internal static string StripProviderHeaders(string text,IEnumerable<string> names){
+        var known=new HashSet<string>(names,StringComparer.OrdinalIgnoreCase);
+        var rest=text.TrimStart();
+        while(rest.Length>0){
+            int end=rest.IndexOf('\n');
+            if(end<0)break;
+            var line=rest[..end].Trim().Trim('*','_','#',' ').Trim();
+            if(!known.Contains(line))break;
+            rest=rest[(end+1)..].TrimStart();
+        }
+        return rest;
+    }
     internal static string CleanSpeechFormatting(string text){
         if(string.IsNullOrWhiteSpace(text))return "";
         // Format only the spoken copy; leave the chat and source code intact.
