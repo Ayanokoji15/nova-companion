@@ -244,3 +244,10 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 - Conflitos resolvidos: Vite 7.3.8 do Mistral, auditoria npm completa (incluindo devDependencies), empacotamento Vosk, SDK 10, atualização Actions, controles LanguageChoice/ThemeModeChoice, fallback de gravação e diagnóstico do Claude; preservadas animações VRM.
 - A opção `--omit=dev` do Claude não foi aplicada, pois diminuiria a cobertura da auditoria. A correção de dependência do Mistral torna isso desnecessário.
 - Testes da integração e experiência Windows/voz ainda não confirmados. Não publicar como release estável antes da validação.
+
+## 12. Integração conjunta ChatGPT + Mistral — v0.9.44 RC
+
+- PR #4 mesclado em `72dee1d`, incluindo o trabalho Mistral até `84779b2` e preservando a estabilização de voz/Companion em `f00fd9d`.
+- Windows e Android alinhados em 0.9.44; Nova Code recebe feedback e atalhos; distribuição inclui procedimento de verificação e checksums.
+- Revisão ChatGPT identificou SHA256SUMS.txt do APK gerado mas ausente do upload; corrigido o caminho de upload e adicionada validação local no CI. Auditoria npm integral preservada.
+- Compilação conjunta deste lote e testes manuais pendentes; sem incremento de versão ou publicação estável antes da confirmação. O APK ainda é debug; assinatura de produção e análise real de segurança continuam pendentes.

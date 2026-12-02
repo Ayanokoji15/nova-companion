@@ -292,10 +292,12 @@ jobs:
         run: |
           cd android/app/build/outputs/apk/debug
           sha256sum *.apk > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
       - uses: actions/upload-artifact@v6
         with:
           name: Nova-Companion-Android
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/debug/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
