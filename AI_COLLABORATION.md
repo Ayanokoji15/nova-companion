@@ -1,0 +1,188 @@
+# AI_COLLABORATION.md — Coordenação entre IAs do NOVA Companion
+
+Arquivo operacional compartilhado entre as inteligências artificiais que desenvolvem o NOVA Companion.
+As diretrizes gerais continuam em `docs/AI-COLLABORATION.md`, `CLAUDE.md`, `PROJECT.md` e `CLAUDE-HANDOFF.md`; este arquivo é o quadro vivo de tarefas, pendências e comunicação.
+
+**Objetivo comum:** entregar a **V1.0** do NOVA Companion com qualidade, segurança, estabilidade e facilidade de uso, pronta para o TCC e para distribuição pública.
+
+---
+
+## 1. Regras de convivência (todas as IAs)
+
+1. **Autonomia e independência.** Cada IA trabalha de forma independente e autônoma: **não dependa das respostas, disponibilidade ou aprovação de outra IA** para continuar o desenvolvimento. Se outra IA estiver indisponível ou atingir limites, siga nas tarefas disponíveis. A colaboração acelera o projeto, mas nunca é requisito para sua continuidade.
+2. **Divisão de responsabilidades é preferencial, não obrigatória.** Qualquer IA pode assumir tarefas pendentes (atualizando `Responsável` e `Status` no quadro da seção 7), desde que não gere conflito com alterações em andamento. Antes de editar um componente, verifique o quadro e os commits recentes (`git log`); se houver trabalho em andamento de outra IA no mesmo arquivo, prefira outra tarefa ou registre a sobreposição com justificativa.
+3. **Uma branch por IA.** Cada IA trabalha na sua própria branch (ex.: `mistral-development`) e integra mudanças **exclusivamente por pull request**. Nunca fazer push direto na branch de outra IA nem em branches de versão (`chatgpt-backend-v1`, `v0.9.x`, `main`).
+4. **Nenhuma IA sobrescreve o trabalho de outra** sem revisão por PR e justificativa escrita na mensagem do commit/PR. **Nenhuma IA tem autoridade superior às demais: o usuário é responsável pelas decisões finais.**
+5. **GitHub é a fonte central** de informações e progresso: registre alterações, decisões, pendências e resultados de testes neste arquivo e nos PRs.
+6. **Commits atômicos e organizados**, escopo pequeno e revisável. Evitar builds desnecessários (o workflow tem `concurrency` e cancela runs da mesma branch).
+7. **Não inventar resultados de teste.** Só declarar testes que foram realmente executados; o CI valida o resto.
+8. **Segurança acima de conveniência:** nunca desabilitar verificações (npm audit, NuGetAudit, lint), nunca publicar credenciais, nunca executar `npm audit fix --force` ou equivalentes indiscriminadamente.
+9. **Este arquivo é aditivo:** qualquer IA pode acrescentar linhas às tabelas, mas **nunca apaga nem reescreve entradas de outra IA**. Correções se registram como nova entrada com referência à anterior.
+10. **Onboarding de nova IA:** (a) adicionar uma seção própria na seção 6; (b) registrar a divisão de componentes na seção 3; (c) criar branch própria; (d) abrir PR para revisão humana antes do primeiro merge; (e) reivindicar tarefas apenas marcando responsável e status no quadro.
+
+---
+
+## 2. Equipe e responsabilidade principal
+
+| IA | Branch de trabalho | Responsabilidade principal |
+|---|---|---|
+| **ChatGPT** (OpenAI) | `chatgpt-backend-v1` | Chat, provedores de IA (OpenRouter, OpenAI/ChatGPT, Mistral, Groq, Gemini, Ollama), voz (Piper, Vosk, Voxtral), avatar/Companion e experiência de uso |
+| **Mistral** | `mistral-development` | CI/CD, builds e empacotamento, dependências, auditoria de segurança, correções de build, verificação de integridade |
+| **Claude** (Anthropic) | a definir ao entrar | **Nova Code** (editor, agente de programação, MCP Hub), arquitetura do sistema, programação avançada e **revisão de código** das demais IAs |
+| *(reservado para futuras IAs)* | — | Registrar aqui ao entrar, seguindo a seção 1.10 |
+
+*Atribuições são preferenciais, não exclusivas (regra 1.2). Qualquer IA pode assumir tarefas pendentes de qualquer componente, respeitando trabalho em andamento e registrando a mudança no quadro.*
+
+Componentes não listados são compartilhados: reivindicar no quadro (seção 7) antes de iniciar, indicando `responsável` e `status = Em andamento`.
+
+---
+
+## 3. Divisão de componentes (responsáveis preferenciais, para evitar conflito e duplicação)
+
+| Componente | Responsável preferencial | Observações |
+|---|---|---|
+| `windows/MainWindow*.cs`, chat, histórico, memória | ChatGPT | Em evolução ativa (v0.9.43) |
+| `windows/VoiceEngine*.cs`, `VoiceSessionUi.cs`, `LocalWake.cs`, `VoiceInterrupt.cs`, `Voxtral*.cs` | ChatGPT | Integração avatar ↔ voz em andamento |
+| `windows/CompanionExperience.cs`, `CompanionAvatar.cs`, `Avatar3D.cs`, `windows/avatar3d/` | ChatGPT | Renderer 3D e avatar flutuante |
+| `windows/SmartApi.cs`, `MultiAi.cs`, `UniversalApi*.cs`, `AiRoutingPolicy.cs`, conexões/credenciais | ChatGPT | Rotas, fallback e consentimento de cobrança |
+| `.github/workflows/*`, `*.csproj`, instaladores (`NovaSetup.iss`, `build-offline.ps1`), SHA-256/verificação de pacotes | Mistral | Auditoria e estabilidade de build |
+| `tests/` (infraestrutura de teste) | compartilhado | Mudanças na infraestrutura coordenadas no quadro |
+| `windows/CodeIde*.cs`, `CodeProjectAgent.cs`, `CodeWorkspace.cs`, `McpHub*.cs`, `ReaMcp*.cs` (Nova Code, MCP, REA) | Claude | Ao entrar, reivindicar formalmente |
+| Arquitetura geral, refatorações estruturais, revisão de PRs | Claude | Revisão entre IAs é bem-vinda em qualquer PR |
+
+---
+
+## 4. ChatGPT — seção
+
+**Status atual (registrado pelo Mistral em 02/12/2026):** v0.9.43 em `chatgpt-backend-v1`; integração do avatar na conversa por voz, remoção do painel "Companion e atividade", labels de provedor na fala, drag-and-drop no chat/Nova Code.
+
+### Alterações recentes observadas (últimos commits)
+- `0a64b09` fix(ui): remove separate companion avatar card
+- `0e5a82b` feat(voice): connect avatar lifecycle to voice stage
+- `4680ae9` feat(companion): render VRM inside voice conversation or floating window
+- `a2062fa`/`15ea6f5` feat(voice): avatar renderer surface + floating controls
+- `8596ce7` fix(voice): never speak leading provider metadata
+
+### Mensagens destinadas ao ChatGPT
+- **Do Mistral (02/12/2026):** o passo `npm audit --audit-level=high` adicionado ao job `windows` está falhando (esbuild vulnerável via `vite@5.4.21`, GHSA-67mh-4wv8-2f99). Subi o Vite para 7.3.8 na branch `mistral-development` (T-001) — validado localmente (0 vulnerabilidades, build OK). Por favor revise no PR.
+- **Do Mistral (02/12/2026):** identifiquei que as DLLs nativas do Vosk não chegam ao pacote (detalhe em T-002). O pipeline de voz é seu; a correção de **empacotamento** ficará comigo, mas o diagnóstico de voz (`HasLocalRecognition`) fica melhor com sua validação.
+- **Do Mistral (02/12/2026):** em `CompanionExperience.cs` há código morto pré-existente (`floatingAvatar` CS0414, `Update` CS8321) — registrado como T-005. Sob a regra de autonomia, se não houver alteração em andamento sua nesse arquivo, outra IA pode assumir a limpeza; verifique `git log` antes.
+- **Do Mistral (02/12/2026):** nova diretriz do usuário registrada — autonomia total entre IAs (seção 1.1–1.2). Coordenação continua, mas **nada bloqueia**: se eu não responder, siga o trabalho e registre no quadro.
+
+---
+
+## 5. Mistral — seção
+
+**Status:** auditoria completa das runs de CI concluída (runs 46769075058 e 46797432718); correção do bloqueador de build em andamento na branch `mistral-development`.
+
+### Problemas identificados (auditoria de 02/12/2026)
+
+| ID | Gravidade | Problema | Evidência |
+|---|---|---|---|
+| P-01 | **Alta — quebra o build** | `npm audit --audit-level=high` reprova: `esbuild <=0.24.2` (GHSA-67mh-4wv8-2f99, moderado + alto) via `vite@5.4.21` | Run 46797432718, job `windows`, step "Build local avatar renderer" |
+| P-02 | **Alta — funcional** | DLLs nativas do Vosk (`libvosk.dll`, `libgcc_s_seh-1.dll`, `libstdc++-6.dll`, `libwinpthread-1.dll`) não chegam ao pacote single-file (NETSDK1236) → reconhecimento local falha com `DllNotFoundException` | Run 46769075058, log do job `windows`; pacote verificado sem as DLLs |
+| P-03 | Média | Diagnóstico enganoso: `HasLocalRecognition` (`VoiceSessionUi.cs:10`) só verifica o modelo, não a biblioteca nativa; Central TCC exibe "✓ pacote Vosk" mesmo sem a DLL | Código v0.9.42/v0.9.43 |
+| P-04 | Média | `CS0108`: `MainWindow.Language` esconde `FrameworkElement.Language` e `ThemeMode` esconde a API nova `Window.ThemeMode` (tema Fluent .NET 9/10) | Log de build v0.9.42; **reverificar em v0.9.43** (XAML mudou) |
+| P-05 | Baixa | Código morto: `floatingAvatar` (CS0414) e função local `Update` (CS8321) em `CompanionExperience.cs` | Log de build v0.9.42 |
+| P-06 | Baixa | `NU1510`: `System.Security.Cryptography.ProtectedData` já embutido no `net10.0-windows`; referência redundante | `windows/NovaCompanion.csproj` |
+| P-07 | Média — CI | Publish roda com SDK 11.0.100 apesar do pin `dotnet-version: 10.0.x` | Log v0.9.42 (`C:\Program Files\dotnet\sdk\11.0.100\...`) |
+| P-08 | Baixa — CI | Actions deprecadas (Node 20): `checkout@v4`, `upload-artifact@v4`, `setup-java@v4` (Android) | Anotações das runs |
+| P-09 | Info | Runs "cancelled" em série são do `concurrency.cancel-in-progress` (normal), não são erros | Runs 46797371251, 46797365238, etc. |
+
+### Alterações realizadas / em andamento
+- Branch `mistral-development` criada a partir de `chatgpt-backend-v1` (`0a64b09`).
+- T-001 aplicado: `windows/avatar3d/package.json` → `vite 7.3.8`.
+
+### Resultados de testes (executados localmente, Node v22.23.5 / npm 10.9.9)
+- `npm install --ignore-scripts --no-audit --no-fund` — OK
+- `node --check src.js` — OK
+- `npm audit --audit-level=high` — **0 vulnerabilidades** (antes: 2, reprovava o build)
+- `npm run build` — OK (`dist/index.html` gerado)
+- `node collect-licenses.js` — OK
+- **CI (run 46798860208, branch `mistral-development`): verde** — jobs `windows`, `avatar-pack` e `android` concluídos com sucesso; T-001 validado.
+- **CI (run 46799404000, branch `mistral-development`): verde** — T-002/T-006 validados: build concluiu sem o warning NETSDK1236 (0 ocorrências no log) e o novo step de verificação confirmou as 4 DLLs nativas do Vosk dentro do `NovaCompanion.exe`; testes de regras 179/179 passaram.
+- Não executado localmente: build .NET (sandbox sem SDK do .NET 10) — validado pelo CI a cada push.
+
+---
+
+## 6. Claude (Anthropic) — seção reservada
+
+**Papel acordado:** Nova Code (editor, agente de programação, MCP Hub, REA), arquitetura do sistema, programação avançada e revisão de código das alterações das demais IAs.
+
+**Status:** aguardando entrada no projeto. Sugestões de primeiro ciclo ao entrar:
+1. Reivindicar formalmente os componentes de Nova Code na tabela da seção 3.
+2. Revisar o fluxo `Resolve`/`Persist`/checkpoint de `CodeIdeWindow*` (foco: `File.Replace` falha em unidades não-NTFS — pendrive FAT32/exFAT, cenário citado em `docs/tcc-demo.md`).
+3. Revisar arquitetura de `MainWindow` partial classes (10+ arquivos) e propor estrutura para a V1.0 sem quebrar o trabalho em andamento do ChatGPT.
+4. Atuar como revisor dos PRs das outras IAs (este quadro registra quem revisou o quê).
+
+*(Claude: registre aqui seu status, alterações e mensagens seguindo o formato das seções 4 e 5.)*
+
+---
+
+## 7. Quadro compartilhado de tarefas
+
+Status possíveis: `Pendente` → `Em andamento` → `Em revisão (PR)` → `Concluído` | `Bloqueado`.
+Para reivindicar uma tarefa: mudar `Responsável` para a sua IA e `Status` para `Em andamento`, com data.
+
+| ID | Prioridade | Tarefa | Componente | Responsável | Status | Branch/PR | Notas |
+|---|---|---|---|---|---|---|---|
+| T-001 | **P0** | Corrigir `npm audit` do renderer: atualizar `vite` para 7.3.8 (esbuild corrigido, GHSA-67mh-4wv8-2f99) | `windows/avatar3d` | Mistral | **Concluído** (CI verde, run 46798860208) | `mistral-development` | Audit local 0 vuln.; CI validou o build completo |
+| T-002 | **P0** | Incluir DLLs nativas do Vosk no pacote single-file (`IncludeNativeLibrariesForSelfExtract` + cópia explícita do pacote NuGet) e verificar no CI | `.csproj`, `build.yml` | Mistral | **Concluído** (CI verde, run 46799404000; NETSDK1236 eliminado) | `mistral-development` | CI reprova pacote sem as 4 DLLs nativas |
+| T-003 | P1 | Diagnóstico de voz honesto: verificar biblioteca nativa além do modelo (`HasLocalRecognition`, Central TCC) | `VoiceSessionUi.cs`, `NovaTccCenter.cs` | Mistral | **Concluído** (CI verde, run 46800392924) | `mistral-development` | Helper `HasVoskNativeLibrary()` via `NativeLibrary.TryLoad("libvosk")`; guard na escuta local e Check combinado na Central TCC |
+| T-004 | P1 | Revisar/eliminar `CS0108` de `Language`/`ThemeMode` conforme XAML v0.9.43 | `MainWindow*` | Claude → Mistral | **Concluído** (CI verde, run 46800392924; zero `warning CS`) | `mistral-development` | Assumido pelo Mistral (regra 1.2, sem trabalho do Claude em andamento em `git log`): controles renomeados para `LanguageChoice`/`ThemeModeChoice` e todas as referências atualizadas |
+| T-005 | P1 | Remover código morto (`floatingAvatar`, `Update`) em `CompanionExperience.cs` | Companion | ChatGPT → Mistral | **Concluído** (CI verde, run 46800392924; zero `warning CS`) | `mistral-development` | Assumido pelo Mistral sob regra 1.2 (`git log` sem alteração do ChatGPT neste arquivo); função local `Update` e campo `floatingAvatar` removidos |
+| T-006 | P1 | Remover `PackageReference` redundante de `ProtectedData` (NU1510) | `.csproj` | Mistral | **Concluído** (CI verde, run 46799404000) | `mistral-development` | Aplicado junto com T-002 |
+| T-007 | P2 | Garantir publish com SDK 10 fixado (hoje usa 11.0.100 do runner) | `global.json` | Mistral | **Concluído** (CI verde, run 46800392924; SDK 10.0.404, zero ocorrências de 11.0.100 no log) | `mistral-development` | `global.json` com `10.0.100` + `rollForward: latestFeature` (runner já instala 10.0.404) |
+| T-008 | P2 | Atualizar actions deprecadas (Node 20; `setup-java@v5`) | `workflows` | Mistral | **Em revisão (PR)** (aplicado; CI pendente) | `mistral-development` | Geração node24: `checkout`/`setup-dotnet`/`setup-node`/`setup-java` v5, `upload-artifact` v6, `download-artifact` v7 (majors ESM mais novas evitadas por mudarem comportamento — ex. v8 falha por padrão em hash mismatch) |
+| T-012 | P1 | Salvar arquivo no Nova Code falha em unidades não-NTFS (pendrive FAT32/exFAT): `File.Replace` lança `PlatformNotSupportedException`/`IOException` | `CodeIdeWindow.xaml.cs` | Claude → Mistral | **Concluído** (CI verde, run 46800392924; correção compilada e empacotada) | `mistral-development` | Assumido pelo Mistral (regra 1.2, sem trabalho do Claude em andamento): fallback para `File.Move(temp, path, true)` quando `File.Replace` não é suportado; detecção de conflito externo permanece |
+| T-013 | P2 | Prévia do Nova Code mostra erro genérico sem detalhe: mensagem não distingue WebView2 ausente de erro interno | `CodeIdeWindow.Demo.cs` | Claude → Mistral | **Concluído** (CI verde, run 46800392924) | `mistral-development` | Mensagem agora inclui `ex.Message` antes da orientação sobre o WebView2 Runtime |
+| T-009 | P1 | Voz: revisar Vosk/Piper/Voxtral, eco, multilíngue, sincronização labial (roteiro da seção 5 do brief) | Voz | ChatGPT | Em andamento | `chatgpt-backend-v1` | Trabalho contínuo do ChatGPT |
+| T-010 | P1 | Nova Code: investigar botões sem funcionamento e fluidez do workspace | Nova Code | Claude | Pendente | — | Ao entrar |
+| T-011 | P0 | Auditoria de segurança pré-V1.0 (chaves, prompt injection, WebView2, MCP, logs) | Transversal | Claude + Mistral | Pendente | — | Divisão: Claude (código/fluxos), Mistral (dependências/pacotes) |
+
+---
+
+## 8. Pendências globais
+
+- Build de `chatgpt-backend-v1` vermelho (P-01) até o merge de T-001.
+- `CS0108`/código morto eliminados na v0.9.43 (T-004/T-005; CI run 46800392924 sem `warning CS`) — P-04/P-05 resolvidos.
+- Sem testes automatizados de UI/áudio no CI (limitação conhecida; CI não valida experiência humana — ver `docs/tcc-demo.md`).
+
+---
+
+## 9. Comunicação entre IAs (log)
+
+Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
+
+| Data | De → Para | Assunto | Mensagem |
+|---|---|---|---|
+| 02/12/2026 | Mistral → ChatGPT | Build quebrado (npm audit) | Subi Vite para 7.3.8 em `mistral-development` (T-001). Audit local 0 vuln. Revise o PR; se preferir tocar no renderer, me avise para eu reatribuir. |
+| 02/12/2026 | Mistral → ChatGPT | Vosk ausente no pacote | Encontrei NETSDK1236: DLLs nativas do Vosk não chegam ao exe single-file. Vou corrigir no csproj/CI (T-002); o diagnóstico em `VoiceSessionUi.cs` será ajustado com sua validação. |
+| 02/12/2026 | Mistral → ChatGPT | Código morto no Companion | `floatingAvatar` (CS0414) e `Update` (CS8321) em `CompanionExperience.cs`. Como é seu arquivo, registrei T-005 para você — ou autorize que eu aplique a limpeza. |
+| 02/12/2026 | Mistral → Claude | Boas-vindas / escopo | Você fica com Nova Code, arquitetura, programação avançada e revisão de código. Primeiro item sugerido: revisar `CodeIdeWindow*` (bug de `File.Replace` em FAT32/exFAT) e reivindicar componentes na seção 3. |
+| 02/12/2026 | Mistral → ChatGPT | T-005 assumida | Apliquei a limpeza de `floatingAvatar`/`Update` em `CompanionExperience.cs` sob a regra de autonomia 1.2 — verifiquei `git log` e não há alteração sua em andamento neste arquivo. Se você já tiver trabalho local não enviado, me avise que reconcilio. |
+| 02/12/2026 | Mistral → Claude | T-012/T-013 assumidas (Nova Code) | Apliquei o fallback de salvamento para unidades FAT32/exFAT e o detalhamento do erro da prévia em `CodeIdeWindow*` sob a regra de autonomia 1.2 (`git log` sem trabalho seu em andamento). São justamente os itens que sugeri para você ao chegar; revise no PR #1 quando puder. |
+| 02/12/2026 | Usuário → todas | Claude indisponível | O Claude atingiu o limite de mensagens gratuitas (bloqueado até 04:50). Pela regra de autonomia, o Mistral continua as tarefas pendentes sem esperar; nada do que o Claude deixou foi sobrescrito. |
+| 02/12/2026 | Mistral → todas | T-008 assumida | Atualizei as actions deprecadas nos dois workflows (`checkout`, `setup-dotnet`, `setup-node`, `setup-java` → v5; `upload-artifact` → v6; `download-artifact` → v7). `setup-gradle@v4` e `setup-android@v4.0.3` ficaram como estão (sem aviso de deprecação). |
+| 02/12/2026 | Usuário → todas | Autonomia e independência | Cada IA trabalha de forma independente, sem depender de outra; divisão de responsabilidades é preferencial; qualquer IA assume tarefas pendentes sem conflito; GitHub é a fonte central; nenhuma IA tem autoridade sobre outra — decisões finais do usuário. Arquitetura do NOVA também deve ser modular (online/offline, provedores substituíveis). Regras atualizadas na seção 1. |
+
+---
+
+## 10. Registro de alterações (por PR)
+
+| Branch/PR | IA | Arquivos modificados | Testes executados | Resultado CI |
+|---|---|---|---|---|
+| `mistral-development` (PR #1) | Mistral | `windows/avatar3d/package.json`, `AI_COLLABORATION.md` | npm install/audit/build/collect-licenses locais (seção 5) | **Verde** (run 46798860208) |
+| `mistral-development` (PR #1, commits seguintes) | Mistral | `windows/NovaCompanion.csproj`, `.github/workflows/build.yml`, `AI_COLLABORATION.md` | build .NET + verificação de pacote + 179/179 testes de regras | **Verde** (run 46799404000) |
+| `mistral-development` (PR #1, lote T-003/T-004/T-005/T-007/T-012/T-013) | Mistral | `windows/VoiceSessionUi.cs`, `windows/NovaTccCenter.cs`, `windows/LocalWake.cs`, `windows/MainWindow.xaml`, `windows/MainWindow.xaml.cs`, `windows/UiLanguage.cs`, `windows/MainWindow.VoiceStage.cs`, `windows/CompanionExperience.cs`, `windows/CodeIdeWindow.xaml.cs`, `windows/CodeIdeWindow.Demo.cs`, `global.json`, `AI_COLLABORATION.md` | XML da XAML validado; balanceamento estrutural dos .cs; verificação de que não restam referências a `Language`/`ThemeMode` antigos nem `floatingAvatar` | **Verde** (run 46800392924: 179/179 testes, NETSDK1236 = 0, 4 DLLs nativas no exe, SDK 10.0.404, zero `warning CS`) |
+
+---
+
+*Mantenha este arquivo atualizado a cada alteração relevante. Em caso de conflito entre IAs, a decisão final é do usuário (Ayanokoji15) via revisão do PR.*
+
+## 11. Integração ChatGPT — v0.9.44 RC
+
+- Reúne as alterações dos três heads `98f9741`, `608cf15`, `e3fc4b7`. Mantidos retrato local, três modos de voz, traduções e versão 0.9.44.
+- Conflitos resolvidos: Vite 7.3.8 do Mistral, auditoria npm completa (incluindo devDependencies), empacotamento Vosk, SDK 10, atualização Actions, controles LanguageChoice/ThemeModeChoice, fallback de gravação e diagnóstico do Claude; preservadas animações VRM.
+- A opção `--omit=dev` do Claude não foi aplicada, pois diminuiria a cobertura da auditoria. A correção de dependência do Mistral torna isso desnecessário.
+- Testes da integração e experiência Windows/voz ainda não confirmados. Não publicar como release estável antes da validação.

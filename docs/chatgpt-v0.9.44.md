@@ -14,3 +14,6 @@
 3. Testar Piper, SAPI, Vosk e Voxtral conforme chaves e permissões. Confirmar ausência de rótulos duplicados na fala.
 4. Testar notícia de hoje e notícia de War Thunder, sem inventar fontes. Testar negação.
 5. Rodar todos os testes existentes, npm audit e build Windows; só distribuir após validação.
+
+## Integração das branches
+Vite 7.3.8 substitui a tentativa anterior 6.4.6; auditoria completa mantida. Vosk nativo, SDK 10, Actions, diagnóstico e animações VRM integrados. CI conjunto pendente.

@@ -30,9 +30,9 @@ public partial class MainWindow
             else if(ReferenceEquals(box,s.Out))AudioOutput.SelectedItem=tag;
             else if(ReferenceEquals(box,s.Voice))VoiceChoice.SelectedItem=tag;
             else if(ReferenceEquals(box,s.Lang)){
-                if(Equals(Language.SelectedItem,tag))return;
+                if(Equals(LanguageChoice.SelectedItem,tag))return;
                 if((conversation||localFreeTalk)&&MessageBox.Show(this,T("Trocar o idioma encerra a conversa atual para reconfigurar o reconhecimento."),"NOVA",MessageBoxButton.YesNo,MessageBoxImage.Information)!=MessageBoxResult.Yes){FillVoiceStagePickers();return;}
-                Language.SelectedItem=tag;
+                LanguageChoice.SelectedItem=tag;
             }
         };
         voiceStageTimer.Tick+=VoiceStageTick;
@@ -67,7 +67,7 @@ public partial class MainWindow
         s.FillPicker(s.Mic,AudioInput.Items.Cast<object>(),AudioInput.SelectedItem);
         s.FillPicker(s.Out,AudioOutput.Items.Cast<object>(),AudioOutput.SelectedItem);
         s.FillPicker(s.Voice,VoiceChoice.Items.Cast<object>(),VoiceChoice.SelectedItem);
-        s.FillPicker(s.Lang,Language.Items.Cast<object>(),Language.SelectedItem);
+        s.FillPicker(s.Lang,LanguageChoice.Items.Cast<object>(),LanguageChoice.SelectedItem);
     }
     private void VoiceStageTick(object? sender,EventArgs e)
     {

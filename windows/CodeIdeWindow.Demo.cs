@@ -53,7 +53,7 @@ public partial class CodeIdeWindow{
                 core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
                 core.WebResourceRequested+=(_,args)=>{if(!args.Request.Uri.StartsWith("data:",StringComparison.OrdinalIgnoreCase)&&args.Request.Uri!="about:blank")args.Response=env.CreateWebResourceResponse(null,403,"Blocked","");};
                 core.NavigateToString(NovaDemoRules.PreviewDocument(source));
-            }catch{if(!disposed)note.Text="Prévia indisponível. Verifique se o Microsoft Edge WebView2 Runtime está instalado. O arquivo não foi alterado.";}
+            }catch(Exception ex){if(!disposed)note.Text="Prévia indisponível: "+ex.Message+". Verifique se o Microsoft Edge WebView2 Runtime está instalado. O arquivo não foi alterado.";}
         };
         w.ShowDialog();await Task.CompletedTask;
     }
