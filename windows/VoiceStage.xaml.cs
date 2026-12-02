@@ -56,7 +56,7 @@ public partial class VoiceStage : UserControl
     public void SetLevel(double level,bool animate=true)
     {
         Orb.Level=level;
-        double scale=animate?1+Math.Clamp(level,0,1)*.025:1;
+        double scale=animate&&SystemParameters.ClientAreaAnimation?1+Math.Clamp(level,0,1)*.025:1;
         PortraitScale.ScaleX=scale;PortraitScale.ScaleY=scale;
     }
     public void SetMuteAvailable(bool available,bool muted)
@@ -91,7 +91,7 @@ public partial class VoiceStage : UserControl
                 var entry=new ComboBoxItem{Content=label??"",Tag=item};target.Items.Add(entry);
                 if(ReferenceEquals(item,selected)||Equals(item,selected))pick=entry;
             }
-            target.SelectedItem=pick??(target.Items.Count>0?target.Items[0]:null);
+            target.SelectedItem=pick; // Never display a device that is not actually selected.
         }
         finally{filling=false;}
     }

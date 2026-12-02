@@ -18,18 +18,18 @@ public partial class MainWindow {
     private static string AvatarModel=>IO.Path.Combine(AvatarData,"model.vrm");
     private static string BundledAvatar=>IO.Path.Combine(System.AppContext.BaseDirectory,"avatar-pack","model.vrm");
     private static string AvatarSettingsPath=>IO.Path.Combine(AvatarData,"settings.json");
-    private sealed record AvatarSettings(bool Enabled,int Quality,int Framing);
+    private sealed record AvatarSettings(bool Enabled,int Quality,int Framing,int Presentation=0);
     private string? SelectedAvatarFile()=>IO.File.Exists(AvatarModel)?AvatarModel:IO.File.Exists(BundledAvatar)?BundledAvatar:null;
     private void InitAvatar3D(){
         firstAvatarLaunch=!IO.File.Exists(AvatarSettingsPath);
         Avatar3DEnabled.IsChecked=SelectedAvatarFile()!=null;
-        try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);}}}catch{}
+        try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);voiceStagePresentation=Math.Clamp(p.Presentation,0,2);if(voiceStagePresentation==1&&!p.Enabled)voiceStagePresentation=0;}}}catch{}
         avatar3DReady=true;
         Loaded+=(_,_)=>RefreshAvatar3D();
     }
     private void SaveAvatar3DSettings(){
         if(!avatar3DReady)return;
-        try{IO.Directory.CreateDirectory(AvatarData);IO.File.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex)));}catch{}
+        try{IO.Directory.CreateDirectory(AvatarData);IO.File.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex,voiceStagePresentation)));}catch{}
     }
     private void RefreshAvatar3D(){
         if(!avatar3DReady||avatar3DClosing||closed||!IsLoaded)return;
@@ -53,8 +53,9 @@ public partial class MainWindow {
             if(!IO.File.Exists(IO.Path.Combine(assets,"index.html")))throw new InvalidOperationException("Renderizador ausente. Extraia o pacote de atualização inteiro.");
             IO.Directory.CreateDirectory(AvatarData);
             web=new WebView2();avatarWeb=web;activeAvatarHost=target;
-            target.Child=web;target.Visibility=Visibility.Visible;
-            SetAvatarFallback(target,false);
+            target.Child=web;
+            // Keep the local portrait until the model has actually loaded.
+            SetAvatarFallback(target,true);
             Avatar3DStatus.Text="Preparando avatar 3D...";
             var env=await CoreWebView2Environment.CreateAsync(null,IO.Path.Combine(AvatarData,"browser"));
             if(closed||session!=avatarSession)return;
@@ -112,7 +113,7 @@ public partial class MainWindow {
         else if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         else if(ReferenceEquals(host,floating3DHost)&&floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
-    private void AvatarFailure(string message){avatarFailed=true;StopAvatar3D();Avatar3DStatus.Text=message+" Use Tentar novamente ou desative o avatar.";}
+    private void AvatarFailure(string message){avatarFailed=true;StopAvatar3D();Avatar3DStatus.Text=message+" Use Tentar novamente ou desative o avatar.";VoiceStageView.SetPresentation(voiceStagePresentation);}
     private void RetryAvatar3D(object sender,RoutedEventArgs e){avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);SaveAvatar3DSettings();}
     private void LoadAvatarModel(){
         if(avatarWebReady&&avatarWeb?.CoreWebView2!=null){

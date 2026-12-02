@@ -20,7 +20,7 @@ public partial class MainWindow {
         if(closed||voiceMicMuted||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening||testCapture!=null||interruptCapture!=null)return;
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase))return;
         string path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
-        if(!System.IO.Directory.Exists(path)){VoiceInterruptStatus.Text="Modelo Vosk ausente.";return;}
+        if(!HasLocalRecognition||!HasVoskNativeLibrary()){VoiceInterruptStatus.Text="Modelo ou biblioteca Vosk ausente. Use o botão Interromper.";return;}
         int generation=++interruptGeneration;VoiceInterruptStatus.Text="Preparando reconhecimento de interrupção...";
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));

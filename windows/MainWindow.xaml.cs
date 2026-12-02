@@ -43,7 +43,7 @@ public partial class MainWindow : Window
     private async void BeginContinuous(object sender,RoutedEventArgs e){
         if(conversation||localFreeTalk||localLoading){EndConversation(sender,e);return;}
         if(busy||listening||localDictation||closed)return;
-        bool local=HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase);
+        bool local=HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)&&HasVoskNativeLibrary();
         bool online=Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password);
         if(!local&&!online&&!VoxtralAvailable){MessageBox.Show(this,"Use o pacote Windows COMPLETO com Vosk para conversar em português sem chave, ou conecte uma chave Groq para reconhecimento online.","Nova • preparar voz",MessageBoxButton.OK,MessageBoxImage.Information);ShowSettings(sender,e);SettingsTabs.SelectedItem=MicrophoneTab;return;}
         var mode=ChooseVoiceMode(local,online);
@@ -162,7 +162,7 @@ public partial class MainWindow : Window
         if(ChatWelcome!=null){ChatWelcome.Visibility=Visibility.Collapsed;Chat.Visibility=Visibility.Visible;}
         var user=name=="Você";var p=new Paragraph{Margin=user?new Thickness(54,0,0,18):new Thickness(0,0,30,18),Padding=new Thickness(16,12,16,12),LineHeight=23};p.SetResourceReference(Block.BackgroundProperty,user?"Nova.Bg.Raised":"Nova.Bg.App");var who=new Run(name){FontSize=12,FontWeight=FontWeights.SemiBold};who.SetResourceReference(TextElement.ForegroundProperty,user?"Nova.Fg.Primary":"Nova.Fg.Muted");p.Inlines.Add(who);p.Inlines.Add(new LineBreak());
         AddReadableText(p,text,name!="Você");if(!user)lastNovaReply=text;
-        Chat.Document.Blocks.Add(p);Chat.ScrollToEnd();
+        Chat.Document.Blocks.Add(p);Chat.ScrollToEnd();RecordVoiceStageMessage(name,text);
     }
     private void StoreKey(object sender,RoutedEventArgs e){try{if(string.IsNullOrWhiteSpace(ApiKey.Password))return;System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(KeyPath)!);NovaProtectedStorage.Write(KeyPath,Encoding.UTF8.GetBytes(ApiKey.Password.Trim()));onlineLastFailed=false;chatBlockedUntil=DateTimeOffset.MinValue;UpdateConnectionStatus();}catch{Status.Text="Não foi possível guardar a chave";}RefreshSmartStatus();}
     private void ForgetKey(object sender,RoutedEventArgs e){ApiKey.Clear();try{System.IO.File.Delete(KeyPath);onlineLastFailed=false;UpdateConnectionStatus();}catch{Status.Text="Não foi possível excluir a chave salva";}RefreshSmartStatus();}

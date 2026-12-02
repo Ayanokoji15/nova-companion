@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Threading;
 namespace NovaCompanion;
 // Liga a tela de voz (VoiceStage) ao estado que o MainWindow já mantém. Só leitura de estado + chamadas aos handlers existentes.
@@ -8,9 +7,11 @@ public partial class MainWindow
 {
     private readonly DispatcherTimer voiceStageTimer=new(){Interval=TimeSpan.FromMilliseconds(80)};
     private bool voiceStageWasActive,voiceStageDismissed,voiceMicMuted;
-    private int voiceStageBlocks,voiceStagePresentation; // portrait (0), VRM (1), orb (2)
+    private int voiceStagePresentation; // portrait (0), VRM (1), orb (2)
+    private bool voiceStageInitialized;
     private void VoiceStageStart(object? sender,EventArgs e)
     {
+        if(voiceStageInitialized)return;voiceStageInitialized=true;
         var s=VoiceStageView;
         s.BackRequested+=()=>voiceStageDismissed=true;
         s.Localize(T);s.SetPresentation(voiceStagePresentation);
@@ -42,7 +43,7 @@ public partial class MainWindow
         voiceStagePresentation=Math.Clamp(mode,0,2);
         VoiceStageView.SetPresentation(voiceStagePresentation);
         if(voiceStagePresentation==1){avatarFailed=false;if(Avatar3DEnabled.IsChecked!=true)Avatar3DEnabled.IsChecked=true;}
-        RefreshAvatar3D();
+        RefreshAvatar3D();SaveAvatar3DSettings();
     }
     private void ToggleVoiceStageMute(){
         if(!conversation&&!localFreeTalk)return;
@@ -69,11 +70,21 @@ public partial class MainWindow
         s.FillPicker(s.Voice,VoiceChoice.Items.Cast<object>(),VoiceChoice.SelectedItem);
         s.FillPicker(s.Lang,LanguageChoice.Items.Cast<object>(),LanguageChoice.SelectedItem);
     }
+    private bool VoiceStageActive=>conversation||localFreeTalk||(localLoading&&!localDictation);
+    private void EnsureVoiceStageSession(){
+        if(voiceStageWasActive)return;
+        voiceStageWasActive=true;voiceStageDismissed=false;
+        VoiceStageView.ClearTranscript();FillVoiceStagePickers();
+    }
+    private void RecordVoiceStageMessage(string name,string text){
+        if(!voiceStageInitialized||!VoiceStageActive||name=="Sistema")return;
+        EnsureVoiceStageSession();VoiceStageView.AddLine(name,text,name=="Você");
+    }
     private void VoiceStageTick(object? sender,EventArgs e)
     {
         if(closed)return;
         var s=VoiceStageView;
-        bool active=conversation||localFreeTalk||(localLoading&&!localDictation);
+        bool active=VoiceStageActive;
         if(!active)
         {
             if(voiceStageWasActive){voiceMicMuted=false;s.ClearTranscript();}
@@ -81,11 +92,7 @@ public partial class MainWindow
             if(s.Visibility!=Visibility.Collapsed){s.Visibility=Visibility.Collapsed;RefreshAvatar3D();}
             return;
         }
-        if(!voiceStageWasActive)
-        {
-            voiceStageWasActive=true;voiceStageDismissed=false;voiceStageBlocks=Chat.Document.Blocks.Count;
-            s.ClearTranscript();FillVoiceStagePickers();
-        }
+        EnsureVoiceStageSession();
         bool show=!voiceStageDismissed&&ChatPage.Visibility==Visibility.Visible&&CodePage.Visibility!=Visibility.Visible;
         var target=show?Visibility.Visible:Visibility.Collapsed;
         if(s.Visibility!=target){s.Visibility=target;if(show)s.Focus();RefreshAvatar3D();}
@@ -107,22 +114,5 @@ public partial class MainWindow
         if(state==VoiceOrbState.Listening)level=Math.Clamp(VoiceMicLevel.Value/100.0,0,1);
         else if(state==VoiceOrbState.Speaking&&Environment.TickCount64-System.Threading.Interlocked.Read(ref avatarLevelAt)<250)level=Math.Clamp(System.Threading.Volatile.Read(ref avatarLevel)*3.5,0,1);
         s.SetLevel(level,AvatarMotion.IsChecked==true);
-        // transcrição: lê os parágrafos que o chat já recebeu
-        var blocks=Chat.Document.Blocks;
-        if(blocks.Count<voiceStageBlocks)voiceStageBlocks=blocks.Count;
-        if(blocks.Count>voiceStageBlocks)
-        {
-            foreach(var block in blocks.Skip(voiceStageBlocks).ToList())
-            {
-                if(block is not Paragraph p)continue;
-                var text=new TextRange(p.ContentStart,p.ContentEnd).Text.Trim();
-                var cut=text.IndexOfAny(new[]{'\r','\n'});
-                if(cut<=0)continue;
-                var who=text[..cut].Trim();var body=text[cut..].Trim();
-                if(who=="Sistema")continue;
-                s.AddLine(who,body,who=="Você");
-            }
-            voiceStageBlocks=blocks.Count;
-        }
     }
 }

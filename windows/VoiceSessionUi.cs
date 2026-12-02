@@ -13,7 +13,7 @@ public partial class MainWindow {
             return IO.File.Exists(IO.Path.Combine(path,"final.mdl"))||IO.File.Exists(IO.Path.Combine(path,"am","final.mdl"));
         }
     }
-    internal static bool HasVoskNativeLibrary(){try{if(!System.Runtime.InteropServices.NativeLibrary.TryLoad("libvosk",out var handle))return false;System.Runtime.InteropServices.NativeLibrary.Free(handle);return true;}catch{return false;}}
+    internal static bool HasVoskNativeLibrary(){try{if(!System.Runtime.InteropServices.NativeLibrary.TryLoad("libvosk",typeof(Vosk.Model).Assembly,null,out var handle))return false;System.Runtime.InteropServices.NativeLibrary.Free(handle);return true;}catch{return false;}}
     private void InitVoiceSessionUi(){
         voiceUiTimer.Tick+=(_,_)=>{
             if(closed)return;
@@ -34,7 +34,7 @@ public partial class MainWindow {
         panel.Children.Add(new TextBlock{Text="Como quer conversar?",FontSize=24,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,12)});
         TextBlock Note(string text)=>new(){Text=text,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,10)};
         int mode=-1;
-        var offline=new Button{Content=local?"Português • reconhecimento local":"Reconhecimento local • pacote ausente",IsEnabled=local,Padding=new Thickness(10)};
+        var offline=new Button{Content=local?"Português • reconhecimento local":!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)?"Reconhecimento local • disponível em português":"Reconhecimento local • modelo ou biblioteca ausente",IsEnabled=local,Padding=new Thickness(10)};
         offline.Click+=(_,_)=>{mode=0;w.DialogResult=true;};
         panel.Children.Add(offline);panel.Children.Add(Note("Ao selecionar esta opção, você autoriza a escuta contínua local até pressionar Parar voz. O áudio fica no computador; o texto pode ser enviado à IA escolhida. Não exige chave Groq."));
         var cloud=new Button{Content=online?"Reconhecimento online • Whisper":"Reconhecimento online • chave Groq ausente",IsEnabled=online,Padding=new Thickness(10)};

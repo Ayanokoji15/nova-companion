@@ -39,7 +39,7 @@ public partial class MainWindow {
         string state=awaitingSpeech?"speaking":busy?"thinking":!voiceMicMuted&&(listening||localFreeTalk&&System.Threading.Volatile.Read(ref localMode)==1||localAwake)?"listening":DateTimeOffset.UtcNow-lastInteraction<TimeSpan.FromSeconds(6)?"happy":"idle";
         string label=state switch{"speaking"=>"Falando","listening"=>"Ouvindo","thinking"=>"Pensando","happy"=>"Disponível",_=>"Em espera"};
         UpdateAvatar3D(state);
-        if(floatingPortrait?.RenderTransform is ScaleTransform transform){double scale=AvatarMotion.IsChecked==true?1+Math.Clamp(avatarSmooth*3.5,0,1)*.025:1;transform.ScaleX=scale;transform.ScaleY=scale;}
+        if(floatingPortrait?.RenderTransform is ScaleTransform transform){double scale=AvatarMotion.IsChecked==true&&SystemParameters.ClientAreaAnimation?1+Math.Clamp(avatarSmooth*3.5,0,1)*.025:1;transform.ScaleX=scale;transform.ScaleY=scale;}
         if(floatingState!=null)floatingState.Text=AssistantName+" • "+label;
     }
     private void AvatarSettingsChanged(object sender,RoutedEventArgs e){if(!experienceReady)return;SaveExperience();UpdateAvatar();}
