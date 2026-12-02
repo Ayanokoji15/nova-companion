@@ -74,10 +74,10 @@ public partial class MainWindow : Window
             }
             var liveTurn=realtimeTurn;
             audioStream=new System.IO.MemoryStream();
-            recorder=new NAudio.Wave.WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new NAudio.Wave.WaveFormat(16000,16,1),BufferMilliseconds=100};
+            var capture=new NAudio.Wave.WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new NAudio.Wave.WaveFormat(16000,16,1),BufferMilliseconds=100};recorder=capture;
             audioWriter=new NAudio.Wave.WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(audioStream),recorder.WaveFormat);
             recorder.DataAvailable+=(_,ev)=>{
-                if(voiceMicMuted||discardAudio)return;
+                if(!ReferenceEquals(recorder,capture)||voiceMicMuted||discardAudio)return;
                 if(liveTurn?.Failed==true){Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(realtimeTurn,liveTurn)&&!finishing)StopRecording();}));return;}
                 try{audioWriter?.Write(ev.Buffer,0,ev.BytesRecorded);liveTurn?.Append(ev.Buffer,ev.BytesRecorded);}catch{return;}
                 double energy=0;int count=ev.BytesRecorded/2;
@@ -87,11 +87,11 @@ public partial class MainWindow : Window
                 if(!voiced){noiseFloor=noiseFloor*.95+rms*.05;consecutiveVoiceFrames=0;}
                 else if(++consecutiveVoiceFrames>=2){System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);System.Threading.Volatile.Write(ref heardSpeech,true);}
             };
-            recorder.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>await FinishWhisper(ev.Exception)));
+            capture.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>{if(ReferenceEquals(recorder,capture))await FinishWhisper(ev.Exception);}));
             recorder.StartRecording();listening=true;Mic.Content=T("Finalizar");Status.Text=wakePending?"Aguardando nome: "+wakeWord:conversation?"Conversa contínua • ouvindo":"Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();UpdateVoiceSessionUi();
         }catch{conversation=false;discardAudio=true;CleanupAudio();Status.Text="Não consegui acessar o microfone. Confira as permissões do Windows.";UpdateVoiceSessionUi();}
     }
-    private void StopRecording(){if(finishing)return;finishing=true;silenceTimer.Stop();recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;CleanupAudio();}}
+    private void StopRecording(){if(finishing)return;finishing=true;silenceTimer.Stop();recordTimer.Stop();try{recorder?.StopRecording();}catch{discardAudio=true;conversation=false;wakePending=false;CleanupAudio();Status.Text="Falha ao encerrar a gravação. Inicie uma nova conversa por voz.";UpdateVoiceSessionUi();}}
     private void CleanupAudio(){realtimeTurn?.Dispose();realtimeTurn=null;silenceTimer.Stop();recordTimer.Stop();try{audioWriter?.Dispose();}catch{}audioWriter=null;try{recorder?.Dispose();}catch{}recorder=null;audioStream?.Dispose();audioStream=null;audioKey="";listening=false;Mic.Content=T("Microfone");}
     private async Task FinishWhisper(Exception? error){
         if(recorder==null)return;
@@ -176,7 +176,7 @@ public partial class MainWindow : Window
         if(busy)return;
         if(recorder!=null){StopRecording();return;}
         StopLocalWake();StopVoiceEngine();if(testCapture!=null)StopMicTest();
-        if(!listening&&HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){await StartLocalWakeCore(false,true,true);return;}
+        if(!listening&&HasLocalRecognition&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){if(!HasVoskNativeLibrary()){Status.Text="Biblioteca Vosk indisponível. Confira o pacote completo ou use outro modo de ditado.";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}await StartLocalWakeCore(false,true,true);return;}
         if(!listening&&CloudSpeech.IsChecked==true&&Online.IsChecked==true&&!string.IsNullOrWhiteSpace(ApiKey.Password)){StartWhisper();return;}
         try{
             if(listening){recognizer?.RecognizeAsyncStop();return;}
