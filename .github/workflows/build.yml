@@ -88,6 +88,9 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path out/windows/NovaCompanion.exe)) { throw 'Executable missing' }
+          foreach ($native in @('libvosk.dll','libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll')) {
+            if (-not (Select-String -Path out/windows/NovaCompanion.exe -Pattern ([regex]::Escape($native)) -Quiet)) { throw "Vosk native library not bundled: $native" }
+          }
           if (!(Test-Path out/windows/avatar3d/index.html)) { throw 'Renderer missing' }
           foreach ($file in @('model.vrm','LICENSE.txt','SHA256SUMS.txt')) {
             if (!(Test-Path "out/windows/avatar-pack/$file")) { throw "Default avatar file missing: $file" }
