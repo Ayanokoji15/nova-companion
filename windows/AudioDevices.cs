@@ -25,7 +25,7 @@ public partial class MainWindow {
         AudioInfo.Text=AudioInput.Items.Count>1?T("Selecione e teste seu microfone."):T("Nenhum microfone encontrado.");
     }
     private int SelectedMicrophone=>(AudioInput.SelectedItem as AudioDevice)?.Number??-1;
-    private void SaveAudioDevice(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(AudioPreferencePath)!);System.IO.File.WriteAllText(AudioPreferencePath,(AudioInput.SelectedItem as AudioDevice)?.Name??"");}catch{}}
+    private void SaveAudioDevice(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(AudioPreferencePath)!);NovaPreferenceFile.WriteAllText(AudioPreferencePath,(AudioInput.SelectedItem as AudioDevice)?.Name??"");}catch{}}
     private void MeasureAudio(byte[] buffer,int count){
         int peak=0;for(int i=0;i+1<count;i+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(buffer,i)));
         int old;do{old=System.Threading.Volatile.Read(ref testPeak);if(old>=peak)break;}while(System.Threading.Interlocked.CompareExchange(ref testPeak,peak,old)!=old);

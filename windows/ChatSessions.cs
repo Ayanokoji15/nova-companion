@@ -12,7 +12,7 @@ public partial class MainWindow {
     private bool chatHistoryReady,refreshingChatList,restoringChat,archiveProtected;
     private string HistoryPreferencePath=>IO.Path.Combine(IO.Path.GetDirectoryName(HistoryPath)!,"history-choice.txt");
     private string HistoryChoice(){try{return IO.File.Exists(HistoryPreferencePath)?IO.File.ReadAllText(HistoryPreferencePath).Trim():"";}catch{return "";}}
-    private void SaveHistoryChoice(bool enabled){try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(HistoryPreferencePath)!);IO.File.WriteAllText(HistoryPreferencePath,enabled?"on":"off");}catch{}}
+    private void SaveHistoryChoice(bool enabled){try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(HistoryPreferencePath)!);NovaPreferenceFile.WriteAllText(HistoryPreferencePath,enabled?"on":"off");}catch{}}
     private string ChatArchivePath=>IO.Path.Combine(IO.Path.GetDirectoryName(HistoryPath)!,"conversations-v1.dpapi");
     private void InitChatSessions(){
         restoringChat=true;

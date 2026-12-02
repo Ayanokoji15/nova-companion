@@ -10,7 +10,7 @@ public partial class MainWindow {
     private bool updateReady,checkingUpdate;
     private string UpdatePreferencePath=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"updates-enabled.txt");
     private void LoadUpdatePreference(){try{AutoUpdateCheck.IsChecked=IO.File.Exists(UpdatePreferencePath)&&IO.File.ReadAllText(UpdatePreferencePath)=="1";}catch{}updateReady=true;if(AutoUpdateCheck.IsChecked==true)_=CheckUpdateCore();}
-    private void UpdatePreferenceChanged(object sender,RoutedEventArgs e){if(!updateReady)return;try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(UpdatePreferencePath)!);IO.File.WriteAllText(UpdatePreferencePath,AutoUpdateCheck.IsChecked==true?"1":"0");}catch{UpdateStatus.Text="Não foi possível salvar preferência.";}}
+    private void UpdatePreferenceChanged(object sender,RoutedEventArgs e){if(!updateReady)return;try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(UpdatePreferencePath)!);NovaPreferenceFile.WriteAllText(UpdatePreferencePath,AutoUpdateCheck.IsChecked==true?"1":"0");}catch{UpdateStatus.Text="Não foi possível salvar preferência.";}}
     private async void CheckNovaUpdate(object sender,RoutedEventArgs e)=>await CheckUpdateCore();
     private async Task CheckUpdateCore(){
         if(checkingUpdate||closed)return;checkingUpdate=true;UpdateStatus.Text="Verificando versões publicadas...";

@@ -23,7 +23,7 @@ public static class UiTheme
         var next=new ResourceDictionary{Source=uri};
         if(merged.Count>0)merged[0]=next;else merged.Add(next);
         if(!save)return;
-        try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(PathFile)!);IO.File.WriteAllText(PathFile,Mode);}catch{}
+        try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(PathFile)!);NovaPreferenceFile.WriteAllText(PathFile,Mode);}catch{}
     }
     private static bool SystemUsesLight()
     {

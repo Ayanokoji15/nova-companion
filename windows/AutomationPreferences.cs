@@ -16,7 +16,7 @@ public partial class MainWindow {
     }
     private void SaveAutomationPreferences(){
         if(!automationReady)return;
-        try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(AutomationPath)!);IO.File.WriteAllText(AutomationPath,JsonSerializer.Serialize(AutomationMaster.IsChecked==true));}
+        try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(AutomationPath)!);NovaPreferenceFile.WriteAllText(AutomationPath,JsonSerializer.Serialize(AutomationMaster.IsChecked==true));}
         catch{Status.Text="Não foi possível salvar automação.";}
     }
     private void AutomationMasterChanged(object sender,RoutedEventArgs e){

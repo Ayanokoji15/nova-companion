@@ -36,7 +36,7 @@ public partial class MainWindow {
         try{
             var model=await Task.Run(()=>new Vosk.Model(path));
             if(closed||generation!=localGeneration||busy||listening||conversation||testCapture!=null){model.Dispose();if(!closed&&generation==localGeneration)LocalWakeStatus.Text="O microfone ficou ocupado. Tente novamente.";return;}
-            localFreeTalk=freeTalk;localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f);localAwake=false;previousLocalMode=0;localPending=0;
+            localFreeTalk=freeTalk;localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f,StopGrammar);localAwake=false;previousLocalMode=0;localPending=0;
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=100};localWakeCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
                 string? result=null;int mode=System.Threading.Volatile.Read(ref localMode);
@@ -79,7 +79,7 @@ public partial class MainWindow {
         }
         localAwake=false;LocalWakeStatus.Text=localFreeTalk?"Conversa local • ouvindo":"Escuta local • aguardando "+AssistantName;
         if(NormalizeWake(result).TrimEnd('.','!','?') is "encerrar voz" or "parar conversa"){EndConversation(this,new RoutedEventArgs());return;}
-        ShowChat(this,new RoutedEventArgs());Input.Text=result;discardAudio=false;Submit();
+        discardAudio=false;Submit(result);
     }
     private void FinishLocalDictation(){
         if(!localDictation)return;string? tail=null;

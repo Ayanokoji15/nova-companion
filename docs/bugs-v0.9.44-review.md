@@ -24,3 +24,12 @@ Base: 6dbda01. Revisão estática, sem execução Windows.
 5. Testar ditado sem DLL Vosk; deve indicar pacote ausente, sem enviar áudio automaticamente.
 
 Nenhum bump de versão. CI e execução física pendentes.
+
+## Lote 2 — correções e revisão solicitada ao Mistral
+- P1 rascunho/anexo: Submit recebe texto falado separadamente, não limpa Input nem consome anexo de chat; texto falado não muda página atual. Envio manual permanece intacto.
+- P1 ditado Windows: não abre silenciosamente o microfone padrão se outro dispositivo foi escolhido. Exibe explicação e alternativas (Vosk/Whisper). Limitação da API nativa permanece explícita.
+- P2 idioma: alterar interface preserva idioma de reconhecimento durante sessão ativa/ditado/fala; mudança explícita de idioma de conversa continua encerrando para reconfigurar. Estados da voz passam pelo tradutor existente; tradução integral das mensagens dinâmicas ainda não concluída.
+- P2 pare: gramática Vosk restrita, validação de texto final em vez de hipótese parcial; testes de aceitação/rejeição de comandos. Pode acrescentar latência; falso positivo/eco devem ser medidos no Windows.
+- P2 preferências: helper NovaPreferenceFile usa temporário exclusivo no mesmo diretório, flush e substituição; aplicado a 12 arquivos de preferências, mantém formato. Não altera cofre DPAPI. Testes de criação/substituição/limpeza adicionados.
+
+Solicitação ao Mistral: revisar este lote, especialmente Submit, compatibilidade do construtor Vosk com gramática, arquivos de preferências e CI; reconciliar a remoção de mouthTimer do PR #5 em MainWindow.xaml.cs/VoiceEngine.cs sem descartar as correções. Não declarar testes de áudio aprovados sem execução física. Sem mudança de versão.

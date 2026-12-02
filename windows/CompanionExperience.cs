@@ -30,7 +30,7 @@ public partial class MainWindow {
     }
     private void SaveExperience(){
         if(!experienceReady)return;
-        try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ExperiencePath)!);IO.File.WriteAllText(ExperiencePath,JsonSerializer.Serialize(new ExperiencePrefs(AvatarPalette.SelectedIndex,AvatarMotion.IsChecked==true,FloatingAvatarEnabled.IsChecked==true)));}catch{}
+        try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ExperiencePath)!);NovaPreferenceFile.WriteAllText(ExperiencePath,JsonSerializer.Serialize(new ExperiencePrefs(AvatarPalette.SelectedIndex,AvatarMotion.IsChecked==true,FloatingAvatarEnabled.IsChecked==true)));}catch{}
     }
     private void SetAvatarAudio(double level,long generation){if(System.Threading.Volatile.Read(ref voiceGeneration)!=generation)return;System.Threading.Volatile.Write(ref avatarLevel,level);System.Threading.Interlocked.Exchange(ref avatarLevelAt,Environment.TickCount64);}
     private void UpdateAvatar(){

@@ -29,7 +29,7 @@ public partial class MainWindow {
     }
     private void SaveAvatar3DSettings(){
         if(!avatar3DReady)return;
-        try{IO.Directory.CreateDirectory(AvatarData);IO.File.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex,voiceStagePresentation)));}catch{}
+        try{IO.Directory.CreateDirectory(AvatarData);NovaPreferenceFile.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex,voiceStagePresentation)));}catch{}
     }
     private void RefreshAvatar3D(){
         if(!avatar3DReady||avatar3DClosing||closed||!IsLoaded)return;

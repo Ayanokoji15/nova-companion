@@ -19,7 +19,7 @@ public partial class MainWindow {
         if(!connectionPreferencesReady)return;
         try{
             IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ConnectionPath)!);
-            IO.File.WriteAllText(ConnectionPath,JsonSerializer.Serialize(new ConnectionPreferences(Online.IsChecked==true,WebSearch.IsChecked==true,ChatModel.SelectedIndex,true,SmartFallback)));
+            NovaPreferenceFile.WriteAllText(ConnectionPath,JsonSerializer.Serialize(new ConnectionPreferences(Online.IsChecked==true,WebSearch.IsChecked==true,ChatModel.SelectedIndex,true,SmartFallback)));
         }catch{Status.Text="Não foi possível salvar preferências de conexão.";}
     }
     private void ConnectionChanged(object sender,RoutedEventArgs e){

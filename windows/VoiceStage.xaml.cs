@@ -64,7 +64,7 @@ public partial class VoiceStage : UserControl
         mutedNow=muted;MuteButton.IsEnabled=available;
         MuteButton.Content=translate(muted?"Ativar microfone":"Silenciar microfone");
         System.Windows.Automation.AutomationProperties.SetName(MuteButton,translate(muted?"Ativar microfone":"Silenciar microfone"));
-        MuteButton.ToolTip=available?"Ctrl+M • descarta áudio pendente":"Inicie uma conversa por voz.";
+        MuteButton.ToolTip=available?"Ctrl+M • "+translate("Silenciar microfone"):translate("Conversa por voz");
     }
     public void ClearTranscript(){Transcript.Children.Clear();}
     public void AddLine(string who,string text,bool isUser)
