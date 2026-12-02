@@ -9,7 +9,18 @@ public partial class VoiceStage : UserControl
     public event Action<ComboBox,object?>? DevicePicked;
     public Border AvatarHost=>StageAvatarHost;
     private int presentation;
-    private bool modelShown;
+    private bool modelShown,mutedNow;
+    private Func<string,string> translate=value=>value;
+    public void Localize(Func<string,string> lookup){
+        translate=lookup;
+        StageTitle.Text=translate("Conversa por voz");BackButton.Content=translate("← Voltar ao chat");
+        FloatButton.Content=translate("Avatar flutuante");InterruptButton.Content=translate("Interromper");
+        EndButton.Content=translate("Encerrar conversa");AudioExpander.Header=translate("Áudio e voz");
+        MicLabel.Text=translate("Microfone");OutLabel.Text=translate("Saída de áudio");
+        VoiceLabel.Text=translate("Voz");LangLabel.Text=translate("Idioma");
+        LanguageNotice.Text=translate("Trocar o idioma encerra a conversa atual para reconfigurar o reconhecimento.");
+        SetMuteAvailable(MuteButton.IsEnabled,mutedNow);RefreshPresentation();
+    }
     public void SetPresentation(int mode)
     {
         presentation=Math.Clamp(mode,0,2);
@@ -22,8 +33,8 @@ public partial class VoiceStage : UserControl
         StageAvatarHost.Visibility=vrm?Visibility.Visible:Visibility.Collapsed;
         Portrait.Visibility=!vrm&&presentation!=2?Visibility.Visible:Visibility.Collapsed;
         Orb.Visibility=presentation==2?Visibility.Visible:Visibility.Collapsed;
-        AvatarButton.Content=presentation switch{1=>"Visual: VRM",2=>"Visual: esfera",_=>"Visual: retrato"};
-        VisualStatus.Text=presentation switch{1=>vrm?"Modelo VRM • alternativo":"VRM indisponível ou flutuante • retrato 2D",2=>"Esfera",_=>"Retrato 2D • NOVA"};
+        AvatarButton.Content=translate(presentation switch{1=>"Visual: VRM",2=>"Visual: esfera",_=>"Visual: retrato"});
+        VisualStatus.Text=translate(presentation switch{1=>vrm?"Modelo VRM • alternativo":"VRM indisponível ou flutuante • retrato 2D",2=>"Esfera",_=>"Retrato 2D • NOVA"});
     }
     internal static Image CreatePortrait()=>new Image
     {
@@ -50,9 +61,9 @@ public partial class VoiceStage : UserControl
     }
     public void SetMuteAvailable(bool available,bool muted)
     {
-        MuteButton.IsEnabled=available;
-        MuteButton.Content=muted?"Ativar microfone":"Silenciar microfone";
-        System.Windows.Automation.AutomationProperties.SetName(MuteButton,muted?"Ativar microfone":"Silenciar microfone");
+        mutedNow=muted;MuteButton.IsEnabled=available;
+        MuteButton.Content=translate(muted?"Ativar microfone":"Silenciar microfone");
+        System.Windows.Automation.AutomationProperties.SetName(MuteButton,translate(muted?"Ativar microfone":"Silenciar microfone"));
         MuteButton.ToolTip=available?"Ctrl+M • descarta áudio pendente":"Inicie uma conversa por voz.";
     }
     public void ClearTranscript(){Transcript.Children.Clear();}
