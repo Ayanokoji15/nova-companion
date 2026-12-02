@@ -197,6 +197,10 @@ Equal("Speech list and bold",NovaInteractionRules.CleanSpeechFormatting("- **Abr
 Equal("Speech punctuation preserved",NovaInteractionRules.CleanSpeechFormatting("Olá! Tudo bem? 3,5 - 2 = 1,5."),"Olá! Tudo bem? 3,5 - 2 = 1,5.");
 Equal("Speech link label",NovaInteractionRules.CleanSpeechFormatting("[Documentação](https://example.com)"),"Documentação");
 Equal("Speech divider",NovaInteractionRules.CleanSpeechFormatting("---"),"");
+Equal("Provider speech strips one header",NovaInteractionRules.StripProviderHeaders("**OpenRouter Free**\n\nOlá!",new[]{"OpenRouter Free"}),"Olá!");
+Equal("Provider speech strips repeated headers",NovaInteractionRules.StripProviderHeaders("**OpenRouter Free**\r\n\r\nOpenRouter Free\r\n\r\nOlá!",new[]{"OpenRouter Free"}),"Olá!");
+Equal("Provider speech preserves inline mention",NovaInteractionRules.StripProviderHeaders("O OpenRouter Free é um provedor.",new[]{"OpenRouter Free"}),"O OpenRouter Free é um provedor.");
+Equal("Provider speech preserves unknown heading",NovaInteractionRules.StripProviderHeaders("**Estudos**\n\nOlá!",new[]{"OpenRouter Free"}),"**Estudos**\n\nOlá!");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 
