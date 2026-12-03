@@ -291,3 +291,10 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 - Feedback do usuário: a RC1 abriu retrato estático em vez do Companion 3D. Alterado para VRM por padrão; perfis antigos com 3D habilitado e retrato padrão migram uma vez; seleção explícita posterior é preservada. Retrato permanece uma escolha manual, não substituto silencioso do modelo 3D.
 - WebView2 permanece visível durante inicialização. Falhas exibem diagnóstico, esfera e botão Tentar novamente. Avatar flutuante acompanha modo visual. Respeitada preferência de animação do Windows.
 - O VRM distribuído ainda é o modelo alternativo VTubeMe CC BY 4.0, NÃO a personagem do retrato. A criação/importação de um VRM articulado da personagem escolhida continua pendente; não apresentar imagem estática como 3D. Testes físicos pendentes.
+
+
+## 15. Revisão RC2 e retomada de voz — ChatGPT (03/12/2026)
+
+- PR #7 integrado em `2eb873d`: CI do head `d3d6ec8` (run 46910387040) aprovou Windows, Android e avatar; validação física pendente.
+- PR #6: head `9a2b55b`, run 46927819961 aprovou Windows, Android e avatar; FULL/voz/offline foram pulados. Identificada chave implícita ScrollBar duplicada em `NovaControls.xaml`; removida apenas a declaração antiga, preservando o template do Mistral (`a83486a`). A integração depende de novo CI e validação FULL.
+- Antigravity indisponível por cota: ChatGPT assume investigação e regressões de voz, sem retirar créditos. RC3 condicionada à validação conjunta; sem release estável ou alegação de testes físicos.
