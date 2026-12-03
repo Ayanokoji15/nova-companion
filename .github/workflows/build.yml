@@ -288,7 +288,7 @@ jobs:
           name: Nova-Companion-Windows-COMPLETO
           path: out/windows/
       - name: Download optional offline bundle when built
-        continue-on-error: true
+        if: needs.offline-windows.result == 'success'
         uses: actions/download-artifact@v7
         with:
           name: Nova-Offline-Windows-x64-${{ github.ref_name }}
