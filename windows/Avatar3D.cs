@@ -100,7 +100,7 @@ public partial class MainWindow {
                     var type=doc.RootElement.GetProperty("type").GetString();
                     if(type=="ready"){avatarWebReady=true;LoadAvatarModel();}
                     else if(type=="materials"&&doc.RootElement.TryGetProperty("names",out var names)&&names.ValueKind==JsonValueKind.Array){AvatarMaterial.Items.Clear();foreach(var name in names.EnumerateArray().Take(100)){if(name.ValueKind==JsonValueKind.String)AvatarMaterial.Items.Add(name.GetString()??"Material");}AvatarMaterial.SelectedIndex=AvatarMaterial.Items.Count>0?0:-1;AvatarTint.SelectedIndex=0;}
-                    else if(type=="loaded"){avatarLoaded=true;SetAvatarStatus(IO.File.Exists(AvatarModel)?"Modelo VRM importado.":"Modelo 3D alternativo • VTubeMe (CC BY 4.0)",false);SetAvatarFallback(target,false);}
+                    else if(type=="loaded"){avatarLoaded=true;SetAvatarStatus(IO.File.Exists(AvatarModel)?"Modelo VRM importado.":"NOVA V2 • modelo padrão (base VRoid Project)",false);SetAvatarFallback(target,false);}
                     else if(type=="error"){AvatarFailure("Não foi possível renderizar o modelo VRM. Confira o arquivo ou o WebView2.");}
                 }catch{}
             };
