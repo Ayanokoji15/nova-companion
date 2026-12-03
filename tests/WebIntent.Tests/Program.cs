@@ -248,6 +248,10 @@ Equal("VRM rejects external texture",AcceptVrm(vrm1Fixture[..^1]+""","images":[{
 Equal("VRM accepts embedded texture declaration",AcceptVrm(vrm1Fixture[..^1]+""","images":[{"uri":"data:image/png;base64,AA=="}]}""").ToString(),"True");
 Equal("VRM rejects header",AcceptVrm(vrm1Fixture,badHeader:true).ToString(),"False");
 Equal("VRM rejects truncated container",AcceptVrm(vrm1Fixture,truncated:true).ToString(),"False");
+Equal("Normal speech permits Piper fallback",NovaVoiceRules.AllowPiperFallback(false,false,false).ToString(),"True");
+Equal("Explicit Piper test disallows fallback",NovaVoiceRules.AllowPiperFallback(true,false,false).ToString(),"False");
+Equal("Canceled Piper disallows fallback",NovaVoiceRules.AllowPiperFallback(false,false,true).ToString(),"False");
+Equal("Closed window disallows fallback",NovaVoiceRules.AllowPiperFallback(false,true,false).ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

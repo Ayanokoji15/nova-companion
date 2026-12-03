@@ -262,3 +262,10 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 - Feedback do usuário: a RC1 abriu retrato estático em vez do Companion 3D. Alterado para VRM por padrão; perfis antigos com 3D habilitado e retrato padrão migram uma vez; seleção explícita posterior é preservada. Retrato permanece uma escolha manual, não substituto silencioso do modelo 3D.
 - WebView2 permanece visível durante inicialização. Falhas exibem diagnóstico, esfera e botão Tentar novamente. Avatar flutuante acompanha modo visual. Respeitada preferência de animação do Windows.
 - O VRM distribuído ainda é o modelo alternativo VTubeMe CC BY 4.0, NÃO a personagem do retrato. A criação/importação de um VRM articulado da personagem escolhida continua pendente; não apresentar imagem estática como 3D. Testes físicos pendentes.
+
+
+## 15-A. Voz RC2 — ChatGPT (03/12/2026)
+- Antigravity indisponível por cota; ChatGPT assume regressões de voz temporariamente, mantendo contribuições anteriores.
+- PR #7 mesclado em `2eb873d` (CI do head run 46910387040 verde; sem testes físicos).
+- PR #9: botão de teste de voz não passava `test:true`, mascarando falhas Piper por fallback Windows. Correção e quatro regressões de política de fallback; CI pendente. Commits `4e3b3ff`, `5ef86a6`, `2903d4a`.
+- RC3 aguarda CI conjunto, instalador FULL e integração segura do PR #6; não publicar estável nem declarar testes físicos.
