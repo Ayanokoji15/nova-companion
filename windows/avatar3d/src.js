@@ -7,14 +7,14 @@ const send=(type,detail='')=>host?.postMessage({type,detail});
 let renderer,vrm=null,head=null,paused=false,state={mood:'idle',level:0,motion:true,quality:1,framing:0};
 let loadId=0,frame=0,last=0,elapsed=0;let blinkAt=-10,nextBlink=1.5,doubleBlink=false;const pose={x:0,y:0,happy:0};let bounds=null,mouth=0,materials=[],lastTint='';const gaze=new THREE.Object3D();
 const scene=new THREE.Scene();scene.add(gaze);
-scene.background=new THREE.Color('#202638');
+scene.background=new THREE.Color('#211d32');
 const camera=new THREE.PerspectiveCamera(33,1,.03,30);
 camera.position.set(0,1.45,2);
 const clock=new THREE.Clock();
-scene.add(new THREE.HemisphereLight(0xf3f5ff,0x9ba3bb,1.15));
-const key=new THREE.DirectionalLight(0xfff5ed,.9);key.position.set(1.5,2.1,4);scene.add(key);
-const fill=new THREE.DirectionalLight(0xe9edff,.72);fill.position.set(-2,1.6,3);scene.add(fill);
-const rim=new THREE.DirectionalLight(0xd5cfff,.5);rim.position.set(0,2.5,-2);scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xf6f2ff,0xaaa1c5,1.2));
+const key=new THREE.DirectionalLight(0xfff7f2,.82);key.position.set(1.5,2.1,4);scene.add(key);
+const fill=new THREE.DirectionalLight(0xe8e2ff,.7);fill.position.set(-2,1.6,3);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xd5cfff,.6);rim.position.set(0,2.5,-2);scene.add(rim);
 function size(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio,state.quality===0?1:state.quality===2?2:1.35));renderer.setSize(Math.max(1,innerWidth),Math.max(1,innerHeight),false);camera.aspect=Math.max(1,innerWidth)/Math.max(1,innerHeight);camera.updateProjectionMatrix();frameCamera();}
 function cleanup(model){if(!model)return;scene.remove(model.scene);VRMUtils.deepDispose(model.scene);}
 async function loadModel(){
@@ -31,7 +31,7 @@ async function loadModel(){
   VRMUtils.rotateVRM0(vrm);
   scene.add(vrm.scene);
   head=vrm.humanoid.getNormalizedBoneNode('head');
-  for(const side of ['left','right']){const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');if(arm)arm.rotation.z=(side==='left'?-1:1)*1.12;}
+  for(const side of ['left','right']){const sign=side==='left'?-1:1;const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');const elbow=vrm.humanoid.getNormalizedBoneNode(side+'LowerArm');if(arm)arm.rotation.z=sign*1.15;if(elbow)elbow.rotation.z=sign*.12;}
   vrm.update(0);vrm.scene.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(vrm.scene);
   const center=box.getCenter(new THREE.Vector3());const dims=box.getSize(new THREE.Vector3());const height=Math.max(.1,dims.y);
@@ -49,10 +49,10 @@ function frameCamera(){
  const aspect=Math.max(.1,camera.aspect);
  const verticalTan=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
  // Fit both axes with breathing room; never zoom into the face on a narrow sidebar.
- const portraitHeight=height*.39;
+ const portraitHeight=height*.44;
  const target=full?center.clone():new THREE.Vector3(hp.x,top-portraitHeight*.54,hp.z);
  const viewHeight=full?height*1.15:portraitHeight;
- const viewWidth=full?Math.max(width,height*.35)*1.12:height*.43;
+ const viewWidth=full?Math.max(width,height*.35)*1.12:height*.48;
  const distance=Math.max(viewHeight/(2*verticalTan),viewWidth/(2*verticalTan*aspect))+(full?depth*.5:height*.055);
  camera.position.copy(target).add(new THREE.Vector3(0,0,distance));camera.lookAt(target);
  camera.near=.01;camera.far=Math.max(20,height*15);camera.updateProjectionMatrix();
