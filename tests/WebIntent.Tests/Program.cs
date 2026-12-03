@@ -210,6 +210,9 @@ Equal("Stop wake command",NovaVoiceRules.IsStopWord("Nova pare!").ToString(),"Tr
 Equal("Stop accented",NovaVoiceRules.IsStopWord("Silêncio.").ToString(),"True");
 Equal("Stop rejects longer sentence",NovaVoiceRules.IsStopWord("não pare de falar").ToString(),"False");
 Equal("Stop rejects unknown",NovaVoiceRules.IsStopWord("[unk]").ToString(),"False");
+Equal("Voice stop requires confirmation",NovaVoiceRules.StopConfirmed(false,0).ToString(),"False");
+Equal("Voice stop confirms within window",NovaVoiceRules.StopConfirmed(true,6000).ToString(),"True");
+Equal("Voice stop expires after window",NovaVoiceRules.StopConfirmed(true,6001).ToString(),"False");
 var prefDir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"nova-pref-test-"+Guid.NewGuid().ToString("N"));
 try{
     System.IO.Directory.CreateDirectory(prefDir);

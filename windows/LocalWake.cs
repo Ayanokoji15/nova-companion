@@ -14,6 +14,7 @@ public partial class MainWindow {
     private bool localLoading,localAwake,localFreeTalk,localDictation;
     private long localDeadline;
     private int localGeneration,localPending;
+    private long localStopPending;
     private void InitLocalWake(){localGateTimer.Tick+=(_,_)=>UpdateLocalGate();}
     private void UpdateLocalGate(){
         if(localWakeCapture==null)return;
@@ -46,7 +47,7 @@ public partial class MainWindow {
                         if(!ReferenceEquals(localWakeCapture,capture)||localRecognizer==null)return;
                         if(mode!=previousLocalMode){localRecognizer.Reset();localStopRecognizer?.Reset();previousLocalMode=mode;}
                         if(mode==0||System.Threading.Volatile.Read(ref localPending)!=0)return;
-                        if(mode==2){if(localStopRecognizer!=null){var stop=ReadStopWord(localStopRecognizer,ev.Buffer,ev.BytesRecorded);if(IsStopWord(stop)){result=stop;localStopRecognizer.Reset();System.Threading.Interlocked.Exchange(ref localPending,1);}}}
+                        if(mode==2){if(localStopRecognizer!=null){var stop=ReadStopWord(localStopRecognizer,ev.Buffer,ev.BytesRecorded);if(IsStopWord(stop)){localStopRecognizer.Reset();long now=Environment.TickCount64;long pending=System.Threading.Volatile.Read(ref localStopPending);bool confirmed=NovaVoiceRules.StopConfirmed(pending!=0,now-pending);System.Threading.Volatile.Write(ref localStopPending,confirmed?0:now);if(confirmed){result=stop;System.Threading.Interlocked.Exchange(ref localPending,1);}else Dispatcher.BeginInvoke(new Action(()=>{if(generation==localGeneration&&awaitingSpeech)LocalWakeStatus.Text="Reconheci \"pare\". Diga de novo para confirmar (evita eco da fala da Nova).";}));}}}
                         else if(localRecognizer.AcceptWaveform(ev.Buffer,ev.BytesRecorded)){
                             using var doc=JsonDocument.Parse(localRecognizer.Result());
                             result=doc.RootElement.GetProperty("text").GetString();
@@ -88,7 +89,7 @@ public partial class MainWindow {
     }
     private void StopLocalWake(){
         if(localDictation){localDictation=false;listening=false;if(Mic!=null)Mic.Content=T("Microfone");}
-        localGeneration++;localLoading=false;localFreeTalk=false;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);localAwake=false;
+        localGeneration++;localLoading=false;localFreeTalk=false;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);System.Threading.Volatile.Write(ref localStopPending,0);localAwake=false;
         WaveInEvent? capture;lock(localLock){capture=localWakeCapture;localWakeCapture=null;try{localRecognizer?.Dispose();}catch{}localRecognizer=null;try{localStopRecognizer?.Dispose();}catch{}localStopRecognizer=null;try{localModel?.Dispose();}catch{}localModel=null;}
         try{capture?.StopRecording();}catch{}try{capture?.Dispose();}catch{}
         if(LocalWakeButton!=null)LocalWakeButton.Content="Iniciar escuta local";
