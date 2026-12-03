@@ -25,6 +25,7 @@ public partial class MainWindow {
         try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);voiceStagePresentation=p.VisualSchema<1&&p.Enabled&&p.Presentation==0?1:Math.Clamp(p.Presentation,0,2);if(voiceStagePresentation==1&&!p.Enabled)voiceStagePresentation=2;}}}catch{}
         avatar3DReady=true;VoiceStageView.SetPresentation(voiceStagePresentation);SaveAvatar3DSettings();
         Loaded+=(_,_)=>RefreshAvatar3D();
+        AvatarPreviewPanel.IsVisibleChanged+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)RefreshAvatar3D();}));
     }
     private void SaveAvatar3DSettings(){
         if(!avatar3DReady)return;
@@ -33,7 +34,8 @@ public partial class MainWindow {
     private void RefreshAvatar3D(){
         if(!avatar3DReady||avatar3DClosing||closed||!IsLoaded)return;
         if(voiceStagePresentation!=1){if(avatarWeb!=null)StopAvatar3D();return;}
-        var target=floating3DHost??(VoiceStageView.IsVisible?VoiceStageView.AvatarHost:null);
+        // Settings preview takes priority only while its own tab is visible.
+        var target=AvatarPreviewPanel.IsVisible?AvatarPreviewHost:floating3DHost??(VoiceStageView.IsVisible?VoiceStageView.AvatarHost:null);
         if(target==null){if(avatarWeb!=null)StopAvatar3D();return;}
         if(avatarFailed&&Avatar3DEnabled.IsChecked==true)return;
         if(Avatar3DEnabled.IsChecked!=true||SelectedAvatarFile()==null){
@@ -86,6 +88,7 @@ public partial class MainWindow {
                 e.Response=env.CreateWebResourceResponse(null,403,"Blocked","");
             };
             core.NavigationStarting+=(_,e)=>{if(e.Uri!="https://nova-avatar.local/index.html")e.Cancel=true;};
+            core.NavigationCompleted+=(_,e)=>{if(!e.IsSuccess&&session==avatarSession&&!closed)AvatarFailure("Falha ao abrir o renderizador local do avatar.");};
             core.NewWindowRequested+=(_,e)=>e.Handled=true;
             core.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
             core.DownloadStarting+=(_,e)=>e.Cancel=true;
@@ -109,6 +112,7 @@ public partial class MainWindow {
     private void SetAvatarFallback(Border host,bool visible){
         host.Visibility=visible?Visibility.Collapsed:Visibility.Visible;
         if(ReferenceEquals(host,VoiceStageView.AvatarHost))VoiceStageView.ShowAvatar(!visible);
+        else if(ReferenceEquals(host,AvatarPreviewHost))AvatarPreviewPlaceholder.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         else if(ReferenceEquals(host,Avatar3DHost))AvatarFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
         else if(ReferenceEquals(host,floating3DHost)&&floatingFallback!=null)floatingFallback.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
@@ -124,15 +128,21 @@ public partial class MainWindow {
         var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Avatar VRM (*.vrm)|*.vrm",CheckFileExists=true};
         if(dialog.ShowDialog(this)!=true)return;
         try{
-            var f=new IO.FileInfo(dialog.FileName);
-            if(f.Length<20||f.Length>100*1024*1024)throw new InvalidOperationException("Modelo deve ter até 100 MB.");
-            using(var stream=f.OpenRead()){var header=new byte[12];stream.ReadExactly(header);if(header[0]!=103||header[1]!=108||header[2]!=84||header[3]!=70||BitConverter.ToUInt32(header,4)!=2||BitConverter.ToUInt32(header,8)!=f.Length)throw new InvalidOperationException("Arquivo não é um GLB/VRM válido.");}
-            IO.Directory.CreateDirectory(AvatarData);
-            if(!string.Equals(IO.Path.GetFullPath(f.FullName),IO.Path.GetFullPath(AvatarModel),StringComparison.OrdinalIgnoreCase)){
-                var tmp=AvatarModel+".tmp";IO.File.Copy(f.FullName,tmp,true);IO.File.Move(tmp,AvatarModel,true);
+            using(var input=new IO.FileStream(dialog.FileName,IO.FileMode.Open,IO.FileAccess.Read,IO.FileShare.Read)){
+                NovaVrmRules.Validate(input);
+                IO.Directory.CreateDirectory(AvatarData);NovaProtectedStorage.CheckPath(AvatarModel);
+                if(!string.Equals(IO.Path.GetFullPath(dialog.FileName),IO.Path.GetFullPath(AvatarModel),StringComparison.OrdinalIgnoreCase)){
+                    var tmp=IO.Path.Combine(AvatarData,".nova-vrm-"+Guid.NewGuid().ToString("N")+".tmp");bool created=false;
+                    try{
+                        input.Position=0;
+                        using(var output=new IO.FileStream(tmp,IO.FileMode.CreateNew,IO.FileAccess.Write,IO.FileShare.None)){created=true;input.CopyTo(output);output.Flush(true);}
+                        NovaProtectedStorage.CheckPath(AvatarModel);
+                        IO.File.Move(tmp,AvatarModel,true);created=false;
+                    }finally{if(created)try{IO.File.Delete(tmp);}catch{}}
+                }
             }
             avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);SaveAvatar3DSettings();
-        }catch(Exception ex){Avatar3DStatus.Text=ex is InvalidOperationException?ex.Message:"Não foi possível importar o modelo.";}
+        }catch(Exception ex){MessageBox.Show(this,ex is InvalidOperationException?ex.Message:"Não foi possível importar o modelo. Confira o arquivo e as permissões.","NOVA • importar VRM",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
     private void ResetAvatar3D(object sender,RoutedEventArgs e){
         try{
@@ -147,7 +157,7 @@ public partial class MainWindow {
         if(Avatar3DEnabled.IsChecked==true)voiceStagePresentation=1;
         else if(voiceStagePresentation==1)voiceStagePresentation=2;
         VoiceStageView.SetPresentation(voiceStagePresentation);
-        RefreshAvatar3D();SaveAvatar3DSettings();
+        RefreshAvatar3D();RefreshFloatingVisual();SaveAvatar3DSettings();
     }
     private void Avatar3DOptionsChanged(object sender,RoutedEventArgs e){if(avatar3DReady&&!closed)SaveAvatar3DSettings();}
     private void StopAvatar3D(){

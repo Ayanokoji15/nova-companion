@@ -227,6 +227,27 @@ Equal("Balance missing delimiter",NovaModuleRules.BalanceHint("if (x) {").Contai
 Equal("Balance comments ignored",NovaModuleRules.BalanceHint("/* { */ // )"),"");
 Equal("Balance quoted content",NovaModuleRules.BalanceHint("var s = \"{[(\";"),"");
 Equal("Balance oversized skipped",NovaModuleRules.BalanceHint(new string('{',128001)),"");
+// Synthetic GLB containers exercise import checks without any network or model asset.
+bool AcceptVrm(string json,bool badHeader=false,bool truncated=false){
+    var data=System.Text.Encoding.UTF8.GetBytes(json.PadRight((json.Length+3)/4*4));
+    using var stream=new System.IO.MemoryStream();
+    using(var writer=new System.IO.BinaryWriter(stream,System.Text.Encoding.UTF8,true)){
+        writer.Write(badHeader?0u:0x46546C67u);writer.Write(2u);writer.Write((uint)(20+data.Length));
+        writer.Write((uint)data.Length);writer.Write(0x4E4F534Au);writer.Write(data);
+    }
+    if(truncated)stream.SetLength(stream.Length-1);
+    try{NovaVrmRules.Validate(stream);return true;}catch(InvalidOperationException){return false;}
+}
+const string vrm0Fixture="""{"extensions":{"VRM":{"humanoid":{"humanBones":[{"bone":"head","node":0}]}}},"meshes":[{}],"skins":[{}]}""";
+const string vrm1Fixture="""{"extensions":{"VRMC_vrm":{"humanoid":{"humanBones":{"head":{"node":0}}}}},"meshes":[{}],"skins":[{}]}""";
+Equal("VRM0 import structure",AcceptVrm(vrm0Fixture).ToString(),"True");
+Equal("VRM1 import structure",AcceptVrm(vrm1Fixture).ToString(),"True");
+Equal("VRM rejects non VRM GLB",AcceptVrm("""{"meshes":[{}],"skins":[{}]}""").ToString(),"False");
+Equal("VRM rejects missing head",AcceptVrm(vrm1Fixture.Replace("head","hand")).ToString(),"False");
+Equal("VRM rejects external texture",AcceptVrm(vrm1Fixture[..^1]+""","images":[{"uri":"https://example.org/a.png"}]}""").ToString(),"False");
+Equal("VRM accepts embedded texture declaration",AcceptVrm(vrm1Fixture[..^1]+""","images":[{"uri":"data:image/png;base64,AA=="}]}""").ToString(),"True");
+Equal("VRM rejects header",AcceptVrm(vrm1Fixture,badHeader:true).ToString(),"False");
+Equal("VRM rejects truncated container",AcceptVrm(vrm1Fixture,truncated:true).ToString(),"False");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 
