@@ -30,6 +30,7 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
     private async Task<string> Run(string key,string language){
         var token=stop.Token;using var ws=new ClientWebSocket();
         ws.Options.SetRequestHeader("Authorization","Bearer "+key);
+        ws.Options.SetRequestHeader("User-Agent","NovaCompanion/"+(System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3)??"1.0"));
         ws.Options.KeepAliveInterval=TimeSpan.FromSeconds(15);
         try{
             using(var handshake=CancellationTokenSource.CreateLinkedTokenSource(token)){
@@ -50,11 +51,17 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
             token.ThrowIfCancellationRequested();
             return await receive;
         }catch(Exception ex){
-            if(string.IsNullOrEmpty(Failure))Volatile.Write(ref failure,ex is WebSocketException?"Conexão WebSocket recusada ou interrompida. Confira a chave, acesso ao modelo e rede.":ex is OperationCanceledException?"Sessão cancelada ou tempo limite em "+Stage+".":ex is InvalidOperationException?ex.Message:"Falha no protocolo de transcrição.");throw;
+            if(string.IsNullOrEmpty(Failure))Volatile.Write(ref failure,ex is WebSocketException?DescribeWebSocketFailure(ex):ex is OperationCanceledException?"Sessão cancelada ou tempo limite em "+Stage+".":ex is InvalidOperationException?"Falha interna ao iniciar a transcrição. Tente novamente.":"Falha no protocolo de transcrição.");throw;
         }finally{
             frames.Writer.TryComplete();while(frames.Reader.TryRead(out var frame))Array.Clear(frame);
             ws.Abort();
         }
+    }
+    private static string DescribeWebSocketFailure(Exception ex){
+        var detail=new string(ex.Message.Where(c=>!char.IsControl(c)).ToArray());
+        var status="";for(int i=0;i<detail.Length-2;i++){if(char.IsDigit(detail[i])&&char.IsDigit(detail[i+1])&&char.IsDigit(detail[i+2])){status=detail.Substring(i,3);break;}}
+        var hint=status switch{"401"=>"A chave foi recusada. Confira a chave Nova Voice.","403"=>"A conta não tem acesso ao Voxtral. Confira o plano e a autorização.","404"=>"Endpoint ou modelo não encontrado. Pode ter mudado na Mistral.","429"=>"Limite de uso da Mistral atingido. Tente mais tarde.",_=>"Confira a chave, o acesso ao modelo e a rede."};
+        return "Conexão WebSocket recusada ou interrompida"+(status.Length==3?" (HTTP "+status+")":"")+". "+hint;
     }
     private async Task SendAudio(ClientWebSocket ws,CancellationToken token){
         await foreach(var frame in frames.Reader.ReadAllAsync(token)){

@@ -10,6 +10,7 @@ public partial class MainWindow {
     private Vosk.VoskRecognizer? interruptRecognizer;
     private readonly object interruptLock=new();
     private int interruptGeneration;
+    private long pendingStop;
     private static bool IsStopWord(string text)=>NovaVoiceRules.IsStopWord(text);
     private static string ReadStopWord(Vosk.VoskRecognizer recognizer,byte[] bytes,int count){
         if(!recognizer.AcceptWaveform(bytes,count))return ""; // Do not interrupt on an unstable partial hypothesis.
@@ -29,9 +30,22 @@ public partial class MainWindow {
             var capture=new WaveInEvent{DeviceNumber=SelectedMicrophone,WaveFormat=new WaveFormat(16000,16,1),BufferMilliseconds=80};interruptCapture=capture;
             capture.DataAvailable+=(_,ev)=>{
                 try{
-                    bool stop=false;
-                    lock(interruptLock){if(!ReferenceEquals(interruptCapture,capture)||interruptRecognizer==null)return;stop=IsStopWord(ReadStopWord(interruptRecognizer,ev.Buffer,ev.BytesRecorded));if(stop)interruptRecognizer.Reset();}
-                    if(stop)Dispatcher.BeginInvoke(new Action(()=>{if(!closed&&generation==interruptGeneration&&awaitingSpeech&&HeadsetInterrupt.IsChecked==true)InterruptVoice(this,new RoutedEventArgs());}));
+                    bool stop=false;bool confirmed=false;
+                    lock(interruptLock){
+                        if(!ReferenceEquals(interruptCapture,capture)||interruptRecognizer==null)return;
+                        stop=IsStopWord(ReadStopWord(interruptRecognizer,ev.Buffer,ev.BytesRecorded));
+                        if(stop){
+                            long now=Environment.TickCount64;long pending=System.Threading.Volatile.Read(ref pendingStop);
+                            confirmed=NovaVoiceRules.StopConfirmed(pending!=0,now-pending);
+                            System.Threading.Volatile.Write(ref pendingStop,confirmed?0:now);
+                            interruptRecognizer.Reset();
+                        }
+                    }
+                    if(stop)Dispatcher.BeginInvoke(new Action(()=>{
+                        if(closed||generation!=interruptGeneration||!awaitingSpeech||HeadsetInterrupt.IsChecked!=true)return;
+                        if(confirmed)InterruptVoice(this,new RoutedEventArgs());
+                        else VoiceInterruptStatus.Text="Reconheci \"pare\". Diga de novo para confirmar (evita que o eco da fala da Nova acione a interrup\u00e7\u00e3o).";
+                    }));
                 }catch{Dispatcher.BeginInvoke(new Action(()=>{if(generation==interruptGeneration)StopVoiceInterrupt();}));}
             };
             capture.RecordingStopped+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(ReferenceEquals(interruptCapture,capture))StopVoiceInterrupt();}));
@@ -40,7 +54,7 @@ public partial class MainWindow {
     }
     private void StopVoiceInterrupt(){
         interruptGeneration++;
-        WaveInEvent? capture;lock(interruptLock){capture=interruptCapture;interruptCapture=null;try{interruptRecognizer?.Dispose();}catch{}interruptRecognizer=null;try{interruptModel?.Dispose();}catch{}interruptModel=null;}
+        WaveInEvent? capture;lock(interruptLock){capture=interruptCapture;interruptCapture=null;System.Threading.Volatile.Write(ref pendingStop,0);try{interruptRecognizer?.Dispose();}catch{}interruptRecognizer=null;try{interruptModel?.Dispose();}catch{}interruptModel=null;}
         try{capture?.StopRecording();}catch{}try{capture?.Dispose();}catch{}
     }
     private void HeadsetInterruptChanged(object sender,RoutedEventArgs e){

@@ -274,6 +274,54 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+  complete-installer:
+    if: (always() && !failure() && !cancelled() && needs.complete-windows.result == 'success') && ((github.event_name == 'workflow_dispatch' && inputs.complete) || (github.event_name == 'push' && (github.ref_name == 'v0.9.38' || github.ref_name == 'chatgpt-backend-v1')))
+    needs: [complete-windows, voice-pack, offline-windows]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: Nova-Companion-Windows-COMPLETO
+          path: out/windows/
+      - name: Download optional offline bundle when built
+        if: needs.offline-windows.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          name: Nova-Offline-Windows-x64-${{ github.ref_name }}
+          path: out/offline-bundle/
+      - name: Stage offline component beside core package
+        shell: pwsh
+        run: |
+          if (!(Test-Path out/offline-bundle)) { Write-Host 'No offline artifact in this run; FULL installer will offer core+voice only'; exit 0 }
+          if (!(Test-Path out/offline-bundle/offline/ollama/ollama.exe)) { throw 'Offline artifact present but incomplete: offline/ollama/ollama.exe missing' }
+          New-Item -ItemType Directory -Force out/windows/offline | Out-Null
+          Copy-Item out/offline-bundle/offline/* out/windows/offline -Recurse -Force
+          Write-Host 'Offline component staged for the installer'
+      - name: Build full Windows installer with optional components
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content windows/NovaCompanion.csproj -Raw)).Project.PropertyGroup.Version
+          if (!(Test-Path out/windows/NovaCompanion.exe)) { throw 'Core files missing' }
+          if (!(Test-Path out/windows/voice-pack/piper/piper.exe)) { throw 'Voice pack missing in complete staging' }
+          $defines = @("/DAppVersion=$version", '/DWITH_VOICE')
+          if (Test-Path out/windows/offline/ollama/ollama.exe) { $defines += '/DWITH_OFFLINE' }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) { $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue; if (!$cmd) { throw 'Inno Setup not found on runner' }; $iscc = $cmd.Source }
+          & $iscc @defines windows/NovaSetup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Full installer compilation failed' }
+          Get-ChildItem out/installer -Filter *.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content -Encoding utf8 out/installer/SHA256SUMS.txt
+          Get-Content out/installer/SHA256SUMS.txt | ForEach-Object { $h, $n = $_ -split '  ', 2; $a = (Get-FileHash (Join-Path out/installer $n) -Algorithm SHA256).Hash.ToLowerInvariant(); if ($a -ne $h) { throw "Hash mismatch after generation: $n" } }
+          Get-ChildItem out/installer
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Nova-Installer-Windows-x64-FULL
+          path: out/installer/
+          if-no-files-found: error
+          retention-days: 7
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 20
