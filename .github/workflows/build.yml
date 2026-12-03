@@ -36,11 +36,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Fetch and validate licensed VRM
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build and validate licensed NOVA V2 VRM
         run: |
           mkdir -p out/avatar-pack
-          curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 90 --max-filesize 104857600 https://vtubeme.com/media/free/nova/model.vrm -o out/avatar-pack/model.vrm
-          python3 windows/avatar3d/validate_model.py out/avatar-pack/model.vrm
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 90 --max-filesize 104857600 https://raw.githubusercontent.com/madjin/vrm-samples/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_B.vrm -o "$RUNNER_TEMP/nova-v2-base.vrm"
+          node --check windows/avatar3d/build-nova-v2.cjs
+          node windows/avatar3d/build-nova-v2.cjs "$RUNNER_TEMP/nova-v2-base.vrm" out/avatar-pack/model.vrm
+          python3 windows/avatar3d/validate_model.py out/avatar-pack/model.vrm --nova-v2
           cp windows/avatar3d/AVATAR-LICENSE.txt out/avatar-pack/LICENSE.txt
           (cd out/avatar-pack && sha256sum model.vrm > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v6
@@ -105,7 +110,7 @@ jobs:
           $expectedAvatar = ((Get-Content out/windows/avatar-pack/SHA256SUMS.txt -Raw).Trim() -split '\s+')[0]
           $actualAvatar = (Get-FileHash out/windows/avatar-pack/model.vrm -Algorithm SHA256).Hash
           if ($actualAvatar -ne $expectedAvatar) { throw 'Default avatar checksum mismatch' }
-          python windows/avatar3d/validate_model.py out/windows/avatar-pack/model.vrm
+          python windows/avatar3d/validate_model.py out/windows/avatar-pack/model.vrm --nova-v2
           if ($LASTEXITCODE -ne 0) { throw 'Default avatar invalid' }
           $version = ([xml](Get-Content windows/NovaCompanion.csproj -Raw)).Project.PropertyGroup.Version
           $exeVersion = (Get-Item out/windows/NovaCompanion.exe).VersionInfo.ProductVersion
@@ -150,7 +155,7 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path out/lite/avatar-pack/LICENSE.txt)) { throw 'Avatar license missing' }
-          python windows/avatar3d/validate_model.py out/lite/avatar-pack/model.vrm
+          python windows/avatar3d/validate_model.py out/lite/avatar-pack/model.vrm --nova-v2
           if ($LASTEXITCODE -ne 0) { throw 'Default avatar invalid' }
           $expected = ((Get-Content out/lite/avatar-pack/SHA256SUMS.txt -Raw).Trim() -split '\s+')[0]
           if ((Get-FileHash out/lite/avatar-pack/model.vrm -Algorithm SHA256).Hash -ne $expected) { throw 'Default avatar checksum mismatch' }
