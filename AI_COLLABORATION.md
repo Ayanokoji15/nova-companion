@@ -276,3 +276,9 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 - Build reprodutível: fonte fixada em e16eb187100149a315ad92c3c9968f1d5baa6c7d com SHA-256 conferido antes da transformação; licença original e créditos no pacote. Gerador executado localmente, reproduziu o arquivo aprovado (SHA-256 a605e09e5e8934731a9f2f489e305c3b8b71cede048b1ae0f1c0f597612118c4). Validação estrutural: GLB, texturas embutidas, 54 articulações, 15 grupos de expressão, 11 grupos de spring bones.
 - Renderizador mantém seleção de VRM importado, animação, piscada e visemas driven pelo nível de áudio de Piper/Windows/Voxtral. Ajustes de pose, enquadramento e luz; interface existente preservada. Não há alegação de teste físico de voz ou WebView2.
 - CI da integração pendente. RC3 segue condicionada à validação conjunta e resolução do PR #6; nenhum release estável publicado.
+
+
+## 17. Seletor de avatares privado (ChatGPT, 03/12/2026)
+- Usuário solicitou um avatar VIVERSE secundário. O arquivo fornecido contém metadados VRM com redistribuição proibida; foi validado estruturalmente e mantido apenas no perfil local do usuário, sem inclusão de binário no repositório, artefatos ou instaladores.
+- NOVA V2 permanece o modelo distribuído. Configurações > Companion permite escolher NOVA V2, avatar pessoal ou avatar secundário local; importações independentes e seleção persistente, compatível com preferências antigas. Restaurar padrão não remove arquivos pessoais.
+- Nove testes de regressão para seleção/migração/fallback adicionados; CI pendente. Sem teste físico declarado.

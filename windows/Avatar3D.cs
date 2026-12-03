@@ -11,25 +11,30 @@ public partial class MainWindow {
     private bool avatarWebReady,avatar3DReady,avatar3DClosing;
     private int avatarSession;
     private bool avatarLoaded;
-    private bool avatarFailed;
+    private bool avatarFailed,avatarSlotChanging;
     private string? avatarLastState;
     private static string AvatarData=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"avatar3d");
     private static string AvatarModel=>IO.Path.Combine(AvatarData,"model.vrm");
+    private static string SecondaryAvatarModel=>IO.Path.Combine(AvatarData,"secondary.vrm");
     private static string BundledAvatar=>IO.Path.Combine(System.AppContext.BaseDirectory,"avatar-pack","model.vrm");
     private static string AvatarSettingsPath=>IO.Path.Combine(AvatarData,"settings.json");
-    private sealed record AvatarSettings(bool Enabled,int Quality,int Framing,int Presentation=1,int VisualSchema=0);
-    private string? SelectedAvatarFile()=>IO.File.Exists(AvatarModel)?AvatarModel:IO.File.Exists(BundledAvatar)?BundledAvatar:null;
+    private sealed record AvatarSettings(bool Enabled,int Quality,int Framing,int Presentation=1,int VisualSchema=0,int Slot=-1);
+    private int RequestedAvatarSlot=>NovaVrmRules.NormalizeSlot(AvatarSlotChoice?.SelectedIndex??-1,IO.File.Exists(AvatarModel));
+    private int EffectiveAvatarSlot=>NovaVrmRules.ResolveSlot(RequestedAvatarSlot,IO.File.Exists(AvatarModel),IO.File.Exists(SecondaryAvatarModel));
+    private string? SelectedAvatarFile()=>EffectiveAvatarSlot switch{1=>AvatarModel,2=>SecondaryAvatarModel,_=>IO.File.Exists(BundledAvatar)?BundledAvatar:null};
+    private string SelectedAvatarStatus()=>EffectiveAvatarSlot switch{1=>"Avatar pessoal • VRM importado.",2=>"Avatar secundário • VRM local.",_=>RequestedAvatarSlot!=0?"Avatar selecionado ausente; usando NOVA V2.":"NOVA V2 • modelo padrão (base VRoid Project)"};
     private void InitAvatar3D(){
         voiceStagePresentation=1;
         Avatar3DEnabled.IsChecked=true;
-        try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);voiceStagePresentation=p.VisualSchema<1&&p.Enabled&&p.Presentation==0?1:Math.Clamp(p.Presentation,0,2);if(voiceStagePresentation==1&&!p.Enabled)voiceStagePresentation=2;}}}catch{}
+        AvatarSlotChoice.SelectedIndex=NovaVrmRules.NormalizeSlot(-1,IO.File.Exists(AvatarModel));
+        try{if(IO.File.Exists(AvatarSettingsPath)){var p=JsonSerializer.Deserialize<AvatarSettings>(IO.File.ReadAllText(AvatarSettingsPath));if(p!=null){AvatarSlotChoice.SelectedIndex=NovaVrmRules.NormalizeSlot(p.Slot,IO.File.Exists(AvatarModel));Avatar3DEnabled.IsChecked=p.Enabled;Avatar3DQuality.SelectedIndex=Math.Clamp(p.Quality,0,2);Avatar3DFraming.SelectedIndex=Math.Clamp(p.Framing,0,1);voiceStagePresentation=p.VisualSchema<1&&p.Enabled&&p.Presentation==0?1:Math.Clamp(p.Presentation,0,2);if(voiceStagePresentation==1&&!p.Enabled)voiceStagePresentation=2;}}}catch{}
         avatar3DReady=true;VoiceStageView.SetPresentation(voiceStagePresentation);SaveAvatar3DSettings();
         Loaded+=(_,_)=>RefreshAvatar3D();
         AvatarPreviewPanel.IsVisibleChanged+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(!closed)RefreshAvatar3D();}));
     }
     private void SaveAvatar3DSettings(){
         if(!avatar3DReady)return;
-        try{IO.Directory.CreateDirectory(AvatarData);NovaPreferenceFile.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex,voiceStagePresentation,1)));}catch{}
+        try{IO.Directory.CreateDirectory(AvatarData);NovaPreferenceFile.WriteAllText(AvatarSettingsPath,JsonSerializer.Serialize(new AvatarSettings(Avatar3DEnabled.IsChecked==true,Avatar3DQuality.SelectedIndex,Avatar3DFraming.SelectedIndex,voiceStagePresentation,1,RequestedAvatarSlot)));}catch{}
     }
     private void RefreshAvatar3D(){
         if(!avatar3DReady||avatar3DClosing||closed||!IsLoaded)return;
@@ -100,7 +105,7 @@ public partial class MainWindow {
                     var type=doc.RootElement.GetProperty("type").GetString();
                     if(type=="ready"){avatarWebReady=true;LoadAvatarModel();}
                     else if(type=="materials"&&doc.RootElement.TryGetProperty("names",out var names)&&names.ValueKind==JsonValueKind.Array){AvatarMaterial.Items.Clear();foreach(var name in names.EnumerateArray().Take(100)){if(name.ValueKind==JsonValueKind.String)AvatarMaterial.Items.Add(name.GetString()??"Material");}AvatarMaterial.SelectedIndex=AvatarMaterial.Items.Count>0?0:-1;AvatarTint.SelectedIndex=0;}
-                    else if(type=="loaded"){avatarLoaded=true;SetAvatarStatus(IO.File.Exists(AvatarModel)?"Modelo VRM importado.":"NOVA V2 • modelo padrão (base VRoid Project)",false);SetAvatarFallback(target,false);}
+                    else if(type=="loaded"){avatarLoaded=true;SetAvatarStatus(SelectedAvatarStatus(),false);SetAvatarFallback(target,false);}
                     else if(type=="error"){AvatarFailure("Não foi possível renderizar o modelo VRM. Confira o arquivo ou o WebView2.");}
                 }catch{}
             };
@@ -124,32 +129,37 @@ public partial class MainWindow {
             avatarLoaded=false;avatarWeb.CoreWebView2.PostWebMessageAsJson("{\"type\":\"load\"}");
         }
     }
-    private void ImportAvatar3D(object sender,RoutedEventArgs e){
-        var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Avatar VRM (*.vrm)|*.vrm",CheckFileExists=true};
+    private void AvatarSlotChanged(object sender,SelectionChangedEventArgs e){if(avatar3DReady&&!closed&&!avatarSlotChanging)SwitchAvatarSlot(RequestedAvatarSlot);}
+    private void SwitchAvatarSlot(int slot){
+        avatarSlotChanging=true;try{AvatarSlotChoice.SelectedIndex=NovaVrmRules.NormalizeSlot(slot,IO.File.Exists(AvatarModel));}finally{avatarSlotChanging=false;}
+        avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);SaveAvatar3DSettings();
+    }
+    private void ImportAvatar3D(object sender,RoutedEventArgs e)=>ImportAvatarSlot(1);
+    private void ImportSecondaryAvatar3D(object sender,RoutedEventArgs e)=>ImportAvatarSlot(2);
+    private void ImportAvatarSlot(int slot){
+        var destination=slot==2?SecondaryAvatarModel:AvatarModel;
+        var dialog=new Microsoft.Win32.OpenFileDialog{Title=slot==2?"Importar avatar secundário (local)":"Importar avatar pessoal",Filter="Avatar VRM (*.vrm)|*.vrm",CheckFileExists=true};
         if(dialog.ShowDialog(this)!=true)return;
         try{
             using(var input=new IO.FileStream(dialog.FileName,IO.FileMode.Open,IO.FileAccess.Read,IO.FileShare.Read)){
                 NovaVrmRules.Validate(input);
-                IO.Directory.CreateDirectory(AvatarData);NovaProtectedStorage.CheckPath(AvatarModel);
-                if(!string.Equals(IO.Path.GetFullPath(dialog.FileName),IO.Path.GetFullPath(AvatarModel),StringComparison.OrdinalIgnoreCase)){
+                IO.Directory.CreateDirectory(AvatarData);NovaProtectedStorage.CheckPath(destination);
+                if(!string.Equals(IO.Path.GetFullPath(dialog.FileName),IO.Path.GetFullPath(destination),StringComparison.OrdinalIgnoreCase)){
                     var tmp=IO.Path.Combine(AvatarData,".nova-vrm-"+Guid.NewGuid().ToString("N")+".tmp");bool created=false;
                     try{
                         input.Position=0;
                         using(var output=new IO.FileStream(tmp,IO.FileMode.CreateNew,IO.FileAccess.Write,IO.FileShare.None)){created=true;input.CopyTo(output);output.Flush(true);}
-                        NovaProtectedStorage.CheckPath(AvatarModel);
-                        IO.File.Move(tmp,AvatarModel,true);created=false;
+                        NovaProtectedStorage.CheckPath(destination);
+                        IO.File.Move(tmp,destination,true);created=false;
                     }finally{if(created)try{IO.File.Delete(tmp);}catch{}}
                 }
             }
-            avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);SaveAvatar3DSettings();
+            SwitchAvatarSlot(slot);
         }catch(Exception ex){MessageBox.Show(this,ex is InvalidOperationException?ex.Message:"Não foi possível importar o modelo. Confira o arquivo e as permissões.","NOVA • importar VRM",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
     private void ResetAvatar3D(object sender,RoutedEventArgs e){
-        try{
-            if(!IO.File.Exists(BundledAvatar)){Avatar3DStatus.Text="Modelo padrão ausente. Extraia o ZIP completo da Nova.";return;}
-            if(IO.File.Exists(AvatarModel)&&MessageBox.Show(this,"Remover a cópia local do VRM importado e usar o modelo padrão? O arquivo original não será alterado.","Nova Avatar",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-            avatarFailed=false;StopAvatar3D();IO.File.Delete(AvatarModel);SelectVoicePresentation(1);SaveAvatar3DSettings();
-        }catch{Avatar3DStatus.Text="Não foi possível restaurar o avatar padrão.";}
+        if(!IO.File.Exists(BundledAvatar)){Avatar3DStatus.Text="Modelo padrão ausente. Extraia o ZIP completo da Nova.";return;}
+        SwitchAvatarSlot(0); // Keep both private imports available for later selection.
     }
     private void Avatar3DChanged(object sender,RoutedEventArgs e){
         if(!avatar3DReady||closed)return;

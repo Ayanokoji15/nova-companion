@@ -252,6 +252,15 @@ Equal("Normal speech permits Piper fallback",NovaVoiceRules.AllowPiperFallback(f
 Equal("Explicit Piper test disallows fallback",NovaVoiceRules.AllowPiperFallback(true,false,false).ToString(),"False");
 Equal("Canceled Piper disallows fallback",NovaVoiceRules.AllowPiperFallback(false,false,true).ToString(),"False");
 Equal("Closed window disallows fallback",NovaVoiceRules.AllowPiperFallback(false,true,false).ToString(),"False");
+Equal("Legacy personal avatar preserved",NovaVrmRules.NormalizeSlot(-1,true).ToString(),"1");
+Equal("Legacy default remains NOVA",NovaVrmRules.NormalizeSlot(-1,false).ToString(),"0");
+Equal("Explicit default overrides existing personal model",NovaVrmRules.NormalizeSlot(0,true).ToString(),"0");
+Equal("Secondary saved selection",NovaVrmRules.NormalizeSlot(2,true).ToString(),"2");
+Equal("Select private secondary",NovaVrmRules.ResolveSlot(2,true,true).ToString(),"2");
+Equal("Missing private secondary falls back to NOVA",NovaVrmRules.ResolveSlot(2,true,false).ToString(),"0");
+Equal("Select personal import",NovaVrmRules.ResolveSlot(1,true,true).ToString(),"1");
+Equal("Missing personal import falls back to NOVA",NovaVrmRules.ResolveSlot(1,false,true).ToString(),"0");
+Equal("Explicit NOVA remains default",NovaVrmRules.ResolveSlot(0,true,true).ToString(),"0");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

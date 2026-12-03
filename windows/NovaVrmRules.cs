@@ -3,6 +3,9 @@ using System.Text.Json;
 namespace NovaCompanion;
 // Structural checks only; the renderer still validates the complete VRM.
 internal static class NovaVrmRules {
+    // 0 = bundled NOVA, 1 = personal import, 2 = private secondary import.
+    internal static int NormalizeSlot(int stored,bool hasPersonal)=>stored is >=0 and <=2?stored:hasPersonal?1:0;
+    internal static int ResolveSlot(int selected,bool hasPersonal,bool hasSecondary)=>selected==1&&hasPersonal?1:selected==2&&hasSecondary?2:0;
     private const int MaxBytes=100*1024*1024,MaxJson=20*1024*1024;
     private static void Require(bool condition,string message){if(!condition)throw new InvalidOperationException(message);}
     internal static void Validate(Stream stream){
