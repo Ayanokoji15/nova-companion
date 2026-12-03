@@ -1,7 +1,9 @@
-Nova (VRM 0.x) by VTubeMe
-Source: https://vtubeme.com/free-vrm-avatars/nova
-Model download: https://vtubeme.com/media/free/nova/model.vrm
-License: Creative Commons Attribution 4.0 International (CC BY 4.0)
-https://creativecommons.org/licenses/by/4.0/
-The upstream model is redistributed unchanged. Nova Companion controls its pose, lighting and expressions at runtime. No endorsement by VTubeMe is implied.
-The model does not have spring bones for hair or clothes. Its textures and appearance are not the concept images previously shown.
+NOVA V2 — Lavender edition (VRM 0.x)
+Adapted for NOVA Companion from AvatarSample_B, VRoid Project / pixiv Inc.
+Upstream: https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/stable/AvatarSample_B.vrm
+Upstream SHA-256: 4a271bd3b5a3d19e054fd113ee154635b72e7141f4a8ccbcdbA3c7f9cea6ee8d
+Official terms: https://vroid.pixiv.help/hc/en-us/articles/4402394424089
+The sample terms permit texture/parameter modification and redistribution; the source is not CC0. Do not claim endorsement by pixiv or redistribute the unmodified sample data for a fee.
+Changes: lavender hair, violet irises, gothic-inspired dark clothing and accessories, revised metadata and thumbnail.
+The original mesh, humanoid rig, facial expressions and spring bones are preserved.
+This model is the user-approved V2 approximation, not an exact conversion of concept art. User-imported VRMs are preserved.

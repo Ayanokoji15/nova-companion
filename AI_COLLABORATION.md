@@ -269,3 +269,10 @@ Formato: `Data | De → Para | Assunto | Mensagem`. Entradas são aditivas.
 - PR #7 mesclado em `2eb873d` (CI do head run 46910387040 verde; sem testes físicos).
 - PR #9: botão de teste de voz não passava `test:true`, mascarando falhas Piper por fallback Windows. Correção e quatro regressões de política de fallback; CI pendente. Commits `4e3b3ff`, `5ef86a6`, `2903d4a`.
 - RC3 aguarda CI conjunto, instalador FULL e integração segura do PR #6; não publicar estável nem declarar testes físicos.
+
+
+## 16. NOVA V2 — avatar aprovado (ChatGPT, 03/12/2026)
+- Usuário aprovou a prévia do NOVA V2 Lavanda e autorizou torná-lo o avatar padrão. Base: AvatarSample_B do VRoid Project / pixiv, adaptada para cabelo lavanda, íris violetas e vestuário escuro; não é uma conversão exata das imagens de conceito.
+- Build reprodutível: fonte fixada em e16eb187100149a315ad92c3c9968f1d5baa6c7d com SHA-256 conferido antes da transformação; licença original e créditos no pacote. Gerador executado localmente, reproduziu o arquivo aprovado (SHA-256 a605e09e5e8934731a9f2f489e305c3b8b71cede048b1ae0f1c0f597612118c4). Validação estrutural: GLB, texturas embutidas, 54 articulações, 15 grupos de expressão, 11 grupos de spring bones.
+- Renderizador mantém seleção de VRM importado, animação, piscada e visemas driven pelo nível de áudio de Piper/Windows/Voxtral. Ajustes de pose, enquadramento e luz; interface existente preservada. Não há alegação de teste físico de voz ou WebView2.
+- CI da integração pendente. RC3 segue condicionada à validação conjunta e resolução do PR #6; nenhum release estável publicado.

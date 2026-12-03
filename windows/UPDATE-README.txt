@@ -1,3 +1,6 @@
+NOVA V2 — avatar padrão lavanda (candidata)
+A distribuição passa a incluir o modelo aprovado pelo usuário, adaptado da base AvatarSample_B do VRoid Project / pixiv. O avatar possui rig humanoide, expressões e física de cabelo. Créditos e termos em avatar-pack/LICENSE.txt. VRMs importados continuam preservados; use Restaurar modelo padrão para voltar ao NOVA V2.
+
 v0.9.29 — Navegação e retrato do avatar (candidata Windows)
 Botão Voltar ao Nova Code fixo no topo do Companion, acima do avatar e fora da rolagem. Na IDE, Voltar ao Chat. Ctrl+1 e Ctrl+2 continuam funcionando.
 Retrato 3D menor, iluminação mais suave e câmera adaptativa para cabeça/ombros ou corpo inteiro. O modelo VRM continua sendo o Nova de VTubeMe, não uma nova malha ou personagem. Preserva VRMs personalizados.
