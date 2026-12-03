@@ -50,7 +50,7 @@ public partial class MainWindow {
                 try{await PlayPiper(text,pack,rate,style,output,volume,generation,cts.Token);return;}
                 catch(OperationCanceledException){throw;}
                 catch(PartialVoiceException){if(!closed&&generation==voiceGeneration){Add("Sistema","A fala neural foi interrompida por uma falha de áudio. A resposta está no chat.");if(test)MessageBox.Show(this,"Piper iniciou a fala, mas houve falha na reprodução. Confira a saída de áudio.","NOVA • teste de voz");}return;}
-                catch{if(closed||cts.IsCancellationRequested)return;if(test){MessageBox.Show(this,"Piper falhou. Extraia todo o ZIP para uma pasta permanente, confirme o pacote de voz e a saída de áudio. Nenhum fallback foi usado neste teste.","NOVA • teste de voz");return;}Status.Text="Voz neural indisponível; usando Windows.";wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
+                catch{if(!NovaVoiceRules.AllowPiperFallback(test,closed,cts.IsCancellationRequested)){if(closed||cts.IsCancellationRequested)return;MessageBox.Show(this,"Piper falhou. Extraia todo o ZIP para uma pasta permanente, confirme o pacote de voz e a saída de áudio. Nenhum fallback foi usado neste teste.","NOVA • teste de voz");return;}Status.Text="Voz neural indisponível; usando Windows.";wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
             }else{
                 if(neural){if(test){MessageBox.Show(this,"O pacote Piper incluído é português. Selecione Português na conversa ou use outra voz para este idioma.","NOVA • teste de voz");return;}Add("Sistema","O pacote neural inicial é português; usando voz do Windows para este idioma.");}
                 wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);
@@ -129,6 +129,6 @@ public partial class MainWindow {
     private async void TestUnifiedVoice(object sender,RoutedEventArgs e){
         if(busy||listening)return;
         var lang=CultureInfo.GetCultureInfo(SpeechLanguage).TwoLetterISOLanguageName;
-        await SpeakVoice(lang switch{"pt"=>"Olá! Sou "+AssistantName+". Esta é uma demonstração da minha voz.","en"=>"Hello! This is my voice.","zh"=>"你好，这是我的声音。","es"=>"Hola, esta es mi voz.","ja"=>"こんにちは、私の声です。","ko"=>"안녕하세요. 제 목소리입니다.","fr"=>"Bonjour ! Voici ma voix.","de"=>"Hallo! Das ist meine Stimme.","ru"=>"Привет! Это мой голос.","it"=>"Ciao! Questa è la mia voce.",_=>AssistantName},force:true);
+        await SpeakVoice(lang switch{"pt"=>"Olá! Sou "+AssistantName+". Esta é uma demonstração da minha voz.","en"=>"Hello! This is my voice.","zh"=>"你好，这是我的声音。","es"=>"Hola, esta es mi voz.","ja"=>"こんにちは、私の声です。","ko"=>"안녕하세요. 제 목소리입니다.","fr"=>"Bonjour ! Voici ma voix.","de"=>"Hallo! Das ist meine Stimme.","ru"=>"Привет! Это мой голос.","it"=>"Ciao! Questa è la mia voce.",_=>AssistantName},force:true,test:true);
     }
 }
