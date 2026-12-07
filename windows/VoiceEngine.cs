@@ -7,6 +7,7 @@ using NAudio.Wave;
 namespace NovaCompanion;
 public partial class MainWindow {
     private CancellationTokenSource? voiceJob;
+    private string? lastSpokenRikoText;
     private WaveOut? voiceOutput;
     private bool proactiveSpeaking;
     private long voiceEnded;
@@ -44,9 +45,9 @@ public partial class MainWindow {
         CloseAvatarMouth();
     }
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
-    private async Task SpeakVoice(string text,bool proactive=false,bool force=false,bool test=false){
+    private async Task SpeakVoice(string text,bool proactive=false,bool force=false,bool test=false,TimeSpan? duration=null){
         if(closed||(!force&&Voice.IsChecked!=true))return;
-        text=SpokenText(NovaInteractionRules.CleanSpeechFormatting(NovaInteractionRules.StripProviderHeaders(text,AiProviders.Select(p=>p.Name))));if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
+        text=SpokenText(NovaInteractionRules.CleanSpeechFormatting(NovaInteractionRules.StripProviderHeaders(text,AiProviders.Select(p=>p.Name))));if(duration==null&&(conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
         awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
         var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var voxtral=VoiceEngineChoice.SelectedIndex==2;var fish=RikoVoiceOnly||VoiceEngineChoice.SelectedIndex==3;var selected=VoiceChoice.SelectedItem as string;
@@ -78,12 +79,32 @@ public partial class MainWindow {
                 wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);
             }
             if(closed||cts.IsCancellationRequested||generation!=voiceGeneration)return;
-            using var stream=new System.IO.MemoryStream(wav,false);using WaveStream reader=fish?new Mp3FileReader(stream):new WaveFileReader(stream);using var player=new WaveOut{DeviceNumber=output,BufferMilliseconds=50,NumberOfBuffers=2};
-            var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            player.PlaybackStopped+=(_,e)=>{if(e.Exception!=null)finished.TrySetException(e.Exception);else finished.TrySetResult(true);};
-            player.Init(new AvatarMeterProvider(reader,level=>SetAvatarAudio(level,generation)));player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";player.Play();
-            using var registration=cts.Token.Register(()=>finished.TrySetCanceled(cts.Token));
-            try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
+            bool firstClip=true;
+            do{
+                cts.Token.ThrowIfCancellationRequested();
+                using var stream=new System.IO.MemoryStream(wav,false);
+                using WaveStream reader=fish?new Mp3FileReader(stream):new WaveFileReader(stream);
+                using var player=new WaveOut{DeviceNumber=output,BufferMilliseconds=50,NumberOfBuffers=2};
+                var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                player.PlaybackStopped+=(_,e)=>{if(e.Exception!=null)finished.TrySetException(e.Exception);else finished.TrySetResult(true);};
+                player.Init(new AvatarMeterProvider(reader,level=>SetAvatarAudio(level,generation)));
+                player.Volume=volume;
+                voiceOutput=player;
+                using var registration=cts.Token.Register(()=>finished.TrySetCanceled(cts.Token));
+                try{
+                    player.Play();
+                    if(firstClip){
+                        if(fish&&!test&&!proactive)lastSpokenRikoText=text;
+                        if(duration is TimeSpan requested)cts.CancelAfter(requested);
+                        Status.Text=AssistantName+" • falando";
+                        firstClip=false;
+                    }
+                    await finished.Task;
+                }finally{
+                    try{player.Stop();}catch{}
+                    if(ReferenceEquals(voiceOutput,player))voiceOutput=null;
+                }
+            }while(duration.HasValue&&generation==voiceGeneration&&!closed);
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!closed&&generation==voiceGeneration){Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");if(test){var reason=ex is System.Net.Http.HttpRequestException h&&h.StatusCode.HasValue?"HTTP "+(int)h.StatusCode.Value+" — confira a chave e os limites de "+(fish?"Fish Audio.":"Mistral."): "Confira o motor selecionado, a conexão, a voz instalada e a saída de áudio.";MessageBox.Show(this,reason,"NOVA • falha no teste de voz",MessageBoxButton.OK,MessageBoxImage.Warning);}}}
         finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;Mouth.Visibility=Visibility.Collapsed;CloseAvatarMouth();if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}

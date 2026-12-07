@@ -116,6 +116,20 @@ public partial class MainWindow : Window
             form.Add(file,"file","nova.wav");form.Add(new System.Net.Http.StringContent(voxtral?VoxtralRules.TranscriptionModel:"whisper-large-v3-turbo"),"model");if(!voxtral)form.Add(new System.Net.Http.StringContent("json"),"response_format");
             if(lang!="auto")form.Add(new System.Net.Http.StringContent(lang.Split('-')[0]),"language");
             req.Content=form;using var res=await (voxtral?voxtralHttp:http).SendAsync(req,transcribe.Token);if(closed||generation!=audioGeneration)return;
+            if(voxtral&&liveTurn==null&&!res.IsSuccessStatusCode&&conversation&&!discardAudio&&!voiceMicMuted&&
+                lang.StartsWith("pt",StringComparison.OrdinalIgnoreCase)&&HasLocalRecognition&&HasVoskNativeLibrary()){
+                int status=(int)res.StatusCode;
+                busy=false;
+                submitted=true;
+                conversation=false;
+                wakePending=false;
+                voxtralSession=false;
+                voxtralRealtimeSession=false;
+                resumeTimer.Stop();
+                Add("Sistema",$"O Voxtral retornou HTTP {status}. A conversa vai continuar com reconhecimento local. Repita a última frase.");
+                await StartLocalWakeCore(true,true);
+                return;
+            }
             if((int)res.StatusCode==429){Status.Text="Limite da API atingido • use texto ou modo local";return;}
             if(!res.IsSuccessStatusCode){Status.Text=(voxtral?"Voxtral":"Whisper")+" indisponível • HTTP "+(int)res.StatusCode;return;}
             using var json=System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
@@ -210,6 +224,20 @@ public partial class MainWindow : Window
     private void InputKey(object sender,KeyEventArgs e){if(e.Key==Key.Enter&&Keyboard.Modifiers!=ModifierKeys.Shift){e.Handled=true;discardAudio=false;Submit();}}
     private async void Submit(string? voiceText=null){
         bool spoken=voiceText!=null;var text=(voiceText??Input.Text).Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());if(!spoken)Input.Clear();return;}if(busy||listening||localDictation)return;lastInteraction=DateTimeOffset.UtcNow;
+        if((RikoVoiceOnly||VoiceEngineChoice.SelectedIndex==3)&&Voice.IsChecked==true&&
+            (spoken||chatAttachment==null)&&NovaVoiceRules.ReplayDuration(text) is TimeSpan duration){
+            if(!spoken)Input.Clear();
+            Add("Você",text);
+            var previous=lastSpokenRikoText??messages.LastOrDefault(message=>message.role=="assistant")?.content;
+            if(string.IsNullOrWhiteSpace(previous)){
+                Add("Sistema","Envie algo para a Riko falar primeiro.");
+                if(conversation)resumeTimer.Start();
+                return;
+            }
+            Add("Sistema","Repetindo a última fala por "+duration.ToString("g",System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))+". Use Interromper para parar.");
+            await SpeakVoice(previous,duration:duration);
+            return;
+        }
         if(NovaInteractionRules.TryProvider(text,out var target)){var reply=SelectProviderByRequest(target,false);if(reply!=null){if(!spoken)Input.Clear();Add("Você",text);Add(AssistantName,reply);messages.Add(new("user",text));messages.Add(new("assistant",reply));SaveMemory();if(Voice.IsChecked==true)_=SpeakVoice(reply);return;}}
         if(!spoken&&chatAttachment!=null){await SubmitAttachedTurn(text);return;}
         var appCommand=NovaInteractionRules.NormalizeAppOpen(text);var actionText=appCommand??text;var companionRequest=IsCompanionCommand(text);var search=appCommand!=null||companionRequest||IsVisualQuestion(text)?null:WebIntentRules.Search(text);var website=appCommand!=null||companionRequest||search!=null?null:WebsiteIntent(text);var webCommand=website!=null||search!=null;var jarvisRequest=!webCommand&&IsJarvisRequest(actionText);StopVoiceEngine();busy=true;int turnGeneration=webCancelGeneration;int contextCount=messages.Count;SetChatPending(true);if(!spoken)Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!webCommand&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
