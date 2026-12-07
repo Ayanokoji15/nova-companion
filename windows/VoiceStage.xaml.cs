@@ -79,9 +79,10 @@ public partial class VoiceStage : UserControl
         block.Inlines.Add(new System.Windows.Documents.Run(who+"  "){FontWeight=FontWeights.SemiBold,FontSize=12});
         block.Inlines.Add(new System.Windows.Documents.Run(text.Length>600?text[..600]+"…":text));
         block.SetResourceReference(TextBlock.ForegroundProperty,isUser?"Nova.Fg.Secondary":"Nova.Fg.Primary");
+        bool followLatest=TranscriptScroll.ScrollableHeight-TranscriptScroll.VerticalOffset<=1;
         Transcript.Children.Add(block);
         while(Transcript.Children.Count>40)Transcript.Children.RemoveAt(0);
-        TranscriptScroll.ScrollToEnd();
+        if(followLatest)TranscriptScroll.ScrollToEnd();
     }
     // Espelha as listas já existentes (microfone, saída, voz, idioma) para trocar sem sair da conversa.
     public void FillPicker(ComboBox target,IEnumerable<object> items,object? selected)
