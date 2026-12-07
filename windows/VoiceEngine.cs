@@ -13,7 +13,19 @@ public partial class MainWindow {
     private long voiceGeneration;
     private string VoicePack=>System.IO.Path.Combine(AppContext.BaseDirectory,"voice-pack");
     private sealed record OutputDevice(int Number,string Name){public override string ToString()=>Name;}
-    private void InitVoiceEngine(){RefreshOutputs(this,new RoutedEventArgs());LoadVoiceOptions();CheckVoicePack(this,new RoutedEventArgs());}
+    private bool RikoVoiceOnly=>System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(PreferencesPath)!,"riko-voice-only.txt"));
+    private void InitVoiceEngine(){
+        RefreshOutputs(this,new RoutedEventArgs());
+        LoadVoiceOptions();
+        CheckVoicePack(this,new RoutedEventArgs());
+        if(!RikoVoiceOnly)return;
+        VoiceEngineChoice.SelectedIndex=3;
+        foreach(var item in VoiceEngineChoice.Items.OfType<System.Windows.Controls.ComboBoxItem>().Take(3))item.Visibility=Visibility.Collapsed;
+        VoiceEngineChoice.IsEnabled=false;
+        WindowsVoiceLabel.Visibility=Visibility.Collapsed;
+        VoiceChoice.Visibility=Visibility.Collapsed;
+        ConfigureVoxtralButton.Visibility=Visibility.Collapsed;
+    }
     private void RefreshOutputs(object sender,RoutedEventArgs e){
         if(awaitingSpeech)return;
         var old=(AudioOutput.SelectedItem as OutputDevice)?.Name;
@@ -24,7 +36,7 @@ public partial class MainWindow {
     private string VoiceOptionsPath=>System.IO.Path.Combine(System.IO.Path.GetDirectoryName(PreferencesPath)!,"voice-v077.json");
     private sealed record VoiceOptions(int Engine,string? Output,int Style,int Silence);
     private void LoadVoiceOptions(){try{if(!System.IO.File.Exists(VoiceOptionsPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<VoiceOptions>(System.IO.File.ReadAllText(VoiceOptionsPath));if(p==null)return;VoiceEngineChoice.SelectedIndex=Math.Clamp(p.Engine,0,3);VoiceStyle.SelectedIndex=Math.Clamp(p.Style,0,2);VoiceSilence.SelectedIndex=Math.Clamp(p.Silence,0,2);AudioOutput.SelectedItem=AudioOutput.Items.Cast<OutputDevice>().FirstOrDefault(x=>x.Name==p.Output)??AudioOutput.Items[0];}catch{}}
-    private void SaveVoiceOptions(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(VoiceOptionsPath)!);NovaPreferenceFile.WriteAllText(VoiceOptionsPath,System.Text.Json.JsonSerializer.Serialize(new VoiceOptions(VoiceEngineChoice.SelectedIndex,(AudioOutput.SelectedItem as OutputDevice)?.Name,VoiceStyle.SelectedIndex,VoiceSilence.SelectedIndex)));}catch{}}
+    private void SaveVoiceOptions(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(VoiceOptionsPath)!);NovaPreferenceFile.WriteAllText(VoiceOptionsPath,System.Text.Json.JsonSerializer.Serialize(new VoiceOptions(RikoVoiceOnly?3:VoiceEngineChoice.SelectedIndex,(AudioOutput.SelectedItem as OutputDevice)?.Name,VoiceStyle.SelectedIndex,VoiceSilence.SelectedIndex)));}catch{}}
     private void StopVoiceEngine(){
         voiceGeneration++;StopVoiceInterrupt();voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
         awaitingSpeech=false;activePrompt=null;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;
@@ -37,7 +49,7 @@ public partial class MainWindow {
         text=SpokenText(NovaInteractionRules.CleanSpeechFormatting(NovaInteractionRules.StripProviderHeaders(text,AiProviders.Select(p=>p.Name))));if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
         awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
-        var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var voxtral=VoiceEngineChoice.SelectedIndex==2;var fish=VoiceEngineChoice.SelectedIndex==3;var selected=VoiceChoice.SelectedItem as string;
+        var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var voxtral=VoiceEngineChoice.SelectedIndex==2;var fish=RikoVoiceOnly||VoiceEngineChoice.SelectedIndex==3;var selected=VoiceChoice.SelectedItem as string;
         var rate=(int)VoiceRate.Value;var volume=(float)(VoiceVolume.Value/100);var output=(AudioOutput.SelectedItem as OutputDevice)?.Number??-1;
         var style=VoiceStyle.SelectedIndex;var pack=VoicePack;
         try{
@@ -133,7 +145,7 @@ public partial class MainWindow {
         var neural=System.IO.File.Exists(System.IO.Path.Combine(VoicePack,"piper","piper.exe"))&&System.IO.File.Exists(model)&&System.IO.File.Exists(model+".json");
         var wakeRoot=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
         var wake=HasLocalRecognition;
-        if(neural&&!System.IO.File.Exists(VoiceOptionsPath))VoiceEngineChoice.SelectedIndex=1;
+        if(neural&&!RikoVoiceOnly&&!System.IO.File.Exists(VoiceOptionsPath))VoiceEngineChoice.SelectedIndex=1;
         VoicePackStatus.Text="Piper: "+(neural?"arquivos encontrados":"ausente")+" • Vosk: "+(wake?"modelo encontrado":"ausente")+". "+(neural&&wake?"Teste a voz para confirmar.":"Baixe o artefato Windows COMPLETO e extraia todo o ZIP.")+"\nPasta verificada: "+VoicePack;
     }
     private async void TestUnifiedVoice(object sender,RoutedEventArgs e){

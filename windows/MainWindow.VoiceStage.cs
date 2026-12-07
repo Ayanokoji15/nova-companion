@@ -68,7 +68,8 @@ public partial class MainWindow
         var s=VoiceStageView;
         s.FillPicker(s.Mic,AudioInput.Items.Cast<object>(),AudioInput.SelectedItem);
         s.FillPicker(s.Out,AudioOutput.Items.Cast<object>(),AudioOutput.SelectedItem);
-        s.FillPicker(s.Voice,VoiceChoice.Items.Cast<object>(),VoiceChoice.SelectedItem);
+        s.Voice.Visibility=RikoVoiceOnly?Visibility.Collapsed:Visibility.Visible;
+        if(!RikoVoiceOnly)s.FillPicker(s.Voice,VoiceChoice.Items.Cast<object>(),VoiceChoice.SelectedItem);
         s.FillPicker(s.Lang,LanguageChoice.Items.Cast<object>(),LanguageChoice.SelectedItem);
     }
     private bool VoiceStageActive=>conversation||localFreeTalk||(localLoading&&!localDictation);
