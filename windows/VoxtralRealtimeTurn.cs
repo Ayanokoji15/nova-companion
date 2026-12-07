@@ -30,6 +30,7 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
     private async Task<string> Run(string key,string language){
         var token=stop.Token;using var ws=new ClientWebSocket();
         ws.Options.SetRequestHeader("Authorization","Bearer "+key);
+        ws.Options.CollectHttpResponseDetails=true;
         ws.Options.KeepAliveInterval=TimeSpan.FromSeconds(15);
         try{
             using(var handshake=CancellationTokenSource.CreateLinkedTokenSource(token)){
@@ -50,11 +51,21 @@ internal sealed class VoxtralRealtimeTurn:IDisposable {
             token.ThrowIfCancellationRequested();
             return await receive;
         }catch(Exception ex){
-            if(string.IsNullOrEmpty(Failure))Volatile.Write(ref failure,ex is WebSocketException?"Conexão WebSocket recusada ou interrompida. Confira a chave, acesso ao modelo e rede.":ex is OperationCanceledException?"Sessão cancelada ou tempo limite em "+Stage+".":ex is InvalidOperationException?ex.Message:"Falha no protocolo de transcrição.");throw;
+            if(string.IsNullOrEmpty(Failure))Volatile.Write(ref failure,ex is WebSocketException?ConnectionFailure(ws.HttpStatusCode):ex is OperationCanceledException?"Sessão cancelada ou tempo limite em "+Stage+".":ex is InvalidOperationException?ex.Message:"Falha no protocolo de transcrição.");throw;
         }finally{
             frames.Writer.TryComplete();while(frames.Reader.TryRead(out var frame))Array.Clear(frame);
             ws.Abort();
         }
+    }
+    private static string ConnectionFailure(System.Net.HttpStatusCode status){
+        var detail=(int)status switch {
+            401=>"A Mistral recusou a autenticação (HTTP 401). Confira a chave salva.",
+            403=>"A Mistral recusou o acesso ao modelo (HTTP 403). Confira as permissões do projeto.",
+            429=>"A Mistral limitou a conexão (HTTP 429). Confira a cota e tente novamente.",
+            >=500 and <=599=>"O serviço Mistral retornou HTTP "+(int)status+". Tente novamente mais tarde.",
+            _=>"A conexão WebSocket com a Mistral falhou. Confira a rede e a disponibilidade do serviço."
+        };
+        return detail+" Para continuar sem esse serviço, escolha reconhecimento local no próximo turno.";
     }
     private async Task SendAudio(ClientWebSocket ws,CancellationToken token){
         await foreach(var frame in frames.Reader.ReadAllAsync(token)){
