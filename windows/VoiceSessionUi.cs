@@ -50,9 +50,9 @@ public partial class MainWindow {
         live.Click+=(_,_)=>{if(!VoxtralAvailable){MessageBox.Show(w,"Ative conexão online e salve uma chave Mistral válida nas configurações de voz. Sem chave o Realtime não funciona.","NOVA • Voxtral Realtime");return;}if(voxtralCalls>=VoxtralRules.MaxCalls){MessageBox.Show(w,"Limite de chamadas desta sessão atingido.","NOVA • Voxtral Realtime");return;}if(!AuthorizeVoxtralRealtime(w))return;mode=3;w.DialogResult=true;};
         panel.Children.Add(live);panel.Children.Add(Note("Transmite áudio enquanto você fala. A Nova responde ao fim do turno. "+(VoxtralAvailable?"Chave configurada; acesso ao modelo ainda precisa ser confirmado.":"Requer conexão online e chave Mistral.")));
         var neural=IO.File.Exists(IO.Path.Combine(VoicePack,"piper","piper.exe"))&&IO.File.Exists(IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx"));
-        if(neural&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
+        if(neural&&!RikoVoiceOnly&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
             var prefer=new CheckBox{Content="Usar voz neural Piper",IsChecked=true,Foreground=Foreground,Margin=new Thickness(0,6,0,0)};panel.Children.Add(prefer);
-            w.Closed+=(_,_)=>{if(mode>=0&&VoiceEngineChoice.SelectedIndex!=2)VoiceEngineChoice.SelectedIndex=prefer.IsChecked==true?1:0;};
+            w.Closed+=(_,_)=>{if(mode>=0&&VoiceEngineChoice.SelectedIndex<2)VoiceEngineChoice.SelectedIndex=prefer.IsChecked==true?1:0;};
         }
         w.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         return w.ShowDialog()==true?mode:-1;

@@ -182,7 +182,7 @@ public partial class MainWindow {
         try{
             var isFloating=ReferenceEquals(activeAvatarHost,floating3DHost)&&floating3DHost!=null;
             bool paused=AvatarPause.IsChecked==true||(isFloating?floatingCompanion?.WindowState==WindowState.Minimized:WindowState==WindowState.Minimized||!IsVisible||activeAvatarHost?.IsVisible!=true);
-            var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,2),motion=AvatarMotion.IsChecked==true&&SystemParameters.ClientAreaAnimation,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),material=AvatarMaterial.SelectedIndex,tint=Math.Clamp(AvatarTint.SelectedIndex,0,4),paused});
+            var message=JsonSerializer.Serialize(new{type="state",mood=state,level=Math.Round(avatarSmooth,3),secondary=EffectiveAvatarSlot==2,motion=AvatarMotion.IsChecked==true&&SystemParameters.ClientAreaAnimation,quality=Math.Clamp(Avatar3DQuality.SelectedIndex,0,2),framing=Math.Clamp(Avatar3DFraming.SelectedIndex,0,1),material=AvatarMaterial.SelectedIndex,tint=Math.Clamp(AvatarTint.SelectedIndex,0,4),paused});
             if(message==avatarLastState)return;avatarWeb.CoreWebView2.PostWebMessageAsJson(message);avatarLastState=message;
         }catch{}
     }

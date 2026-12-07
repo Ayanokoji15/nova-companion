@@ -27,11 +27,24 @@ async function loadModel(){
   const next=gltf.userData.vrm;
   if(!next){VRMUtils.deepDispose(gltf.scene);throw Error('O arquivo não contém um avatar VRM válido.');}
   if(id!==loadId){cleanup(next);return;}
-  cleanup(vrm);vrm=next;
+  cleanup(vrm);vrm=next;mouth=0;
   VRMUtils.rotateVRM0(vrm);
   scene.add(vrm.scene);
   head=vrm.humanoid.getNormalizedBoneNode('head');
-  for(const side of ['left','right']){const sign=side==='left'?-1:1;const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');const elbow=vrm.humanoid.getNormalizedBoneNode(side+'LowerArm');if(arm)arm.rotation.z=sign*1.15;if(elbow)elbow.rotation.z=sign*.12;}
+  for(const side of ['left','right']){
+   const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');
+   const elbow=vrm.humanoid.getNormalizedBoneNode(side+'LowerArm');
+   if(!arm||!elbow)continue;
+   let sign=side==='left'?-1:1;
+   const elbowPosition=new THREE.Vector3();
+   arm.rotation.z=sign*1.15;
+   const firstY=elbow.getWorldPosition(elbowPosition).y;
+   arm.rotation.z=-sign*1.15;
+   // The shoulder axes may differ between VRM rigs. Keep the lower elbow position.
+   if(elbow.getWorldPosition(elbowPosition).y<firstY)sign=-sign;
+   arm.rotation.z=sign*1.15;
+   elbow.rotation.z=sign*.12;
+  }
   vrm.update(0);vrm.scene.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(vrm.scene);
   const center=box.getCenter(new THREE.Vector3());const dims=box.getSize(new THREE.Vector3());const height=Math.max(.1,dims.y);
@@ -76,15 +89,16 @@ function tick(now){
  pose.happy+=((state.mood==='happy'?.28:state.mood==='idle'?.08:listening?.12:0)-pose.happy)*ease;
  expression('happy',pose.happy);
  expression('relaxed',0);
- // boca: abertura segue o nível (ataque rápido, soltura lenta) e mistura visemas
- const open=speaking?Math.min(.85,Math.max(0,state.level*5.5)):0;
- mouth=THREE.MathUtils.lerp(mouth,open,1-Math.exp(-delta*(open>mouth?18:9)));
+ // O secundário usa apenas aa, com o RMS da reprodução medido pelo host.
+ const open=Math.min(.85,Math.max(0,state.level*5.5));
+ mouth=speaking?THREE.MathUtils.lerp(mouth,open,1-Math.exp(-delta*(open>mouth?18:9))):0;
+ const viseme=state.secondary?0:mouth;
  const sh=(f,p)=>.5+.5*Math.sin(elapsed*f+p);
- expression('aa',mouth*(.7+.3*sh(7.3,0)));
- expression('ih',mouth*.3*sh(5.1,1.7));
- expression('ou',mouth*.3*sh(4.3,3.1));
- expression('ee',mouth*.2*sh(6.2,2.2));
- expression('oh',mouth*.22*sh(3.7,4.4));
+ expression('aa',state.secondary?mouth:mouth*(.7+.3*sh(7.3,0)));
+ expression('ih',viseme*.3*sh(5.1,1.7));
+ expression('ou',viseme*.3*sh(4.3,3.1));
+ expression('ee',viseme*.2*sh(6.2,2.2));
+ expression('oh',viseme*.22*sh(3.7,4.4));
  if(head){head.rotation.x=motion?pose.x+Math.sin(elapsed*.9)*.012:0;head.rotation.y=motion?pose.y+Math.sin(elapsed*.55)*.035:0;head.rotation.z=motion?Math.sin(elapsed*.7)*.018:0;}
  const chest=vrm.humanoid.getNormalizedBoneNode('chest');if(chest)chest.rotation.x=motion?Math.sin(elapsed*1.55)*.009:0;
  gaze.position.copy(camera.position);if(motion){gaze.position.x+=Math.sin(elapsed*.31)*.035;gaze.position.y+=Math.sin(elapsed*.43)*.018;}

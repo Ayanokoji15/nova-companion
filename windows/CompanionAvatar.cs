@@ -43,11 +43,20 @@ internal sealed class AvatarMeterProvider : IWaveProvider {
     private readonly IWaveProvider source;private readonly Action<double> level;
     public AvatarMeterProvider(IWaveProvider source,Action<double> level){this.source=source;this.level=level;}
     public WaveFormat WaveFormat=>source.WaveFormat;
-    public int Read(byte[] buffer,int offset,int count){
-        int n=source.Read(buffer,offset,count);double sum=0;int samples=0;
+    public int Read(byte[] buffer,int offset,int count)=>Read(buffer.AsSpan(offset,count));
+    public int Read(Span<byte> buffer){
+        int n=source.Read(buffer);
+        double sum=0;
+        int samples=0;
         if(WaveFormat.BitsPerSample==16&&WaveFormat.Encoding==WaveFormatEncoding.Pcm){
-            for(int i=offset;i+1<offset+n;i+=2){short v=(short)(buffer[i]|buffer[i+1]<<8);double x=v/32768d;sum+=x*x;samples++;}
+            for(int i=0;i+1<n;i+=2){
+                short value=System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(buffer[i..]);
+                double sample=value/32768d;
+                sum+=sample*sample;
+                samples++;
+            }
         }
-        level(samples>0?Math.Sqrt(sum/samples):0);return n;
+        level(samples>0?Math.Sqrt(sum/samples):0);
+        return n;
     }
 }

@@ -248,10 +248,18 @@ Equal("VRM rejects external texture",AcceptVrm(vrm1Fixture[..^1]+""","images":[{
 Equal("VRM accepts embedded texture declaration",AcceptVrm(vrm1Fixture[..^1]+""","images":[{"uri":"data:image/png;base64,AA=="}]}""").ToString(),"True");
 Equal("VRM rejects header",AcceptVrm(vrm1Fixture,badHeader:true).ToString(),"False");
 Equal("VRM rejects truncated container",AcceptVrm(vrm1Fixture,truncated:true).ToString(),"False");
+Equal("Timed replay recognizes a numeric follow-up",NovaVoiceRules.ReplayDuration("Por 10 minutos.")?.TotalSeconds.ToString()??"","600");
+Equal("Timed replay recognizes spoken Portuguese",NovaVoiceRules.ReplayDuration("Continue falando por dez minutos")?.TotalSeconds.ToString()??"","600");
+Equal("Timed replay accepts seconds",NovaVoiceRules.ReplayDuration("Repita isso por 25 segundos")?.TotalSeconds.ToString()??"","25");
+Equal("Timed replay rejects invalid duration",(NovaVoiceRules.ReplayDuration("Por 25 horas")==null).ToString(),"True");
+Equal("Timed replay leaves topic prompts alone",(NovaVoiceRules.ReplayDuration("Fale sobre música por 10 minutos")==null).ToString(),"True");
 Equal("Normal speech permits Piper fallback",NovaVoiceRules.AllowPiperFallback(false,false,false).ToString(),"True");
 Equal("Explicit Piper test disallows fallback",NovaVoiceRules.AllowPiperFallback(true,false,false).ToString(),"False");
 Equal("Canceled Piper disallows fallback",NovaVoiceRules.AllowPiperFallback(false,false,true).ToString(),"False");
 Equal("Closed window disallows fallback",NovaVoiceRules.AllowPiperFallback(false,true,false).ToString(),"False");
+Equal("Quiet syllable does not start a voice turn",NovaVoiceRules.IsVoicedFrame(140,90,false).ToString(),"False");
+Equal("Quiet syllable extends an active voice turn",NovaVoiceRules.IsVoicedFrame(140,90,true).ToString(),"True");
+Equal("Room noise does not extend an active voice turn",NovaVoiceRules.IsVoicedFrame(90,90,true).ToString(),"False");
 Equal("Legacy personal avatar preserved",NovaVrmRules.NormalizeSlot(-1,true).ToString(),"1");
 Equal("Legacy default remains NOVA",NovaVrmRules.NormalizeSlot(-1,false).ToString(),"0");
 Equal("Explicit default overrides existing personal model",NovaVrmRules.NormalizeSlot(0,true).ToString(),"0");

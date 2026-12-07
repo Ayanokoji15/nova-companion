@@ -1,8 +1,17 @@
 using System.Windows;
 using System.Windows.Input;
 using System.ComponentModel;
+using System.Reflection;
 namespace NovaCompanion;
 public partial class MainWindow {
+    private static string NovaWindowTitle {
+        get {
+            var assembly=typeof(MainWindow).Assembly;
+            var version=assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+                ??assembly.GetName().Version?.ToString();
+            return version==null?"Nova Companion":$"Nova Companion • v{version}";
+        }
+    }
     private CodeIdeWindow? ideWindow;
     private bool startupIdeOpened,ideRequestActive;
     private int ideProvider=2;
@@ -22,7 +31,7 @@ public partial class MainWindow {
         ideWindow.SyncModel();ideWindow.LocalizeCode(T);
         ChatPage.Visibility=Visibility.Collapsed;VisionPage.Visibility=Visibility.Collapsed;ActionsPage.Visibility=Visibility.Collapsed;SettingsPage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Collapsed;
         CodePage.Visibility=Visibility.Visible;
-        Title="Nova Companion • v0.9.44 | Nova Code";
+        Title=NovaWindowTitle+" | Nova Code";
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,new Action(()=>ideWindow?.FocusWorkspace()));
     }
     private void HideCodePage(){
@@ -30,7 +39,7 @@ public partial class MainWindow {
         bool returning=CodePage.Visibility==Visibility.Visible;
         CodePage.Visibility=Visibility.Collapsed;CompanionSidebar.Visibility=Visibility.Visible;
         RestoreChatSidebar();if(returning&&!busy&&!listening&&!awaitingSpeech)UpdateConnectionStatus();
-        Title="Nova Companion • v0.9.44";
+        Title=NovaWindowTitle;
     }
     private void WorkspaceShortcuts(object sender,KeyEventArgs e){
         if(Keyboard.Modifiers!=ModifierKeys.Control)return;
