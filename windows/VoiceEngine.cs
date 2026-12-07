@@ -85,7 +85,7 @@ public partial class MainWindow {
             using var registration=cts.Token.Register(()=>finished.TrySetCanceled(cts.Token));
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
-        catch(Exception ex){if(!closed&&generation==voiceGeneration){Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");if(test){var reason=ex is System.Net.Http.HttpRequestException h&&h.StatusCode.HasValue?"HTTP "+(int)h.StatusCode.Value+" — confira a chave, o plano e os limites da Mistral.": "Confira o motor selecionado, a conexão, a voz instalada e a saída de áudio.";MessageBox.Show(this,reason,"NOVA • falha no teste de voz",MessageBoxButton.OK,MessageBoxImage.Warning);}}}
+        catch(Exception ex){if(!closed&&generation==voiceGeneration){Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");if(test){var reason=ex is System.Net.Http.HttpRequestException h&&h.StatusCode.HasValue?"HTTP "+(int)h.StatusCode.Value+" — confira a chave e os limites de "+(fish?"Fish Audio.":"Mistral."): "Confira o motor selecionado, a conexão, a voz instalada e a saída de áudio.";MessageBox.Show(this,reason,"NOVA • falha no teste de voz",MessageBoxButton.OK,MessageBoxImage.Warning);}}}
         finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;Mouth.Visibility=Visibility.Collapsed;CloseAvatarMouth();if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){

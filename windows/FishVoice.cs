@@ -7,9 +7,9 @@ using System.Windows.Controls;
 namespace NovaCompanion;
 public partial class MainWindow {
     private const string FishVoiceFile="fish-voice.dpapi";
-    // These two settings are the Fish Audio profile declared by Project Riko.
+    // Keep the Project Riko voice profile on the free Fish Audio model.
     private const string RikoFishVoice="98655a12fa944e26b274c535e5e03842";
-    private const string RikoFishModel="s2.1-pro";
+    private const string RikoFishModel="s3-pro-free";
     private static readonly HttpClient fishVoiceHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){
         Timeout=TimeSpan.FromSeconds(60),
         MaxResponseContentBufferSize=16_000_000
@@ -43,7 +43,7 @@ public partial class MainWindow {
     }
     private bool AuthorizeFishVoice(){
         if(fishVoiceApproved)return true;
-        fishVoiceApproved=MessageBox.Show(this,"Enviar o texto das respostas à Fish Audio para gerar a voz Riko nesta sessão? O serviço pode cobrar pelo uso.","NOVA • Fish Audio",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+        fishVoiceApproved=MessageBox.Show(this,"Enviar o texto das respostas à Fish Audio para gerar a voz Riko nesta sessão? O NOVA usará o motor gratuito S3 Pro Free.","NOVA • Fish Audio",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
         return fishVoiceApproved;
     }
     private static async Task<byte[]> GenerateFishSpeech(string text,string key,CancellationToken token){
