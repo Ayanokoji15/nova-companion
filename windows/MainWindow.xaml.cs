@@ -101,7 +101,7 @@ public partial class MainWindow : Window
         if(recorder==null)return;
         recordTimer.Stop();byte[] bytes=Array.Empty<byte>();var key=audioKey;var lang=audioLanguage;bool voxtral=voxtralCapture;using var liveTurn=realtimeTurn;realtimeTurn=null;var cancel=discardAudio||closed||error!=null;
         try{audioWriter?.Dispose();audioWriter=null;if(audioStream!=null)bytes=audioStream.ToArray();}catch{cancel=true;}
-        CleanupAudio();if(closed){Array.Clear(bytes);return;}if(liveTurn?.Failed==true&&!discardAudio){Array.Clear(bytes);conversation=false;wakePending=false;Status.Text="Voxtral Realtime: "+(string.IsNullOrWhiteSpace(liveTurn.Failure)?"Conexão interrompida ou tempo limite.":liveTurn.Failure);MessageBox.Show(this,Status.Text,"NOVA • Voxtral Realtime",MessageBoxButton.OK,MessageBoxImage.Warning);UpdateVoiceSessionUi();return;}if(conversation&&cancel&&discardAudio){Array.Clear(bytes);if(!voiceMicMuted)resumeTimer.Start();else Status.Text="Microfone silenciado";UpdateVoiceSessionUi();return;}if(cancel||bytes.Length<3200||!heardSpeech){Array.Clear(bytes);conversation=false;wakePending=false;Status.Text="Gravação cancelada ou sem fala";UpdateVoiceSessionUi();return;}
+        CleanupAudio();if(closed){Array.Clear(bytes);return;}if(liveTurn?.Failed==true&&!discardAudio){Array.Clear(bytes);if(CanResumeVoiceLocally()){await ResumeVoiceLocally("O Voxtral Realtime perdeu a conexão.");return;}conversation=false;wakePending=false;Status.Text="Voxtral Realtime: "+(string.IsNullOrWhiteSpace(liveTurn.Failure)?"Conexão interrompida ou tempo limite.":liveTurn.Failure);MessageBox.Show(this,Status.Text,"NOVA • Voxtral Realtime",MessageBoxButton.OK,MessageBoxImage.Warning);UpdateVoiceSessionUi();return;}if(conversation&&cancel&&discardAudio){Array.Clear(bytes);if(!voiceMicMuted)resumeTimer.Start();else Status.Text="Microfone silenciado";UpdateVoiceSessionUi();return;}if(cancel||bytes.Length<3200||!heardSpeech){Array.Clear(bytes);conversation=false;wakePending=false;Status.Text="Gravação cancelada ou sem fala";UpdateVoiceSessionUi();return;}
         if(Online.IsChecked!=true||CloudSpeech.IsChecked!=true){Array.Clear(bytes);conversation=false;Status.Text="Envio de áudio cancelado";UpdateVoiceSessionUi();return;}
         busy=true;bool submitted=false;int generation=audioGeneration;using var transcribe=new CancellationTokenSource(TimeSpan.FromSeconds(45));transcriptionCancel=transcribe;Status.Text="Transcrevendo sua fala...";
         try{
@@ -116,18 +116,9 @@ public partial class MainWindow : Window
             form.Add(file,"file","nova.wav");form.Add(new System.Net.Http.StringContent(voxtral?VoxtralRules.TranscriptionModel:"whisper-large-v3-turbo"),"model");if(!voxtral)form.Add(new System.Net.Http.StringContent("json"),"response_format");
             if(lang!="auto")form.Add(new System.Net.Http.StringContent(lang.Split('-')[0]),"language");
             req.Content=form;using var res=await (voxtral?voxtralHttp:http).SendAsync(req,transcribe.Token);if(closed||generation!=audioGeneration)return;
-            if(voxtral&&liveTurn==null&&!res.IsSuccessStatusCode&&conversation&&!discardAudio&&!voiceMicMuted&&
-                lang.StartsWith("pt",StringComparison.OrdinalIgnoreCase)&&HasLocalRecognition&&HasVoskNativeLibrary()){
-                int status=(int)res.StatusCode;
-                busy=false;
+            if(voxtral&&!res.IsSuccessStatusCode&&CanResumeVoiceLocally()){
                 submitted=true;
-                conversation=false;
-                wakePending=false;
-                voxtralSession=false;
-                voxtralRealtimeSession=false;
-                resumeTimer.Stop();
-                Add("Sistema",$"O Voxtral retornou HTTP {status}. A conversa vai continuar com reconhecimento local. Repita a última frase.");
-                await StartLocalWakeCore(true,true);
+                await ResumeVoiceLocally($"O Voxtral retornou HTTP {(int)res.StatusCode}.");
                 return;
             }
             if((int)res.StatusCode==429){Status.Text="Limite da API atingido • use texto ou modo local";return;}
@@ -151,8 +142,28 @@ public partial class MainWindow : Window
                 result=remainder;
             }
             if(conversation){busy=false;submitted=true;Submit(result);}else{AppendDictation(result);Status.Text="Ditado inserido. Revise e envie quando quiser.";}
-        }catch(OperationCanceledException){if(!closed&&generation==audioGeneration)Status.Text="Transcrição cancelada ou tempo limite.";}catch{if(!closed){Status.Text=liveTurn!=null?"Voxtral Realtime: "+(string.IsNullOrWhiteSpace(liveTurn.Failure)?"Falha na transcrição.":liveTurn.Failure):"Falha na transcrição • use o modo local ou texto";if(liveTurn!=null)MessageBox.Show(this,Status.Text,"NOVA • Voxtral Realtime",MessageBoxButton.OK,MessageBoxImage.Warning);}}finally{if(ReferenceEquals(transcriptionCancel,transcribe))transcriptionCancel=null;if(!submitted){busy=false;if(conversation&&!closed&&(voiceMicMuted||generation!=audioGeneration&&discardAudio)){if(!voiceMicMuted)resumeTimer.Start();}else if(resumeVoiceAfterCancel&&generation==audioGeneration&&conversation&&!closed){resumeVoiceAfterCancel=false;resumeTimer.Start();}else conversation=false;}resumeVoiceAfterCancel=false;if(!closed)UpdateVoiceSessionUi();Array.Clear(bytes);}
+        }catch(OperationCanceledException){
+            if(!closed&&generation==audioGeneration)Status.Text="Transcrição cancelada ou tempo limite.";
+        }catch{
+            if(liveTurn!=null&&generation==audioGeneration&&CanResumeVoiceLocally()){
+                submitted=true;
+                await ResumeVoiceLocally("O Voxtral Realtime perdeu a conexão.");
+            }else if(!closed){Status.Text=liveTurn!=null?"Voxtral Realtime: "+(string.IsNullOrWhiteSpace(liveTurn.Failure)?"Falha na transcrição.":liveTurn.Failure):"Falha na transcrição • use o modo local ou texto";if(liveTurn!=null)MessageBox.Show(this,Status.Text,"NOVA • Voxtral Realtime",MessageBoxButton.OK,MessageBoxImage.Warning);}}finally{if(ReferenceEquals(transcriptionCancel,transcribe))transcriptionCancel=null;if(!submitted){busy=false;if(conversation&&!closed&&(voiceMicMuted||generation!=audioGeneration&&discardAudio)){if(!voiceMicMuted)resumeTimer.Start();}else if(resumeVoiceAfterCancel&&generation==audioGeneration&&conversation&&!closed){resumeVoiceAfterCancel=false;resumeTimer.Start();}else conversation=false;}resumeVoiceAfterCancel=false;if(!closed)UpdateVoiceSessionUi();Array.Clear(bytes);}
     }
+    private bool CanResumeVoiceLocally()=>!closed&&conversation&&!discardAudio&&!voiceMicMuted&&
+        SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)&&HasLocalRecognition&&HasVoskNativeLibrary();
+
+    private async Task ResumeVoiceLocally(string reason){
+        busy=false;
+        conversation=false;
+        wakePending=false;
+        voxtralSession=false;
+        voxtralRealtimeSession=false;
+        resumeTimer.Stop();
+        Add("Sistema",reason+" A conversa vai continuar com reconhecimento local. Repita a última frase.");
+        await StartLocalWakeCore(true,true);
+    }
+
     private static readonly string PreferencesPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","settings-v051.json");
     private record Preferences(int Personality,int Language,int Effort,bool Voice,double Rate,double Volume,bool Topmost,string? VoiceName);
     private void LoadPreferences(){try{if(!System.IO.File.Exists(PreferencesPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<Preferences>(System.IO.File.ReadAllText(PreferencesPath));if(p==null)return;Personality.SelectedIndex=Math.Clamp(p.Personality,0,Personality.Items.Count-1);LanguageChoice.SelectedIndex=Math.Clamp(p.Language,0,LanguageChoice.Items.Count-1);Intelligence.SelectedIndex=Math.Clamp(p.Effort,0,Intelligence.Items.Count-1);Voice.IsChecked=p.Voice;VoiceRate.Value=p.Rate;VoiceVolume.Value=p.Volume;FloatMode.IsChecked=p.Topmost;if(p.VoiceName!=null&&VoiceChoice.Items.Contains(p.VoiceName))VoiceChoice.SelectedItem=p.VoiceName;}catch{}}
