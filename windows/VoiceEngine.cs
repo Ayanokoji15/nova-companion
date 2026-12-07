@@ -7,7 +7,7 @@ using NAudio.Wave;
 namespace NovaCompanion;
 public partial class MainWindow {
     private CancellationTokenSource? voiceJob;
-    private WaveOutEvent? voiceOutput;
+    private WaveOut? voiceOutput;
     private bool proactiveSpeaking;
     private long voiceEnded;
     private long voiceGeneration;
@@ -57,7 +57,7 @@ public partial class MainWindow {
                 wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);
             }
             if(closed||cts.IsCancellationRequested||generation!=voiceGeneration)return;
-            using var stream=new System.IO.MemoryStream(wav,false);using var reader=new WaveFileReader(stream);using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
+            using var stream=new System.IO.MemoryStream(wav,false);using var reader=new WaveFileReader(stream);using var player=new WaveOut{DeviceNumber=output,BufferMilliseconds=50,NumberOfBuffers=2};
             var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             player.PlaybackStopped+=(_,e)=>{if(e.Exception!=null)finished.TrySetException(e.Exception);else finished.TrySetResult(true);};
             player.Init(new AvatarMeterProvider(reader,level=>SetAvatarAudio(level,generation)));player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";player.Play();
@@ -86,8 +86,8 @@ public partial class MainWindow {
         using var process=Process.Start(psi)??throw new InvalidOperationException();
         using var reg=token.Register(()=>{try{if(!process.HasExited)process.Kill(true);}catch{}});
         var errors=process.StandardError.ReadToEndAsync();
-        var provider=new BufferedWaveProvider(new WaveFormat(sampleRate,16,1)){BufferDuration=TimeSpan.FromSeconds(4),ReadFully=true};
-        using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
+        var provider=new BufferedWaveProvider(new WaveFormat(sampleRate,16,1),TimeSpan.FromSeconds(4)){ReadFully=true};
+        using var player=new WaveOut{DeviceNumber=output,BufferMilliseconds=50,NumberOfBuffers=2};
         bool started=false;var clock=Stopwatch.StartNew();
         try{
             player.Init(new AvatarMeterProvider(provider,level=>SetAvatarAudio(level,generation)));player.Volume=volume;
