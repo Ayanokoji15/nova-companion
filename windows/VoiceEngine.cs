@@ -23,7 +23,7 @@ public partial class MainWindow {
     }
     private string VoiceOptionsPath=>System.IO.Path.Combine(System.IO.Path.GetDirectoryName(PreferencesPath)!,"voice-v077.json");
     private sealed record VoiceOptions(int Engine,string? Output,int Style,int Silence);
-    private void LoadVoiceOptions(){try{if(!System.IO.File.Exists(VoiceOptionsPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<VoiceOptions>(System.IO.File.ReadAllText(VoiceOptionsPath));if(p==null)return;VoiceEngineChoice.SelectedIndex=Math.Clamp(p.Engine,0,2);VoiceStyle.SelectedIndex=Math.Clamp(p.Style,0,2);VoiceSilence.SelectedIndex=Math.Clamp(p.Silence,0,2);AudioOutput.SelectedItem=AudioOutput.Items.Cast<OutputDevice>().FirstOrDefault(x=>x.Name==p.Output)??AudioOutput.Items[0];}catch{}}
+    private void LoadVoiceOptions(){try{if(!System.IO.File.Exists(VoiceOptionsPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<VoiceOptions>(System.IO.File.ReadAllText(VoiceOptionsPath));if(p==null)return;VoiceEngineChoice.SelectedIndex=Math.Clamp(p.Engine,0,3);VoiceStyle.SelectedIndex=Math.Clamp(p.Style,0,2);VoiceSilence.SelectedIndex=Math.Clamp(p.Silence,0,2);AudioOutput.SelectedItem=AudioOutput.Items.Cast<OutputDevice>().FirstOrDefault(x=>x.Name==p.Output)??AudioOutput.Items[0];}catch{}}
     private void SaveVoiceOptions(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(VoiceOptionsPath)!);NovaPreferenceFile.WriteAllText(VoiceOptionsPath,System.Text.Json.JsonSerializer.Serialize(new VoiceOptions(VoiceEngineChoice.SelectedIndex,(AudioOutput.SelectedItem as OutputDevice)?.Name,VoiceStyle.SelectedIndex,VoiceSilence.SelectedIndex)));}catch{}}
     private void StopVoiceEngine(){
         voiceGeneration++;StopVoiceInterrupt();voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
@@ -37,13 +37,22 @@ public partial class MainWindow {
         text=SpokenText(NovaInteractionRules.CleanSpeechFormatting(NovaInteractionRules.StripProviderHeaders(text,AiProviders.Select(p=>p.Name))));if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
         awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
-        var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var voxtral=VoiceEngineChoice.SelectedIndex==2;var selected=VoiceChoice.SelectedItem as string;
+        var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var voxtral=VoiceEngineChoice.SelectedIndex==2;var fish=VoiceEngineChoice.SelectedIndex==3;var selected=VoiceChoice.SelectedItem as string;
         var rate=(int)VoiceRate.Value;var volume=(float)(VoiceVolume.Value/100);var output=(AudioOutput.SelectedItem as OutputDevice)?.Number??-1;
         var style=VoiceStyle.SelectedIndex;var pack=VoicePack;
         try{
             _=StartVoiceInterrupt();if(cts.IsCancellationRequested||generation!=voiceGeneration||closed)return;
             byte[] wav;
-            if(voxtral){
+            if(fish){
+                var key=FishVoiceKey();
+                if(Online.IsChecked!=true||string.IsNullOrWhiteSpace(key)){
+                    Status.Text="Riko via Fish Audio precisa do modo online e de uma chave nas configurações de voz.";
+                    if(test)MessageBox.Show(this,Status.Text,"NOVA • Fish Audio");
+                    return;
+                }
+                if(!AuthorizeFishVoice())return;
+                wav=await GenerateFishSpeech(text,key,cts.Token);
+            }else if(voxtral){
                 if(!VoxtralAvailable){Status.Text="Voxtral precisa de internet e chave Mistral.";if(test)MessageBox.Show(this,"Ative a conexão online e configure uma chave Mistral válida, ou selecione Piper para voz offline.","NOVA • teste de voz",MessageBoxButton.OK,MessageBoxImage.Information);return;}
                 if(!AuthorizeVoxtral("Enviar texto da resposta à Mistral para sintetizar voz",this)||!ReserveVoxtralRequest()){Status.Text="Voz Voxtral não autorizada ou limite atingido.";if(test)MessageBox.Show(this,"Envio não autorizado ou limite de chamadas atingido.","NOVA • teste de voz");return;}
                 wav=await GenerateVoxtralSpeech(text,cts.Token);
@@ -57,7 +66,7 @@ public partial class MainWindow {
                 wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);
             }
             if(closed||cts.IsCancellationRequested||generation!=voiceGeneration)return;
-            using var stream=new System.IO.MemoryStream(wav,false);using var reader=new WaveFileReader(stream);using var player=new WaveOut{DeviceNumber=output,BufferMilliseconds=50,NumberOfBuffers=2};
+            using var stream=new System.IO.MemoryStream(wav,false);using WaveStream reader=fish?new Mp3FileReader(stream):new WaveFileReader(stream);using var player=new WaveOut{DeviceNumber=output,BufferMilliseconds=50,NumberOfBuffers=2};
             var finished=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             player.PlaybackStopped+=(_,e)=>{if(e.Exception!=null)finished.TrySetException(e.Exception);else finished.TrySetResult(true);};
             player.Init(new AvatarMeterProvider(reader,level=>SetAvatarAudio(level,generation)));player.Volume=volume;voiceOutput=player;Status.Text=AssistantName+" • falando";player.Play();

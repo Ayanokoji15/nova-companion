@@ -31,7 +31,20 @@ async function loadModel(){
   VRMUtils.rotateVRM0(vrm);
   scene.add(vrm.scene);
   head=vrm.humanoid.getNormalizedBoneNode('head');
-  for(const side of ['left','right']){const sign=side==='left'?-1:1;const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');const elbow=vrm.humanoid.getNormalizedBoneNode(side+'LowerArm');if(arm)arm.rotation.z=sign*1.15;if(elbow)elbow.rotation.z=sign*.12;}
+  for(const side of ['left','right']){
+   const arm=vrm.humanoid.getNormalizedBoneNode(side+'UpperArm');
+   const elbow=vrm.humanoid.getNormalizedBoneNode(side+'LowerArm');
+   if(!arm||!elbow)continue;
+   let sign=side==='left'?-1:1;
+   const elbowPosition=new THREE.Vector3();
+   arm.rotation.z=sign*1.15;
+   const firstY=elbow.getWorldPosition(elbowPosition).y;
+   arm.rotation.z=-sign*1.15;
+   // The shoulder axes may differ between VRM rigs. Keep the lower elbow position.
+   if(elbow.getWorldPosition(elbowPosition).y<firstY)sign=-sign;
+   arm.rotation.z=sign*1.15;
+   elbow.rotation.z=sign*.12;
+  }
   vrm.update(0);vrm.scene.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(vrm.scene);
   const center=box.getCenter(new THREE.Vector3());const dims=box.getSize(new THREE.Vector3());const height=Math.max(.1,dims.y);

@@ -52,7 +52,7 @@ public partial class MainWindow {
         var neural=IO.File.Exists(IO.Path.Combine(VoicePack,"piper","piper.exe"))&&IO.File.Exists(IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx"));
         if(neural&&SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
             var prefer=new CheckBox{Content="Usar voz neural Piper",IsChecked=true,Foreground=Foreground,Margin=new Thickness(0,6,0,0)};panel.Children.Add(prefer);
-            w.Closed+=(_,_)=>{if(mode>=0&&VoiceEngineChoice.SelectedIndex!=2)VoiceEngineChoice.SelectedIndex=prefer.IsChecked==true?1:0;};
+            w.Closed+=(_,_)=>{if(mode>=0&&VoiceEngineChoice.SelectedIndex<2)VoiceEngineChoice.SelectedIndex=prefer.IsChecked==true?1:0;};
         }
         w.Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         return w.ShowDialog()==true?mode:-1;
