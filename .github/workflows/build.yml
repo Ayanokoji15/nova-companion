@@ -103,6 +103,10 @@ jobs:
           foreach ($native in @('libvosk.dll','libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll')) {
             if (-not (Select-String -Path out/windows/NovaCompanion.exe -Pattern ([regex]::Escape($native)) -Quiet)) { throw "Vosk native library not bundled: $native" }
           }
+          $models = @(Get-ChildItem out/windows -Recurse -File -Filter *.vrm)
+          if ($models.Count -ne 1 -or $models[0].FullName -ne (Join-Path (Resolve-Path out/windows).Path 'avatar-pack\model.vrm')) {
+            throw 'The Windows package must contain only the bundled NOVA avatar'
+          }
           if (!(Test-Path out/windows/avatar3d/index.html)) { throw 'Renderer missing' }
           foreach ($file in @('model.vrm','LICENSE.txt','SHA256SUMS.txt')) {
             if (!(Test-Path "out/windows/avatar-pack/$file")) { throw "Default avatar file missing: $file" }
@@ -154,6 +158,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.lite
         shell: pwsh
         run: |
+          $models = @(Get-ChildItem out/lite -Recurse -File -Filter *.vrm)
+          if ($models.Count -ne 1 -or $models[0].FullName -ne (Join-Path (Resolve-Path out/lite).Path 'avatar-pack\model.vrm')) {
+            throw 'The lightweight package must contain only the bundled NOVA avatar'
+          }
           if (!(Test-Path out/lite/avatar-pack/LICENSE.txt)) { throw 'Avatar license missing' }
           python windows/avatar3d/validate_model.py out/lite/avatar-pack/model.vrm --nova-v2
           if ($LASTEXITCODE -ne 0) { throw 'Default avatar invalid' }
@@ -181,6 +189,7 @@ jobs:
           name: Nova-Voice-Pack-PT
           path: complete
       - run: |
+          test "$(find complete -type f -iname '*.vrm')" = complete/avatar-pack/model.vrm
           test -s complete/avatar-pack/model.vrm
           test -f complete/avatar-pack/LICENSE.txt
           test -f complete/NovaCompanion.exe

@@ -29,6 +29,7 @@ public partial class MainWindow {
         voiceGeneration++;StopVoiceInterrupt();voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
         awaitingSpeech=false;activePrompt=null;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;
         Mouth.Visibility=Visibility.Collapsed;
+        CloseAvatarMouth();
     }
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
     private async Task SpeakVoice(string text,bool proactive=false,bool force=false,bool test=false){
@@ -64,7 +65,7 @@ public partial class MainWindow {
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!closed&&generation==voiceGeneration){Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");if(test){var reason=ex is System.Net.Http.HttpRequestException h&&h.StatusCode.HasValue?"HTTP "+(int)h.StatusCode.Value+" — confira a chave, o plano e os limites da Mistral.": "Confira o motor selecionado, a conexão, a voz instalada e a saída de áudio.";MessageBox.Show(this,reason,"NOVA • falha no teste de voz",MessageBoxButton.OK,MessageBoxImage.Warning);}}}
-        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;Mouth.Visibility=Visibility.Collapsed;if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
+        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;Mouth.Visibility=Visibility.Collapsed;CloseAvatarMouth();if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){
         using var synth=new SpeechSynthesizer();using var stream=new System.IO.MemoryStream();

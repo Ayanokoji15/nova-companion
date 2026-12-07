@@ -252,6 +252,9 @@ Equal("Normal speech permits Piper fallback",NovaVoiceRules.AllowPiperFallback(f
 Equal("Explicit Piper test disallows fallback",NovaVoiceRules.AllowPiperFallback(true,false,false).ToString(),"False");
 Equal("Canceled Piper disallows fallback",NovaVoiceRules.AllowPiperFallback(false,false,true).ToString(),"False");
 Equal("Closed window disallows fallback",NovaVoiceRules.AllowPiperFallback(false,true,false).ToString(),"False");
+Equal("Quiet syllable does not start a voice turn",NovaVoiceRules.IsVoicedFrame(140,90,false).ToString(),"False");
+Equal("Quiet syllable extends an active voice turn",NovaVoiceRules.IsVoicedFrame(140,90,true).ToString(),"True");
+Equal("Room noise does not extend an active voice turn",NovaVoiceRules.IsVoicedFrame(90,90,true).ToString(),"False");
 Equal("Legacy personal avatar preserved",NovaVrmRules.NormalizeSlot(-1,true).ToString(),"1");
 Equal("Legacy default remains NOVA",NovaVrmRules.NormalizeSlot(-1,false).ToString(),"0");
 Equal("Explicit default overrides existing personal model",NovaVrmRules.NormalizeSlot(0,true).ToString(),"0");

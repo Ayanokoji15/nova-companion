@@ -35,9 +35,14 @@ public partial class MainWindow {
         try{IO.Directory.CreateDirectory(IO.Path.GetDirectoryName(ExperiencePath)!);NovaPreferenceFile.WriteAllText(ExperiencePath,JsonSerializer.Serialize(new ExperiencePrefs(AvatarPalette.SelectedIndex,AvatarMotion.IsChecked==true,FloatingAvatarEnabled.IsChecked==true)));}catch{}
     }
     private void SetAvatarAudio(double level,long generation){if(System.Threading.Volatile.Read(ref voiceGeneration)!=generation)return;System.Threading.Volatile.Write(ref avatarLevel,level);System.Threading.Interlocked.Exchange(ref avatarLevelAt,Environment.TickCount64);}
+    private void CloseAvatarMouth(){
+        System.Threading.Interlocked.Exchange(ref avatarLevelAt,0);
+        avatarSmooth=0;
+        if(experienceReady&&!closed)UpdateAvatar();
+    }
     private void UpdateAvatar(){
         double raw=Environment.TickCount64-System.Threading.Interlocked.Read(ref avatarLevelAt)<250?System.Threading.Volatile.Read(ref avatarLevel):0;
-        avatarSmooth=avatarSmooth*.4+raw*.6;
+        avatarSmooth=awaitingSpeech?avatarSmooth*.4+raw*.6:0;
         string state=awaitingSpeech?"speaking":busy?"thinking":!voiceMicMuted&&(listening||localFreeTalk&&System.Threading.Volatile.Read(ref localMode)==1||localAwake)?"listening":DateTimeOffset.UtcNow-lastInteraction<TimeSpan.FromSeconds(6)?"happy":"idle";
         string label=state switch{"speaking"=>"Falando","listening"=>"Ouvindo","thinking"=>"Pensando","happy"=>"Disponível",_=>"Em espera"};
         UpdateAvatar3D(state);

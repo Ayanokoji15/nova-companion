@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     private long lastSound;
     private long startedAt;
     private bool finishing;
-    private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(250)};
+    private readonly System.Windows.Threading.DispatcherTimer silenceTimer=new(){Interval=TimeSpan.FromMilliseconds(80)};
     private void EndConversation(object sender,RoutedEventArgs e){voxtralSession=false;voxtralRealtimeSession=false;realtimeTurn?.Cancel();voiceMicMuted=false;resumeVoiceAfterCancel=false;bool voiceActive=conversation||localFreeTalk||localLoading;if(voiceActive&&busy){webCancelGeneration++;CancelAiTransport();CancelAccountRequests();CancelPublicSearch();}audioGeneration++;transcriptionCancel?.Cancel();StopLocalWake();StopVoiceEngine();visionCancel?.Cancel();conversation=false;wakePending=false;awaitingSpeech=false;activePrompt=null;resumeTimer.Stop();discardAudio=true;if(recorder!=null)StopRecording();else if(listening)try{recognizer?.RecognizeAsyncCancel();}catch{}StopVoice(sender,e);Status.Text="Conversa por voz encerrada";UpdateVoiceSessionUi();}
     private void ResumeConversation(){resumeTimer.Stop();if(!conversation||closed||HandsFree.IsChecked!=true||Online.IsChecked!=true||CloudSpeech.IsChecked!=true){conversation=false;UpdateVoiceSessionUi();return;}if(voiceMicMuted)return;if(busy||listening||awaitingSpeech||recorder!=null){resumeTimer.Start();return;}StartWhisper(true);}
     private async void BeginContinuous(object sender,RoutedEventArgs e){
@@ -83,9 +83,13 @@ public partial class MainWindow : Window
                 double energy=0;int count=ev.BytesRecorded/2;
                 for(int i=0;i+1<ev.BytesRecorded;i+=2){double sample=BitConverter.ToInt16(ev.Buffer,i);energy+=sample*sample;}
                 if(count==0)return;double rms=Math.Sqrt(energy/count);System.Threading.Interlocked.Exchange(ref voiceLevel,(int)Math.Min(100,rms/150));
-                bool voiced=rms>Math.Clamp(noiseFloor*2.2,150,1800);
+                bool speechStarted=System.Threading.Volatile.Read(ref heardSpeech);
+                bool voiced=NovaVoiceRules.IsVoicedFrame(rms,noiseFloor,speechStarted);
                 if(!voiced){noiseFloor=noiseFloor*.95+rms*.05;consecutiveVoiceFrames=0;}
-                else if(++consecutiveVoiceFrames>=2){System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);System.Threading.Volatile.Write(ref heardSpeech,true);}
+                else if(speechStarted||++consecutiveVoiceFrames>=2){
+                    System.Threading.Interlocked.Exchange(ref lastSound,Environment.TickCount64);
+                    System.Threading.Volatile.Write(ref heardSpeech,true);
+                }
             };
             capture.RecordingStopped+=(_,ev)=>Dispatcher.BeginInvoke(new Action(async ()=>{if(ReferenceEquals(recorder,capture))await FinishWhisper(ev.Exception);}));
             recorder.StartRecording();listening=true;Mic.Content=T("Finalizar");Status.Text=wakePending?"Aguardando nome: "+wakeWord:conversation?"Conversa contínua • ouvindo":"Ouvindo • até 120 segundos";recordTimer.Start();silenceTimer.Start();UpdateVoiceSessionUi();
