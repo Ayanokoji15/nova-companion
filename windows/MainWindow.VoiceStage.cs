@@ -41,9 +41,13 @@ public partial class MainWindow
         voiceStageTimer.Start();
     }
     private void SelectVoicePresentation(int mode){
+        if(mode==1&&Avatar3DEnabled.IsChecked!=true){
+            Avatar3DEnabled.IsChecked=true; // Avatar3DChanged applies and saves the presentation.
+            return;
+        }
         voiceStagePresentation=Math.Clamp(mode,0,2);
+        if(voiceStagePresentation==1)avatarFailed=false;
         VoiceStageView.SetPresentation(voiceStagePresentation);
-        if(voiceStagePresentation==1){avatarFailed=false;if(Avatar3DEnabled.IsChecked!=true)Avatar3DEnabled.IsChecked=true;}
         RefreshAvatar3D();RefreshFloatingVisual();SaveAvatar3DSettings();
     }
     private void ToggleVoiceStageMute(){

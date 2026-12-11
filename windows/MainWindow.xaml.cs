@@ -208,16 +208,26 @@ public partial class MainWindow : Window
         bool spoken=voiceText!=null;var text=(voiceText??Input.Text).Trim();if(text.Length==0)return;if(busy&&WebIntentRules.IsCancel(text)){CancelChatTurn(this,new RoutedEventArgs());if(!spoken)Input.Clear();return;}if(busy||listening||localDictation)return;lastInteraction=DateTimeOffset.UtcNow;
         if(NovaInteractionRules.TryProvider(text,out var target)){var reply=SelectProviderByRequest(target,false);if(reply!=null){if(!spoken)Input.Clear();Add("Você",text);Add(AssistantName,reply);messages.Add(new("user",text));messages.Add(new("assistant",reply));SaveMemory();if(Voice.IsChecked==true)_=SpeakVoice(reply);return;}}
         if(!spoken&&chatAttachment!=null){await SubmitAttachedTurn(text);return;}
-        var appCommand=NovaInteractionRules.NormalizeAppOpen(text);var actionText=appCommand??text;var companionRequest=IsCompanionCommand(text);var search=appCommand!=null||companionRequest||IsVisualQuestion(text)?null:WebIntentRules.Search(text);var website=appCommand!=null||companionRequest||search!=null?null:WebsiteIntent(text);var webCommand=website!=null||search!=null;var jarvisRequest=!webCommand&&IsJarvisRequest(actionText);StopVoiceEngine();busy=true;int turnGeneration=webCancelGeneration;int contextCount=messages.Count;SetChatPending(true);if(!spoken)Input.Clear();Add("Você",text);if(!companionRequest&&!jarvisRequest&&!webCommand&&!IsVisualMemoryQuestion(text)&&!IsVisualQuestion(text)&&!IsAppQuestion(text))messages.Add(new("user",text));
+        var turn=ClassifyChatTurn(text);
+        StopVoiceEngine();
+        busy=true;
+        int turnGeneration=webCancelGeneration;
+        int contextCount=messages.Count;
+        SetChatPending(true);
+        if(!spoken)Input.Clear();
+        Add("Você",text);
+        if(turn.IncludeInHistory)messages.Add(new("user",text));
         try{
-            var memoryQuestion=IsVisualMemoryQuestion(text);var appQuestion=IsAppQuestion(text);var visual=!memoryQuestion&&!appQuestion&&IsVisualQuestion(text);var weather=WeatherPlace(text);var navigation=companionRequest||webCommand?null:NavigateCommand(text);var answer=companionRequest?CompanionCommand(text):website!=null?OpenWebsiteConfirmed(website):search!=null?await HandleWebSearch(search,WebIntentRules.BrowserSearch(text)):navigation??(jarvisRequest?await RunJarvisCommand(actionText):memoryQuestion?AnswerVisualMemory():appQuestion?AnswerAppQuestion():visual?await AskVisionFromChat(text):weather!=null?await WeatherAnswer(weather):IsDollarQuery(text)?await DollarQuote():LocalDialogue(text)??Respond(CleanCommand(actionText)));if(closed)return;
-            if(answer.StartsWith("Comando não reconhecido")&&CanUseSelectedChat){
+            var response=await ResolveChatTurn(turn,text);
+            if(closed)return;
+            var answer=response ?? UnrecognizedOfflineCommand;
+            if(response==null&&CanUseSelectedChat){
                 Status.Text="Consultando IA...";
                 try{if(AiIndex<2&&!SmartFallback&&!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()){answer="Sem conexão. Posso executar comandos locais; digite ajuda.";Status.Text="Offline • sem conexão";}else if(AiIndex<2&&!SmartFallback&&chatBlockedUntil>DateTimeOffset.UtcNow){answer=ChatFailure();Status.Text="Offline • limite da API atingido";}else{chatError="";answer=await AskMultiAi();if(closed)return;onlineLastFailed=false;UpdateConnectionStatus();}}
                 catch(Exception){conversation=false;onlineLastFailed=true;Status.Text=chatBlockedUntil>DateTimeOffset.UtcNow?"Offline • limite da API atingido":"Offline • IA indisponível";if(string.IsNullOrEmpty(chatError))chatError="Falha de rede ou resposta inválida da IA.";answer=ChatFailure();}
-            }else if(weather!=null||search!=null)Status.Text="Pesquisa pública • consulta direta";else if(visual)Status.Text="Nova Vision • resposta";else if(!IsDollarQuery(text))UpdateConnectionStatus();
-            if(closed)return;if(turnGeneration!=webCancelGeneration){if(messages.Count>contextCount)messages.RemoveRange(contextCount,messages.Count-contextCount);Add(AssistantName,"Consulta interrompida.");return;}Add(AssistantName,answer);if(!companionRequest&&!jarvisRequest&&!webCommand&&!visual&&!memoryQuestion&&!appQuestion)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);SaveMemory();
-            if(Voice.IsChecked==true&&!discardAudio&&!jarvisRequest)_=SpeakVoice(answer);
+            }else if(turn.Kind is ChatTurnKind.Weather or ChatTurnKind.Search)Status.Text="Pesquisa pública • consulta direta";else if(turn.Kind==ChatTurnKind.Vision)Status.Text="Nova Vision • resposta";else if(turn.Kind!=ChatTurnKind.Dollar)UpdateConnectionStatus();
+            if(closed)return;if(turnGeneration!=webCancelGeneration){if(messages.Count>contextCount)messages.RemoveRange(contextCount,messages.Count-contextCount);Add(AssistantName,"Consulta interrompida.");return;}Add(AssistantName,answer);if(turn.IncludeInHistory)messages.Add(new("assistant",answer));if(messages.Count>100)messages.RemoveRange(0,messages.Count-100);
+            if(Voice.IsChecked==true&&!discardAudio&&turn.Kind!=ChatTurnKind.Jarvis)_=SpeakVoice(answer);
         }catch(Exception){if(!closed){Add(AssistantName,"Não consegui concluir esse comando. Nenhuma nova ação será tentada automaticamente.");UpdateConnectionStatus();}}finally{busy=false;SetChatPending(false);if(!closed)SaveMemory();if(conversation&&!awaitingSpeech&&!closed)resumeTimer.Start();}
     }
     private async Task<string> AskOnline(string key){
@@ -259,7 +269,8 @@ public partial class MainWindow : Window
         var m=System.Text.RegularExpressions.Regex.Match(cmd,@"^(?:(?:de todo jeito|nova|por favor)[, ]+)*(?:(?:voc[eê] )?(?:pode|consegue|poderia|conseguiria) )?(?:abrir|abra|abre)\s+(?:(?:a|o|os|as|meus|minhas|a pasta)\s+)?(calculadora|bloco de notas|documentos|downloads)(?:\s+(?:pra mim|para mim|por favor))*$");
         return m.Success?"abrir "+m.Groups[1].Value:cmd;
     }
-    private string Respond(string text)
+    private const string UnrecognizedOfflineCommand="Comando não reconhecido no modo offline. Digite ajuda.";
+    private string? Respond(string text)
     {
         var cmd=text.Trim().ToLowerInvariant().TrimEnd('?','!','.');
         cmd=NormalizeAction(cmd);
@@ -272,7 +283,7 @@ public partial class MainWindow : Window
         if(cmd=="informações do sistema")return $"Windows: {Environment.OSVersion.Version}; arquitetura: {System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}; processadores lógicos: {Environment.ProcessorCount}.";
         var target=cmd switch{"abrir calculadora" or "abra a calculadora"=>"calc.exe","abrir bloco de notas" or "abra o bloco de notas"=>"notepad.exe","abrir documentos" or "abra documentos"=>Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"abrir downloads" or "abra downloads"=>System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"),_=>null};
         if(target!=null){if(jarvisStopped)return "Ações bloqueadas pela parada de emergência. Reautorize em Nova JARVIS.";if(AllowActions.IsChecked!=true){if(MessageBox.Show("Permitir que a Nova abra aplicativos e pastas da lista segura nesta sessão? Cada abertura ainda exigirá confirmação.","Nova • permissões",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Permissão recusada. Nenhum aplicativo foi aberto.";AllowActions.IsChecked=true;}if(MessageBox.Show("Autorizar: "+cmd+"?","Nova • ação local",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return "Ação cancelada.";try{Process.Start(new ProcessStartInfo(target){UseShellExecute=true});return "Ação executada.";}catch{return "Não consegui abrir o aplicativo ou pasta.";}}
-        return "Comando não reconhecido no modo offline. Digite ajuda.";
+        return null;
     }
     private static string Calculate(string s)
     {

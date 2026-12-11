@@ -123,7 +123,7 @@ public partial class MainWindow {
     }
     private void SetAvatarStatus(string message,bool retry){Avatar3DStatus.Text=message;VoiceStageView.SetAvatarStatus(message,retry);if(floatingVisualStatus!=null)floatingVisualStatus.Text=message;}
     private void AvatarFailure(string message){avatarFailed=true;StopAvatar3D();SetAvatarStatus(message,true);}
-    private void RetryAvatar3D(object sender,RoutedEventArgs e){avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);SaveAvatar3DSettings();}
+    private void RetryAvatar3D(object sender,RoutedEventArgs e){avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);}
     private void LoadAvatarModel(){
         if(avatarWebReady&&avatarWeb?.CoreWebView2!=null){
             avatarLoaded=false;avatarWeb.CoreWebView2.PostWebMessageAsJson("{\"type\":\"load\"}");
@@ -132,7 +132,11 @@ public partial class MainWindow {
     private void AvatarSlotChanged(object sender,SelectionChangedEventArgs e){if(avatar3DReady&&!closed&&!avatarSlotChanging)SwitchAvatarSlot(RequestedAvatarSlot);}
     private void SwitchAvatarSlot(int slot){
         avatarSlotChanging=true;try{AvatarSlotChoice.SelectedIndex=NovaVrmRules.NormalizeSlot(slot,IO.File.Exists(AvatarModel));}finally{avatarSlotChanging=false;}
-        avatarFailed=false;StopAvatar3D();SelectVoicePresentation(1);SaveAvatar3DSettings();
+        avatarFailed=false;
+        StopAvatar3D();
+        RefreshAvatar3D();
+        RefreshFloatingVisual();
+        SaveAvatar3DSettings();
     }
     private void ImportAvatar3D(object sender,RoutedEventArgs e)=>ImportAvatarSlot(1);
     private void ImportSecondaryAvatar3D(object sender,RoutedEventArgs e)=>ImportAvatarSlot(2);

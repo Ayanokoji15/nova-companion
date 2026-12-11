@@ -51,6 +51,9 @@ Equal("cancel explicit",WebIntentRules.IsCancel("Nova, cancele a pesquisa").ToSt
 Equal("cancel false",WebIntentRules.IsCancel("Como parar a pesquisa?").ToString(),"False");
 Equal("local file",WebIntentRules.Search("Procure arquivo no computador"),null);
 Equal("free route",string.Join(",",AiRoutingPolicy.Chain(2)),"4,3,11,14,15,12,1,0,16,18,17,5");
+Equal("provider IDs match saved selector positions",AiRoutingPolicy.Providers.Select((provider,index)=>(int)provider.Id==index).All(match=>match).ToString(),"True");
+Equal("connected plan is not a free API route",AiRoutingPolicy.IsFreeOnline((int)AiProviderId.ChatGptPlan).ToString(),"False");
+Equal("Mistral keeps its saved provider ID",((int)AiProviderId.Mistral).ToString(),"15");
 Equal("free route excludes premium",AiRoutingPolicy.Chain(2).Any(AiRoutingPolicy.IsPaid).ToString(),"False");
 Equal("premium never falls back",string.Join(",",AiRoutingPolicy.Chain(8)),"8");
 Equal("invalid selection",AiRoutingPolicy.Chain(99).Length.ToString(),"0");

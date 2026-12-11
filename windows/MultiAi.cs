@@ -8,31 +8,7 @@ using System.Text.RegularExpressions;
 using IO=System.IO;
 namespace NovaCompanion;
 public partial class MainWindow {
-    private sealed record AiProvider(string Name,string Endpoint,string DefaultModel,bool Paid=false,bool Local=false,bool Anthropic=false);
-    // Indices 0 and 1 preserve existing Groq preferences and voice/vision credentials.
-    private static readonly AiProvider[] AiProviders={
-        new("Groq 20B","https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-20b"),
-        new("Groq 120B","https://api.groq.com/openai/v1/chat/completions","openai/gpt-oss-120b"),
-        new("Nova Smart API • gratuito","",""),
-        new("Gemini 3.8 Flash","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.8-flash"),
-        new("OpenRouter Free","https://openrouter.ai/api/v1/chat/completions","openrouter/free"),
-        new("Ollama local","http://127.0.0.1:11434/api/chat","",Local:true),
-        new("OpenAI GPT","https://api.openai.com/v1/chat/completions","gpt-5.4-mini",Paid:true),
-        new("Grok / xAI","https://api.x.ai/v1/chat/completions","grok-4.3",Paid:true),
-        new("Claude / Anthropic","https://api.anthropic.com/v1/messages","claude-sonnet-5-5",Paid:true,Anthropic:true),
-        new("Gemini premium","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-4-argon",Paid:true),
-        new("DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true),
-        new("Gemini 3.5 Flash-Lite","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite"),
-        new("Qwen 3.8 27B","https://api.groq.com/openai/v1/chat/completions","qwen/qwen3.8-27b"),
-        new("ChatGPT • plano conectado","",""),
-        new("Cerebras • cota gratuita","https://api.cerebras.ai/v1/chat/completions","qwen-3.8-27b"),
-        new("Mistral • Experiment","https://api.mistral.ai/v1/chat/completions","mistral-medium-latest"),
-        new("SambaNova • gratuito","https://api.sambanova.ai/v1/chat/completions","gpt-oss-120b"),
-        new("OpenRouter • modelo gratuito específico","https://openrouter.ai/api/v1/chat/completions",""),
-        new("SambaNova • Gemma","https://api.sambanova.ai/v1/chat/completions","gemma-4-31B-it"),
-        new("OpenRouter • catálogo premium","https://openrouter.ai/api/v1/chat/completions","",Paid:true),
-        new("Nova Universal • API personalizada","","",Paid:true)
-    };
+    private static readonly AiProvider[] AiProviders=AiRoutingPolicy.Providers;
     private sealed record AiConfig(string Model,string Key);
     private static readonly HttpClient providerHttp=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(55),MaxResponseContentBufferSize=2_000_000};
     private readonly Dictionary<int,AiConfig> providerConfigs=new();
@@ -44,8 +20,8 @@ public partial class MainWindow {
     private string ProviderPath(int id)=>IO.Path.Combine(IO.Path.GetDirectoryName(PreferencesPath)!,"ai-"+id+".dpapi");
     private int AiIndex=>Math.Clamp(ChatModel.SelectedIndex,0,AiProviders.Length-1);
     private AiConfig ReadAiConfig(int id){
-        if(id==20){var universal=ActiveUniversalProfile();return universal==null?new("",""):new(universal.Model,"");}
-        if(id==13)return new("","");
+        if(AiProviders[id].Transport==AiTransport.Universal){var universal=ActiveUniversalProfile();return universal==null?new("",""):new(universal.Model,"");}
+        if(AiProviders[id].Transport==AiTransport.ConnectedPlan)return new("","");
         if(id<2||id==12)return new(AiProviders[id].DefaultModel,ApiKey.Password.Trim());
         if(id==18)return new(AiProviders[id].DefaultModel,ReadAiConfig(16).Key);
         if(id==11)return new(AiProviders[id].DefaultModel,ReadAiConfig(3).Key);
@@ -84,12 +60,12 @@ public partial class MainWindow {
         if(busy||!CanEditProvider(AiIndex))return;
         int id=AiIndex;try{IO.File.Delete(ProviderPath(id));providerConfigs.Remove(id);if(id==4){routerVerified=false;routerStateMessage="Chave removida.";}approvedFreeProviders.Remove(id);providerCooldown.Remove(id);if(id==3){approvedFreeProviders.Remove(11);providerCooldown.Remove(11);}if(id==16){approvedFreeProviders.Remove(18);providerCooldown.Remove(18);}if(id==4){approvedFreeProviders.Remove(17);providerCooldown.Remove(17);}RefreshAiPanel();ProviderHint.Text="Credencial removida do computador.";}catch{ProviderHint.Text="Não consegui remover a credencial.";}
     }
-    private static bool CanEditProvider(int id)=>(id>=3&&id<=10)||id is 14 or 15 or 16 or 17 or 19;
+    private static bool CanEditProvider(int id)=>AiProviders[id].Editable;
     private static bool ValidProviderModel(string model)=>Regex.IsMatch(model??"",@"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$");
     private static bool IsCloudModel(string model)=>Regex.IsMatch(model,@"(?:[-:]cloud)(?:$|[-:])",RegexOptions.IgnoreCase);
     private bool AiConfigured(int id){
-        if(id==20)return ActiveUniversalProfile() is UniversalProfile profile&&UniversalApiRules.ValidEndpoint(profile.Endpoint)&&ValidProviderModel(profile.Model);
-        if(id==13)return PlanAllowed(planProfile);
+        if(AiProviders[id].Transport==AiTransport.Universal)return ActiveUniversalProfile() is UniversalProfile profile&&UniversalApiRules.ValidEndpoint(profile.Endpoint)&&ValidProviderModel(profile.Model);
+        if(AiProviders[id].Transport==AiTransport.ConnectedPlan)return PlanAllowed(planProfile);
         var c=ReadAiConfig(id);return ValidProviderModel(c.Model)&&(AiProviders[id].Local||!string.IsNullOrWhiteSpace(c.Key));
     }
     private bool SmartFallback=>SmartFallbackEnabled?.IsChecked==true;
@@ -104,7 +80,7 @@ public partial class MainWindow {
     }
     private sealed record AiReply(string Text,bool Success,bool Retryable=false);
     private async Task<AiReply> CallProvider(int id,List<Message> history,int generation){
-        if(id==20)return await CallUniversal(history,generation);
+        if(AiProviders[id].Transport==AiTransport.Universal)return await CallUniversal(history,generation);
         var p=AiProviders[id];var cfg=ReadAiConfig(id);
         if(!AiConfigured(id))return new("Configure a chave e o modelo de "+p.Name+".",false);
         if(providerCooldown.TryGetValue(id,out var blocked)&&blocked>DateTimeOffset.UtcNow)return new(p.Name+" em espera até "+blocked.ToLocalTime().ToString("HH:mm:ss")+".",false,true);
@@ -170,8 +146,8 @@ public partial class MainWindow {
     }
     private async Task<string> AskMultiAiCore(List<Message>? ideContext,int? providerOverride){
         int id=providerOverride??AiIndex;int generation=webCancelGeneration;
-        bool automatic=id==2||providerOverride==null&&SmartFallback&&AiRoutingPolicy.IsFreeOnline(id);
-        if(!(id==2||id==5||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id)||AiConfigured(id)))return "Configure uma chave ou modelo para "+AiProviders[id].Name+". No Nova Code, use Configurar Claude ou escolha outra IA.";
+        bool automatic=AiProviders[id].Transport==AiTransport.Automatic||providerOverride==null&&SmartFallback&&AiRoutingPolicy.IsFreeOnline(id);
+        if(!(AiProviders[id].Transport==AiTransport.Automatic||AiProviders[id].Local||SmartFallback&&AiRoutingPolicy.IsFreeOnline(id)||AiConfigured(id)))return "Configure uma chave ou modelo para "+AiProviders[id].Name+". No Nova Code, use Configurar Claude ou escolha outra IA.";
         bool groqToolsAttempted=false;
         if(id<2&&!CodingActive&&ideContext==null&&Online.IsChecked==true&&AiConfigured(id)&&chatBlockedUntil<=DateTimeOffset.UtcNow&&(!providerCooldown.TryGetValue(id,out var wait)||wait<=DateTimeOffset.UtcNow)){
             if(!automatic)return await AskWithTools(ApiKey.Password);
@@ -184,18 +160,17 @@ public partial class MainWindow {
         bool isolated=ideContext!=null&&history.Count==1&&history[0].content.StartsWith("NOVA_IDE_ISOLATED ",StringComparison.Ordinal);
         if(isolated)history[0]=new Message("user",history[0].content["NOVA_IDE_ISOLATED ".Length..]);
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. "+NovaInteractionRules.LanguageInstruction(LanguageCode)+" Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas que não foram atendidas pelo aplicativo, oriente o usuário a dizer 'pesquise ...'; nunca invente fontes. Responda perguntas educativas de saúde, biologia e sexualidade de maneira factual, respeitosa, adequada à idade e de acordo com as políticas do provedor. Data local: "+DateTimeOffset.Now.ToString("O")+(isolated?"":CompanionPrompt()+CodingPrompt())+(conversation||localFreeTalk?"\nConversa falada: responda naturalmente em uma a três frases, sem listas longas, links ou markdown, a menos que o usuário peça detalhes.":"")));
-        if(id==13)return await AskChatGptPlan(history,generation);
+        if(AiProviders[id].Transport==AiTransport.ConnectedPlan)return await AskChatGptPlan(history,generation);
         int[] chain=AiRoutingPolicy.SmartChain(id,providerOverride==null&&!isolated&&SmartFallback);
         var failures=new List<string>();var started=DateTimeOffset.UtcNow;
         foreach(int candidate in chain){
             if(DateTimeOffset.UtcNow-started>TimeSpan.FromMinutes(3)){failures.Add("Limite de tempo da rota atingido; tente novamente manualmente.");break;}
             if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";
-            if(automatic&&(AiProviders[candidate].Paid||AiRoutingPolicy.IsPaid(candidate)||candidate==13))continue;
-            if(candidate!=5&&Online.IsChecked!=true)continue;
+            if(!AiProviders[candidate].Local&&Online.IsChecked!=true)continue;
             if(groqToolsAttempted&&candidate==id){failures.Add(AiProviders[candidate].Name+" indisponível; tentando alternativa.");continue;}
             if(candidate is 0 or 1 or 12&&chatBlockedUntil>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+chatBlockedUntil.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
             if(providerCooldown.TryGetValue(candidate,out var until)&&until>DateTimeOffset.UtcNow){failures.Add(AiProviders[candidate].Name+" em espera até "+until.ToLocalTime().ToString("HH:mm:ss")+".");continue;}
-            if(candidate==5&&!AiConfigured(5)){if(await EnsureLocalService(AiTransportToken,false))await DiscoverLocalModel();}
+            if(AiProviders[candidate].Local&&!AiConfigured(candidate)){if(await EnsureLocalService(AiTransportToken,false))await DiscoverLocalModel();}
             if(closed||generation!=webCancelGeneration||AiTransportToken.IsCancellationRequested)return "Consulta interrompida.";
             if(!AiConfigured(candidate)){if(!automatic)failures.Add("Configure "+AiProviders[candidate].Name+" em Inteligência.");continue;}
             if(!AiProviders[candidate].Paid&&!ConfirmFreeProvider(candidate,candidate!=id)){if(!automatic||candidate==id)return "Envio cancelado.";continue;}
