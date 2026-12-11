@@ -14,7 +14,7 @@ public partial class VoiceStage : UserControl
     private Func<string,string> translate=value=>value;
     public void Localize(Func<string,string> lookup){
         translate=lookup;
-        StageTitle.Text=translate("Conversa por voz");BackButton.Content=translate("← Voltar ao chat");
+        StageTitle.Text=translate("Conversa por voz");BackButton.Content=translate("Voltar ao chat");
         FloatButton.Content=translate("Avatar flutuante");InterruptButton.Content=translate("Interromper");
         EndButton.Content=translate("Encerrar conversa");AudioExpander.Header=translate("Áudio e voz");
         MicLabel.Text=translate("Microfone");OutLabel.Text=translate("Saída de áudio");
