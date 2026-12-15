@@ -9,6 +9,7 @@ internal sealed class ConversationListener : IDisposable
     private readonly object sync = new();
     private readonly Model model;
     private readonly VoskRecognizer recognizer;
+    private readonly VoskRecognizer stop;
     private readonly WaveInEvent input;
     private readonly SpeechGate gate = new();
     private bool speaking, paused, disposed, interrupted;
@@ -24,6 +25,9 @@ internal sealed class ConversationListener : IDisposable
         {
             recognizer = new VoskRecognizer(model,16000);
             recognizer.SetMaxAlternatives(2);
+            stop = new VoskRecognizer(model,16000,JsonSerializer.Serialize(new[]{
+                "pare","para","pare de falar","para de falar","silêncio","nova pare","[unk]"
+            }));
             input = new WaveInEvent { DeviceNumber=microphone, WaveFormat=new WaveFormat(16000,16,1), BufferMilliseconds=60 };
             input.DataAvailable += Capture;
             input.RecordingStopped += (_,_) => { if (!disposed) Disconnected?.Invoke(); };
@@ -39,6 +43,7 @@ internal sealed class ConversationListener : IDisposable
         {
             if(disposed || paused==value) return;
             paused=value;
+            stop.Reset();
             recognizer.Reset();
         }
     }
@@ -49,6 +54,7 @@ internal sealed class ConversationListener : IDisposable
         {
             if(disposed) return;
             recognizer.Reset();
+            stop.Reset();
             gate.Begin(text);
             speaking=true;
             interrupted=false;
@@ -90,6 +96,26 @@ internal sealed class ConversationListener : IDisposable
 
     private void Capture(object? sender,WaveInEventArgs e) => ProcessFrame(e.Buffer,e.BytesRecorded);
 
+    private void FinishStop()
+    {
+        recognizer.Reset();
+        // Discard buffered acoustic frames before accepting the next utterance.
+        var silence=new byte[16000];
+        recognizer.AcceptWaveform(silence,silence.Length);
+        recognizer.Reset();
+        speaking=false;
+        gate.End(Environment.TickCount64);
+    }
+
+    private bool HeardStop(byte[] buffer,int length)
+    {
+        bool final=stop.AcceptWaveform(buffer,length);
+        using var result=JsonDocument.Parse(final ? stop.Result() : stop.PartialResult());
+        string text=result.RootElement.GetProperty(final ? "text" : "partial").GetString() ?? "";
+        if (!final && text is not ("pare" or "nova pare")) return false;
+        return NovaVoiceRules.IsStopWord(text) && gate.IsInterruption(text, final);
+    }
+
     internal void ProcessFrame(byte[] buffer,int length)
     {
         bool cancel=false;
@@ -98,22 +124,35 @@ internal sealed class ConversationListener : IDisposable
         {
             if(disposed || paused || (!speaking && !interrupted && gate.InTail(Environment.TickCount64))) return;
             Audio?.Invoke(buffer,length);
-            bool final=recognizer.AcceptWaveform(buffer,length);
-            if(!final && (!speaking || interrupted)) return;
-            using var json=JsonDocument.Parse(final ? recognizer.Result() : recognizer.PartialResult());
-            var text=final ? Transcript(json.RootElement) : json.RootElement.GetProperty("partial").GetString() ?? "";
-            if(speaking && !interrupted)
+            if (speaking && !interrupted && HeardStop(buffer,length))
             {
-                if(!gate.IsInterruption(text,final)) return;
-                interrupted=true;
+                // A short "pare" may disappear from the unrestricted transcript.
+                FinishStop();
                 cancel=true;
             }
-            if(final && text.Length>0)
+            else
             {
-                if(!NovaVoiceRules.IsStopWord(text)) phrase=text;
-                else if(!interrupted) cancel=true;
-                if(interrupted) gate.End(Environment.TickCount64);
-                interrupted=false;
+                bool final=recognizer.AcceptWaveform(buffer,length);
+                if(!final && (!speaking || interrupted)) return;
+                using var json=JsonDocument.Parse(final ? recognizer.Result() : recognizer.PartialResult());
+                var text=final ? Transcript(json.RootElement) : json.RootElement.GetProperty("partial").GetString() ?? "";
+                if(speaking && !interrupted)
+                {
+                    if(!gate.IsInterruption(text,final)) return;
+                    cancel=true;
+                    if (!final && NovaVoiceRules.IsStopWord(text))
+                    {
+                        FinishStop();
+                    }
+                    else interrupted=true;
+                }
+                if(final && text.Length>0)
+                {
+                    if(!NovaVoiceRules.IsStopWord(text)) phrase=text;
+                    else if(!interrupted) cancel=true;
+                    if(interrupted) gate.End(Environment.TickCount64);
+                    interrupted=false;
+                }
             }
         }
         if(cancel) Interrupt?.Invoke();
@@ -129,6 +168,7 @@ internal sealed class ConversationListener : IDisposable
             input.DataAvailable-=Capture;
         }
         input.Dispose();
+        stop.Dispose();
         recognizer.Dispose();
         model.Dispose();
     }
