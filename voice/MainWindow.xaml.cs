@@ -201,9 +201,6 @@ public partial class MainWindow : Window
         if(Mode.SelectedIndex==0) return ConversationCore.Normalize(text) switch
         {
             "oi" or "ola" or "bom dia" or "boa tarde" or "boa noite"=>NovaInteractionRules.Greeting("pt"),
-            "que horas sao" or "hora"=>"Agora são "+DateTime.Now.ToString("HH:mm"),
-            "que dia e hoje" or "data"=>"Hoje é "+DateTime.Now.ToLongDateString(),
-            "tudo bem"=>"Tudo bem! E você?",
             _=>"Estou no modo básico. Para conversar sobre esse assunto, escolha um modelo local ou configure sua chave."
         };
         var local=Mode.SelectedIndex==1;

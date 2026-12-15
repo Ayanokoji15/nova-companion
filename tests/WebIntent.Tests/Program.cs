@@ -274,6 +274,7 @@ Equal("Echo tail blocked",gate.InTail(1100).ToString(),"True");
 Equal("Listening resumes",gate.InTail(1400).ToString(),"False");
 Equal("No spoken header or citation",ConversationCore.Speech("**Groq 20B**\n\n**Olá** [1]"),"Olá");
 Equal("Inline header",ConversationCore.Speech("Groq: Tudo bem?"),"Tudo bem?");
+Equal("Combined offline greeting",ConversationCore.BasicReply("Olá, tudo bem?",Array.Empty<Message>(),"Nova"),"Tudo bem! E você?");
 Equal("Recall offline",ConversationCore.BasicReply("Qual é o meu nome?",new[]{new Message("user","Meu nome é Ana")},"Nova"),"Você me disse que se chama Ana.");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;

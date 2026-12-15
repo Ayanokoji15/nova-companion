@@ -38,8 +38,11 @@ internal static class ConversationCore
             return introduction == null ? "Como você gostaria que eu te chamasse?" :
                 "Você me disse que se chama " + introduction.content.Trim()[11..].TrimEnd('.','!','?') + ".";
         }
-        return prompt switch
+        return prompt.Replace(", ", " ") switch
         {
+            "ola tudo bem" or "oi tudo bem" or "tudo bem" or "como vai" or "oi como vai" => "Tudo bem! E você?",
+            "hora" or "que horas sao" or "que hora e" or "qual e a hora" or "horario" => "Agora são "+DateTime.Now.ToString("HH:mm"),
+            "data" or "que dia e hoje" or "que dia e esse" or "qual e a data" or "que dia e" => "Hoje é "+DateTime.Now.ToLongDateString(),
             "qual e o seu nome" or "qual seu nome" or "qual e seu nome" or "como voce se chama" or "quem e voce" or "what is your name" => "Meu nome é "+assistant+". Sou sua assistente virtual.",
             "obrigado" or "obrigada" or "valeu" => "De nada! Estou aqui para ajudar.",
             "voce esta me ouvindo" or "esta me ouvindo" or "esta ai" => "Sim, recebi sua mensagem.",

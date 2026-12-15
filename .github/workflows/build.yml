@@ -335,8 +335,9 @@ jobs:
             $options = @("/DAppVersion=$version")
             $exe = 'NovaCompanion.exe'
             if ($edition -eq 'voice') { $options += '/DVoiceEdition=1'; $exe = 'NovaVoice.exe' }
-            & $iscc @options windows/NovaSetup.iss
-            if ($LASTEXITCODE) { throw "Installer failed for $edition" }
+            Write-Host "Compiling installer for $edition"
+            $compiler = Start-Process -FilePath $iscc -ArgumentList ($options + 'windows/NovaSetup.iss') -PassThru -NoNewWindow
+            if (!$compiler.WaitForExit(240000) -or $compiler.ExitCode) { throw "Installer compilation failed for $edition" }
             $setup = Get-ChildItem "out/installer/$edition" -Filter '*.exe' | Select-Object -First 1
             if (!$setup -or $setup.Length -ge 1000000000) { throw 'Missing or oversized installer' }
             "$((Get-FileHash $setup.FullName).Hash)  $($setup.Name)" | Set-Content "out/installer/$edition/SHA256SUMS.txt"
@@ -345,9 +346,13 @@ jobs:
             $marker = Join-Path $appProfile 'upgrade-test.txt'
             if (Test-Path $target) { throw 'Clean target required' }
             foreach ($phase in 'clean','upgrade') {
-              $process = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -PassThru
-              if (!$process.WaitForExit(150000)) { throw "Installer timed out $edition $phase" }
-              if ($process.ExitCode) { throw "Setup failed $phase" }
+              Write-Host "Installing $edition for $phase"
+              $setupLog = Join-Path $env:RUNNER_TEMP "$edition-$phase.log"
+              $process = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$setupLog`" /DIR=`"$target`"" -PassThru
+              if (!$process.WaitForExit(150000) -or $process.ExitCode) {
+                if (Test-Path $setupLog) { Get-Content $setupLog -Tail 20 }
+                throw "Setup failed $edition $phase"
+              }
               foreach ($file in @($exe,'voice-pack/piper/piper.exe','voice-pack/pt_BR-faber-medium.onnx')) {
                 if ((Get-FileHash "$target/$file").Hash -ne (Get-FileHash "out/$edition/$file").Hash) { throw "Mismatch $file" }
               }
