@@ -44,11 +44,12 @@ public partial class MainWindow {
         if(!chatHistoryReady||restoringChat)return;
         var index=chatSessions.FindIndex(v=>v.Id==activeChatId);if(index<0)return;var prev=chatSessions[index];var current=CleanChatMessages(messages);
         string title=prev.Title=="Nova conversa"&&current.FirstOrDefault(m=>m.role=="user") is Message first?ChatSessionRules.Title(first.content):prev.Title;
-        if(!prev.Messages.SequenceEqual(current)||title!=prev.Title)chatSessions[index]=prev with{Title=title,Messages=current,Updated=DateTimeOffset.UtcNow};
+        if(prev.Messages.SequenceEqual(current)&&title==prev.Title)return;
+        chatSessions[index]=prev with{Title=title,Messages=current,Updated=DateTimeOffset.UtcNow};
         RefreshChatList();PersistChatArchive();
     }
     private void ActivateSession(ChatSession item){
-        restoringChat=true;try{activeChatId=item.Id;messages.Clear();messages.AddRange(CleanChatMessages(item.Messages));Chat.Document.Blocks.Clear();ResetChatWelcome();ResetVisualMemory();codeAttachment=null;RemoveAttachmentCore();Input.Clear();foreach(var m in messages)Add(m.role=="user"?"Você":AssistantName,m.content);}finally{restoringChat=false;}
+        restoringChat=true;try{activeChatId=item.Id;messages.Clear();messages.AddRange(CleanChatMessages(item.Messages));Chat.Document.Blocks.Clear();ResetChatWelcome();ResetVisualMemory();codeAttachment=null;RemoveAttachmentCore();Input.Clear();foreach(var m in messages)Add(m.role=="user"?"Você":AssistantName,m.content);Chat.ScrollToEnd();}finally{restoringChat=false;}
         RefreshChatList();ShowChat(this,new RoutedEventArgs());Input.Focus();
     }
     private void RefreshChatList(){if(ChatSessionList==null||ChatSearch==null)return;refreshingChatList=true;try{ChatSessionList.ItemsSource=chatSessions.Where(v=>ChatSessionRules.Matches(v.Title,ChatSearch.Text)).OrderByDescending(v=>v.Updated).ToArray();ChatSessionList.SelectedItem=ChatSessionList.Items.Cast<ChatSession>().FirstOrDefault(v=>v.Id==activeChatId);CurrentChatTitle.Text=chatSessions.FirstOrDefault(v=>v.Id==activeChatId)?.Title??"Nova conversa";HistoryRestoreButton.Visibility=archiveProtected?Visibility.Visible:Visibility.Collapsed;HistoryState.Text=chatSessions.Count+" conversa(s) • "+(Memory.IsChecked==true&&!archiveProtected?"salvas neste PC":archiveProtected?"histórico salvo disponível":"somente nesta sessão");}finally{refreshingChatList=false;}}
@@ -77,6 +78,6 @@ public partial class MainWindow {
     private void ChatHistoryChanged(object sender,RoutedEventArgs e){
         if(!chatHistoryReady||restoringChat)return;
         if(Memory.IsChecked==true&&archiveProtected){restoringChat=true;Memory.IsChecked=false;restoringChat=false;MessageBox.Show(this,"Há um histórico salvo. Use Restaurar histórico salvo ou Apagar todo o histórico antes de iniciar um novo arquivo.");RefreshChatList();return;}
-        SaveHistoryChoice(Memory.IsChecked==true);if(Memory.IsChecked==true)SnapshotChatSession();else{archiveProtected=IO.File.Exists(ChatArchivePath);RefreshChatList();}
+        SaveHistoryChoice(Memory.IsChecked==true);if(Memory.IsChecked==true){SnapshotChatSession();PersistChatArchive();RefreshChatList();}else{archiveProtected=IO.File.Exists(ChatArchivePath);RefreshChatList();}
     }
 }

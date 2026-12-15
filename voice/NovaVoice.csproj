@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Version>1.0.0-rc.3</Version><ApplicationIcon>..\windows\Assets\Nova.ico</ApplicationIcon><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../windows/VoiceOrb.cs" Link="VoiceOrb.cs"/>
+    <Compile Include="../windows/PiperPlayback.cs" Link="PiperPlayback.cs"/>
+    <Compile Include="../windows/ConversationCore.cs" Link="ConversationCore.cs"/>
+    <Compile Include="../windows/ConversationListener.cs" Link="ConversationListener.cs"/>
+    <Compile Include="../windows/NovaVoiceRules.cs" Link="NovaVoiceRules.cs"/>
+    <Compile Include="../windows/NovaInteractionRules.cs" Link="NovaInteractionRules.cs"/>
+    <Compile Include="../windows/AiRoutingPolicy.cs" Link="AiRoutingPolicy.cs"/>
+    <Compile Include="../windows/NovaProtectedStorage.cs" Link="NovaProtectedStorage.cs"/>
+    <Compile Include="../windows/NovaSecurityRules.cs" Link="NovaSecurityRules.cs"/>
+    <Compile Include="../windows/NovaPreferenceFile.cs" Link="NovaPreferenceFile.cs"/>
+    <Page Include="../windows/Themes/*.xaml" Link="Themes/%(Filename)%(Extension)"/>
+    <PackageReference Include="NAudio" Version="2.2.1"/>
+    <PackageReference Include="Vosk" Version="0.3.38"/>
+    <None Include="$(NuGetPackageRoot)vosk\0.3.38\build\lib\win-x64\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false"/>
+  </ItemGroup>
+</Project>

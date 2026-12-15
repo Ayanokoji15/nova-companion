@@ -81,7 +81,7 @@ public partial class MainWindow {
         lastInteraction=DateTimeOffset.UtcNow;
     }
     private void CompanionIdleTick(){
-        if(closed||jarvisStopped||SpontaneousEnabled.IsChecked!=true||busy||listening||awaitingSpeech||conversation||localWakeCapture!=null||spontaneousCount>=3)return;
+        if(closed||jarvisStopped||SpontaneousEnabled.IsChecked!=true||busy||listening||awaitingSpeech||conversation||localFreeTalk||localWakeCapture!=null||spontaneousCount>=3)return;
         var now=DateTimeOffset.UtcNow;if(now-lastInteraction<TimeSpan.FromMinutes(15)||now-lastSpontaneous<TimeSpan.FromMinutes(30))return;
         string[] prompts={"Se quiser conversar ou precisar de ajuda, estou disponível.","Quer continuar algum projeto ou estudar alguma coisa?","Posso ajudar com uma tarefa quando você quiser."};
         var text=prompts[spontaneousCount++];lastSpontaneous=now;Add(AssistantName,text);

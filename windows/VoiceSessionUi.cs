@@ -17,7 +17,7 @@ public partial class MainWindow {
     private void InitVoiceSessionUi(){
         voiceUiTimer.Tick+=(_,_)=>{
             if(closed)return;
-            var listeningNow=listening||localFreeTalk&&Volatile.Read(ref localMode)==1;
+            var listeningNow=listening||conversationInput!=null&&!voiceMicMuted&&!awaitingSpeech&&!busy;
             VoiceMicLevel.Value=listeningNow&&!voiceMicMuted?Interlocked.Exchange(ref voiceLevel,0):0;
             if(realtimeTurn is { } live&&!voiceMicMuted&&listeningNow&&!live.Failed)Status.Text=string.IsNullOrWhiteSpace(live.Partial)?live.Stage:"Voxtral • "+live.Partial;
             VoiceSessionHeading.Text=voiceMicMuted?T("Microfone silenciado"):localLoading?T("Preparando reconhecimento..."):awaitingSpeech?AssistantName+" "+T("está falando"):busy?AssistantName+" "+T("está pensando"):listeningNow?AssistantName+" "+T("está ouvindo"):T("Preparando próximo turno");
@@ -36,7 +36,7 @@ public partial class MainWindow {
         int mode=-1;
         var offline=new Button{Content=local?"Português • reconhecimento local":!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase)?"Reconhecimento local • disponível em português":"Reconhecimento local • modelo ou biblioteca ausente",IsEnabled=local,Padding=new Thickness(10)};
         offline.Click+=(_,_)=>{mode=0;w.DialogResult=true;};
-        panel.Children.Add(offline);panel.Children.Add(Note("Ao selecionar esta opção, você autoriza a escuta contínua local até pressionar Parar voz. O áudio fica no computador; o texto pode ser enviado à IA escolhida. Não exige chave Groq."));
+        panel.Children.Add(offline);panel.Children.Add(Note("Ao selecionar esta opção, você autoriza a escuta contínua local até pressionar Parar voz. Fale para interromper ou diga pare. O áudio fica no computador; o texto pode ser enviado à IA escolhida. Não exige chave Groq."));
         var cloud=new Button{Content=online?"Reconhecimento online • Whisper":"Reconhecimento online • chave Groq ausente",IsEnabled=online,Padding=new Thickness(10)};
         cloud.Click+=(_,_)=>{
             if(MessageBox.Show(w,"Autorizar envio de áudio de cada turno à Groq para transcrição? A conversa termina quando você pressionar Parar voz.","Nova • áudio online",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;

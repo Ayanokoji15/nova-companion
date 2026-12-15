@@ -141,7 +141,6 @@ public partial class MainWindow : Window
     private void SavePreferences(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PreferencesPath)!);var p=new Preferences(Personality.SelectedIndex,LanguageChoice.SelectedIndex,Intelligence.SelectedIndex,Voice.IsChecked==true,VoiceRate.Value,VoiceVolume.Value,Topmost,VoiceChoice.SelectedItem as string);NovaPreferenceFile.WriteAllText(PreferencesPath,System.Text.Json.JsonSerializer.Serialize(p));}catch{}}
     private static readonly string KeyPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","groq.dpapi");
     private bool closed;
-    private record Message(string role,string content);
     private readonly List<Message> messages = new();
     private static readonly string HistoryPath=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NovaCompanion","history-v03.json");
     private static readonly System.Net.Http.HttpClient http = new(new System.Net.Http.HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(90),MaxResponseContentBufferSize=4_000_000};
@@ -154,13 +153,18 @@ public partial class MainWindow : Window
         try{if(System.IO.File.Exists(KeyPath)){var bytes=NovaProtectedStorage.Read(KeyPath,NovaSecurityRules.CredentialLimit);try{ApiKey.Password=Encoding.UTF8.GetString(bytes);}finally{Array.Clear(bytes);}}}catch{Status.Text="Chave salva indisponível";}
         LoadPreferences();LoadName();LoadUiLanguage();InitAudioDevices();InitVoiceSessionUi();InitVision();InitVoiceEngine();InitLocalWake();InitJarvis();LoadConnectionPreferences();InitMultiAi();LoadAutomationPreferences();InitCompanion();InitExperience();
         ResetChatWelcome();
-        InitChatSessions();InitNovaRoutines();
+        Loaded+=InitializeSession;
+    }
+    private void InitializeSession(object sender,RoutedEventArgs e){
+        Loaded-=InitializeSession;
+        InitChatSessions();
+        InitNovaRoutines();
     }
     private void Add(string name,string text){
         if(ChatWelcome!=null){ChatWelcome.Visibility=Visibility.Collapsed;Chat.Visibility=Visibility.Visible;}
         var user=name=="Você";var p=new Paragraph{Margin=user?new Thickness(54,0,0,18):new Thickness(0,0,30,18),Padding=new Thickness(16,12,16,12),LineHeight=23};p.SetResourceReference(Block.BackgroundProperty,user?"Nova.Bg.Raised":"Nova.Bg.App");var who=new Run(name){FontSize=12,FontWeight=FontWeights.SemiBold};who.SetResourceReference(TextElement.ForegroundProperty,user?"Nova.Fg.Primary":"Nova.Fg.Muted");p.Inlines.Add(who);p.Inlines.Add(new LineBreak());
         AddReadableText(p,text,name!="Você");if(!user)lastNovaReply=text;
-        Chat.Document.Blocks.Add(p);Chat.ScrollToEnd();RecordVoiceStageMessage(name,text);
+        Chat.Document.Blocks.Add(p);if(!restoringChat)Chat.ScrollToEnd();RecordVoiceStageMessage(name,text);
     }
     private void StoreKey(object sender,RoutedEventArgs e){try{if(string.IsNullOrWhiteSpace(ApiKey.Password))return;System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(KeyPath)!);NovaProtectedStorage.Write(KeyPath,Encoding.UTF8.GetBytes(ApiKey.Password.Trim()));onlineLastFailed=false;chatBlockedUntil=DateTimeOffset.MinValue;UpdateConnectionStatus();}catch{Status.Text="Não foi possível guardar a chave";}RefreshSmartStatus();}
     private void ForgetKey(object sender,RoutedEventArgs e){ApiKey.Clear();try{System.IO.File.Delete(KeyPath);onlineLastFailed=false;UpdateConnectionStatus();}catch{Status.Text="Não foi possível excluir a chave salva";}RefreshSmartStatus();}

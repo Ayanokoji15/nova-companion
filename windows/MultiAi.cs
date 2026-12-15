@@ -32,14 +32,14 @@ public partial class MainWindow {
         if(id==17&&!AiRoutingPolicy.FreeRouterModel(cfg.Model))cfg=cfg with{Model=""};
         providerConfigs[id]=cfg;return id==17&&string.IsNullOrWhiteSpace(cfg.Key)?cfg with{Key=ReadAiConfig(4).Key}:cfg;
     }
-    private void InitMultiAi(){InitAccounts();providerReady=true;RefreshAiPanel();}
+    private void InitMultiAi(){providerReady=true;RefreshAiPanel();}
     private void RefreshAiPanel(){
         if(!providerReady)return;
         int id=AiIndex;var p=AiProviders[id];var cfg=ReadAiConfig(id);
         ProviderKey.Password=id>=3?cfg.Key:"";ProviderModel.Text=cfg.Model;
         bool editable=CanEditProvider(id);ProviderKey.IsEnabled=editable&&!p.Local;ProviderModel.IsEnabled=id!=20&&(p.Paid||p.Local||id==17);
         ProviderSave.IsEnabled=editable;ProviderForget.IsEnabled=editable;
-        ProviderHint.Text=id==20?"Abra API universal para escolher e configurar um perfil. Cobrança possível, confirmação por consulta.":id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==13?"Conecte a conta ChatGPT abaixo. A Nova usará somente a franquia autorizada, sem fallback à API paga.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Conecte OpenRouter com um login, importe chaves existentes ou use Ollama local. Apenas rotas gratuitas autorizadas.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Use Preparar IA local para instalar Ollama e baixar um modelo com sua autorização.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
+        ProviderHint.Text=id==20?"Abra API universal para escolher e configurar um perfil. Cobrança possível, confirmação por consulta.":id==18?"Compartilha a chave SambaNova da opção gratuita.":id==17?"Escolha um modelo :free no catálogo abaixo.":id==11?"Usa a mesma chave gratuita do Gemini 3.8 Flash. Configure-a nessa opção.":id==12?"Usa a chave Groq abaixo. Utilize somente conta gratuita.":id<2?"Use a chave Groq abaixo.":id==2?"Conecte OpenRouter com um login, importe chaves existentes ou use Ollama local. Apenas rotas gratuitas autorizadas.":p.Paid?"Pago: informe o ID exato do modelo e uma chave própria. Confirmação por requisição.":p.Local?"Use Preparar IA local para instalar Ollama e baixar um modelo com sua autorização.":"Use exclusivamente uma conta sem cobrança; cotas e disponibilidade dependem do provedor.";
         ProviderUsage.Text="Solicitações pagas nesta sessão: "+paidAttempts+" / "+PaidLimit+". Limite de solicitações, não de valor monetário.";RefreshSmartStatus();
     }
     private void SaveProvider(object sender,RoutedEventArgs e){
@@ -65,7 +65,7 @@ public partial class MainWindow {
     private static bool IsCloudModel(string model)=>Regex.IsMatch(model,@"(?:[-:]cloud)(?:$|[-:])",RegexOptions.IgnoreCase);
     private bool AiConfigured(int id){
         if(AiProviders[id].Transport==AiTransport.Universal)return ActiveUniversalProfile() is UniversalProfile profile&&UniversalApiRules.ValidEndpoint(profile.Endpoint)&&ValidProviderModel(profile.Model);
-        if(AiProviders[id].Transport==AiTransport.ConnectedPlan)return PlanAllowed(planProfile);
+        if(AiProviders[id].Transport==AiTransport.ConnectedPlan)return false;
         var c=ReadAiConfig(id);return ValidProviderModel(c.Model)&&(AiProviders[id].Local||!string.IsNullOrWhiteSpace(c.Key));
     }
     private bool SmartFallback=>SmartFallbackEnabled?.IsChecked==true;
@@ -160,7 +160,6 @@ public partial class MainWindow {
         bool isolated=ideContext!=null&&history.Count==1&&history[0].content.StartsWith("NOVA_IDE_ISOLATED ",StringComparison.Ordinal);
         if(isolated)history[0]=new Message("user",history[0].content["NOVA_IDE_ISOLATED ".Length..]);
         history.Insert(0,new Message("system","Você é "+AssistantName+", assistente pessoal. "+NovaInteractionRules.LanguageInstruction(LanguageCode)+" Estilo: "+(Personality.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content+". Não alegue executar ações, pesquisar ou ver a tela sem resultado fornecido pelo aplicativo. Para buscas que não foram atendidas pelo aplicativo, oriente o usuário a dizer 'pesquise ...'; nunca invente fontes. Responda perguntas educativas de saúde, biologia e sexualidade de maneira factual, respeitosa, adequada à idade e de acordo com as políticas do provedor. Data local: "+DateTimeOffset.Now.ToString("O")+(isolated?"":CompanionPrompt()+CodingPrompt())+(conversation||localFreeTalk?"\nConversa falada: responda naturalmente em uma a três frases, sem listas longas, links ou markdown, a menos que o usuário peça detalhes.":"")));
-        if(AiProviders[id].Transport==AiTransport.ConnectedPlan)return await AskChatGptPlan(history,generation);
         int[] chain=AiRoutingPolicy.SmartChain(id,providerOverride==null&&!isolated&&SmartFallback);
         var failures=new List<string>();var started=DateTimeOffset.UtcNow;
         foreach(int candidate in chain){

@@ -11,6 +11,7 @@ public partial class MainWindow {
     private void LoadConnectionPreferences(){
         var p=new ConnectionPreferences(true,true,AiRoutingPolicy.DefaultModel,true);
         try{if(IO.File.Exists(ConnectionPath))p=JsonSerializer.Deserialize<ConnectionPreferences>(IO.File.ReadAllText(ConnectionPath))??p;}catch{}
+        if(p.Model==(int)AiProviderId.ChatGptPlan)p=p with{Model=(int)AiProviderId.Ollama};
         SmartFallbackEnabled.IsChecked=p.SmartFallback;Online.IsChecked=p.Online;WebSearch.IsChecked=p.WebSearch;ChatModel.SelectedIndex=AiRoutingPolicy.RestoreModel(p.Model,p.GeminiDefaultApplied);
         connectionPreferencesReady=true;
         SaveConnectionPreferences();UpdateConnectionStatus();

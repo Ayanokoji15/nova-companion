@@ -103,7 +103,7 @@ public partial class MainWindow
         if(s.Visibility!=target){s.Visibility=target;if(show)s.Focus();RefreshAvatar3D();}
         if(!show)return;
         // estado
-        bool micOn=listening||localFreeTalk&&System.Threading.Volatile.Read(ref localMode)==1;
+        bool micOn=listening||conversationInput!=null&&!voiceMicMuted&&!awaitingSpeech&&!busy;
         var name=AssistantName;
         VoiceOrbState state;string heading,hint="";
         if(localLoading){state=VoiceOrbState.Idle;heading=T("Preparando reconhecimento...");hint=T("Aguarde um instante.");}

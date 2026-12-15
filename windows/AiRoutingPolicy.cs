@@ -51,7 +51,7 @@ internal static class AiRoutingPolicy {
         new(AiProviderId.DeepSeek,"DeepSeek","https://api.deepseek.com/chat/completions","deepseek-flash",Paid:true,Editable:true),
         new(AiProviderId.GeminiLite,"Gemini 3.5 Flash-Lite","https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3.5-flash-lite",FallbackRank:3),
         new(AiProviderId.GroqQwen,"Qwen 3.8 27B","https://api.groq.com/openai/v1/chat/completions","qwen/qwen3.8-27b",FallbackRank:6),
-        new(AiProviderId.ChatGptPlan,"ChatGPT • plano conectado","","",Transport:AiTransport.ConnectedPlan),
+        new(AiProviderId.ChatGptPlan,"Perfil antigo • indisponível","","",Transport:AiTransport.ConnectedPlan),
         new(AiProviderId.Cerebras,"Cerebras • cota gratuita","https://api.cerebras.ai/v1/chat/completions","qwen-3.8-27b",FallbackRank:4,Editable:true),
         new(AiProviderId.Mistral,"Mistral • Experiment","https://api.mistral.ai/v1/chat/completions","mistral-medium-latest",FallbackRank:5,Editable:true),
         new(AiProviderId.SambaNova,"SambaNova • gratuito","https://api.sambanova.ai/v1/chat/completions","gpt-oss-120b",FallbackRank:9,Editable:true),

@@ -264,6 +264,17 @@ Equal("Missing private secondary falls back to NOVA",NovaVrmRules.ResolveSlot(2,
 Equal("Select personal import",NovaVrmRules.ResolveSlot(1,true,true).ToString(),"1");
 Equal("Missing personal import falls back to NOVA",NovaVrmRules.ResolveSlot(1,false,true).ToString(),"0");
 Equal("Explicit NOVA remains default",NovaVrmRules.ResolveSlot(0,true,true).ToString(),"0");
+var gate=new SpeechGate();
+gate.Begin("Vamos conversar sobre o seu dia.");
+Equal("Echo suppressed",gate.IsInterruption("sobre o seu dia",true).ToString(),"False");
+Equal("Early stop",gate.IsInterruption("pare",false).ToString(),"True");
+Equal("Barge in",gate.IsInterruption("outra pergunta",false).ToString(),"True");
+gate.End(1000);
+Equal("Echo tail blocked",gate.InTail(1100).ToString(),"True");
+Equal("Listening resumes",gate.InTail(1400).ToString(),"False");
+Equal("No spoken header or citation",ConversationCore.Speech("**Groq 20B**\n\n**Olá** [1]"),"Olá");
+Equal("Inline header",ConversationCore.Speech("Groq: Tudo bem?"),"Tudo bem?");
+Equal("Recall offline",ConversationCore.BasicReply("Qual é o meu nome?",new[]{new Message("user","Meu nome é Ana")},"Nova"),"Você me disse que se chama Ana.");
 Console.WriteLine($"{tests-failures}/{tests} tests passed.");
 return failures==0?0:1;
 

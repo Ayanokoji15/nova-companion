@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><Version>1.0.0-rc.2</Version><ApplicationIcon>Assets\Nova.ico</ApplicationIcon><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract></PropertyGroup>
+<PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><Version>1.0.0-rc.3</Version><ApplicationIcon>Assets\Nova.ico</ApplicationIcon><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract></PropertyGroup>
 <ItemGroup>
   <!-- Require the patched version of this transitive dependency (GHSA-jhxf-6qff-p2jg). -->
   <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16"/>

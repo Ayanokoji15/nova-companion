@@ -5,6 +5,7 @@ using System.Globalization;
 using NAudio.Wave;
 namespace NovaCompanion;
 public partial class MainWindow {
+    private ConversationListener? conversationInput;
     private WaveInEvent? localWakeCapture;
     private Vosk.Model? localModel;
     private Vosk.VoskRecognizer? localRecognizer;
@@ -16,6 +17,7 @@ public partial class MainWindow {
     private int localGeneration,localPending;
     private void InitLocalWake(){localGateTimer.Tick+=(_,_)=>UpdateLocalGate();}
     private void UpdateLocalGate(){
+        if(conversationInput!=null){conversationInput.Pause(voiceMicMuted||testCapture!=null);return;}
         if(localWakeCapture==null)return;
         int mode=localDictation?(testCapture!=null||closed?0:1):voiceMicMuted||listening||testCapture!=null?0:awaitingSpeech?(HeadsetInterrupt.IsChecked==true?2:0):busy||Environment.TickCount64-voiceEnded<650?0:1;
         if(localFreeTalk&&mode==1&&System.Threading.Volatile.Read(ref localMode)!=1)Status.Text="Conversa local • ouvindo";
@@ -24,7 +26,7 @@ public partial class MainWindow {
     }
     private async void StartLocalWake(object sender,RoutedEventArgs e){if(localDictation){Status.Text="Finalize o ditado primeiro.";return;}await StartLocalWakeCore(false);}
     private async Task StartLocalWakeCore(bool freeTalk,bool authorized=false,bool dictation=false){
-        if(localWakeCapture!=null){StopLocalWake();if(!freeTalk)return;}
+        if(localWakeCapture!=null||conversationInput!=null){StopLocalWake();if(!freeTalk)return;}
         if(localLoading||closed||busy||listening||conversation||testCapture!=null)return;
         var path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
         if(!HasLocalRecognition){LocalWakeStatus.Text="Pacote de voz ausente. Extraia o pacote opcional ao lado do EXE.";Status.Text="Pacote Vosk ausente";ShowSettings(this,new RoutedEventArgs());SettingsTabs.SelectedItem=MicrophoneTab;return;}
@@ -34,6 +36,28 @@ public partial class MainWindow {
         if(freeTalk)Voice.IsChecked=true;
         localDictation=dictation;localLoading=true;if(dictation){Mic.Content="Finalizar ditado";Status.Text="Carregando ditado local...";}UpdateVoiceSessionUi();int generation=++localGeneration;LocalWakeStatus.Text="Carregando modelo local...";
         try{
+            if(freeTalk){
+                int microphone=SelectedMicrophone;
+                var input=await Task.Run(()=>new ConversationListener(path,microphone));
+                if(closed||generation!=localGeneration||busy||listening||testCapture!=null){input.Dispose();return;}
+                conversationInput=input;
+                localFreeTalk=true;
+                void Dispatch(Action action)=>Dispatcher.InvokeAsync(()=>{if(!closed&&conversationInput==input)action();});
+                input.Audio+=MeasureVoiceFrame;
+                input.Interrupt+=()=>Dispatch(()=>{if(awaitingSpeech||busy)InterruptVoiceTurn(this,new RoutedEventArgs());});
+                input.Phrase+=text=>Dispatch(()=>{
+                    if(voiceMicMuted)return;
+                    if(text is "encerrar voz" or "parar conversa"){EndConversation(this,new RoutedEventArgs());return;}
+                    if(busy){Status.Text="Aguarde o fim da consulta ou diga pare.";return;}
+                    discardAudio=false;
+                    Submit(text);
+                });
+                input.Disconnected+=()=>Dispatch(()=>{StopLocalWake();Status.Text="Microfone desconectado.";});
+                input.Start();
+                localGateTimer.Start();
+                Status.Text="Conversa local • ouvindo";
+                return;
+            }
             var model=await Task.Run(()=>new Vosk.Model(path));
             if(closed||generation!=localGeneration||busy||listening||conversation||testCapture!=null){model.Dispose();if(!closed&&generation==localGeneration)LocalWakeStatus.Text="O microfone ficou ocupado. Tente novamente.";return;}
             localFreeTalk=freeTalk;localModel=model;localRecognizer=new Vosk.VoskRecognizer(model,16000f);localStopRecognizer=new Vosk.VoskRecognizer(model,16000f,StopGrammar);localAwake=false;previousLocalMode=0;localPending=0;
@@ -88,6 +112,9 @@ public partial class MainWindow {
     }
     private void StopLocalWake(){
         if(localDictation){localDictation=false;listening=false;if(Mic!=null)Mic.Content=T("Microfone");}
+        var active=conversationInput;
+        conversationInput=null;
+        active?.Dispose();
         localGeneration++;localLoading=false;localFreeTalk=false;localGateTimer.Stop();System.Threading.Volatile.Write(ref localMode,0);localAwake=false;
         WaveInEvent? capture;lock(localLock){capture=localWakeCapture;localWakeCapture=null;try{localRecognizer?.Dispose();}catch{}localRecognizer=null;try{localStopRecognizer?.Dispose();}catch{}localStopRecognizer=null;try{localModel?.Dispose();}catch{}localModel=null;}
         try{capture?.StopRecording();}catch{}try{capture?.Dispose();}catch{}

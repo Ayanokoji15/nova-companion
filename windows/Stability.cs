@@ -15,13 +15,9 @@ public partial class MainWindow {
         var rename=Regex.Match(t,@"^(?:(?:voc[eê] )?(?:pode|poderia) )?(?:mudar|alterar|trocar) (?:o |seu |o seu )?nome para (.+)$|^(?:seu nome (?:agora )?[ée]|vou te chamar de|chame-se) (.+)$",RegexOptions.IgnoreCase);
         if(rename.Success){var n=(rename.Groups[1].Success?rename.Groups[1].Value:rename.Groups[2].Value).Trim();if(!ValidName(n))return "Escolha um nome de até 30 caracteres, com letras, números, espaços ou hífen.";WakeName.Text=n;wakeWord=n;SaveName();return "Claro! Agora meu nome é "+n+". Também vou usar esse nome para ativação por voz.";}
         var cmd=t.ToLowerInvariant();
-        return cmd switch{
-            "qual é o seu nome" or "qual seu nome" or "qual é seu nome" or "como você se chama" or "quem é você" or "what is your name"=> "Meu nome é "+AssistantName+". Sou sua assistente virtual.",
-            "obrigado" or "obrigada" or "valeu"=>"De nada! Estou aqui para ajudar.",
-            "você está me ouvindo" or "está me ouvindo" or "está aí"=>"Sim, recebi sua mensagem.",
-            "vamos conversar" or "vamos conversar um pouco"=>"Claro! Sobre o que você gostaria de conversar? No modo offline consigo responder a assuntos básicos.",
+        return ConversationCore.BasicReply(t,messages,AssistantName) ?? (cmd switch{
             "o que você sabe fazer" or "o que você pode fazer"=>"Posso executar comandos locais, consultar hora e data, fazer cálculos e, com internet autorizada, consultar clima e usar inteligência artificial.",
-            _=>null};
+            _=>null});
     }
     private DateTimeOffset chatBlockedUntil=DateTimeOffset.MinValue;
     private string chatError="";

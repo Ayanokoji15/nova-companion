@@ -17,7 +17,7 @@ public partial class MainWindow {
         return doc.RootElement.TryGetProperty("text",out var value)?value.GetString()??"":"";
     }
     private async Task StartVoiceInterrupt(){
-        if(closed||voiceMicMuted||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening||testCapture!=null||interruptCapture!=null)return;
+        if(closed||conversationInput!=null||voiceMicMuted||HeadsetInterrupt.IsChecked!=true||localWakeCapture!=null||listening||testCapture!=null||interruptCapture!=null)return;
         if(!SpeechLanguage.StartsWith("pt",StringComparison.OrdinalIgnoreCase))return;
         string path=System.IO.Path.Combine(VoicePack,"vosk-model-small-pt-0.3");
         if(!HasLocalRecognition||!HasVoskNativeLibrary()){VoiceInterruptStatus.Text="Modelo ou biblioteca Vosk ausente. Use o botão Interromper.";return;}

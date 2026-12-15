@@ -26,15 +26,16 @@ public partial class MainWindow {
     private void LoadVoiceOptions(){try{if(!System.IO.File.Exists(VoiceOptionsPath))return;var p=System.Text.Json.JsonSerializer.Deserialize<VoiceOptions>(System.IO.File.ReadAllText(VoiceOptionsPath));if(p==null)return;VoiceEngineChoice.SelectedIndex=Math.Clamp(p.Engine,0,2);VoiceStyle.SelectedIndex=Math.Clamp(p.Style,0,2);VoiceSilence.SelectedIndex=Math.Clamp(p.Silence,0,2);AudioOutput.SelectedItem=AudioOutput.Items.Cast<OutputDevice>().FirstOrDefault(x=>x.Name==p.Output)??AudioOutput.Items[0];}catch{}}
     private void SaveVoiceOptions(){try{System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(VoiceOptionsPath)!);NovaPreferenceFile.WriteAllText(VoiceOptionsPath,System.Text.Json.JsonSerializer.Serialize(new VoiceOptions(VoiceEngineChoice.SelectedIndex,(AudioOutput.SelectedItem as OutputDevice)?.Name,VoiceStyle.SelectedIndex,VoiceSilence.SelectedIndex)));}catch{}}
     private void StopVoiceEngine(){
-        voiceGeneration++;StopVoiceInterrupt();voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
+        voiceGeneration++;conversationInput?.EndPlayback();StopVoiceInterrupt();voiceJob?.Cancel();voiceJob=null;try{voiceOutput?.Stop();}catch{}
         awaitingSpeech=false;activePrompt=null;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;
         Mouth.Visibility=Visibility.Collapsed;
     }
     private void InterruptVoice(object sender,RoutedEventArgs e){StopVoiceEngine();Status.Text="Fala interrompida";if(conversation)resumeTimer.Start();}
     private async Task SpeakVoice(string text,bool proactive=false,bool force=false,bool test=false){
         if(closed||(!force&&Voice.IsChecked!=true))return;
-        text=SpokenText(NovaInteractionRules.CleanSpeechFormatting(NovaInteractionRules.StripProviderHeaders(text,AiProviders.Select(p=>p.Name))));if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
+        text=ConversationCore.Speech(text);if((conversation||localFreeTalk)&&text.Length>650)text=text[..650]+"…";if(text.Length>1800)text=text[..1800]+"…";if(string.IsNullOrWhiteSpace(text)){if(conversation)resumeTimer.Start();return;}
         StopVoiceEngine();var generation=voiceGeneration;using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(3));voiceJob=cts;
+        conversationInput?.BeginPlayback(text);
         awaitingSpeech=true;proactiveSpeaking=proactive;Status.Text=AssistantName+" • preparando voz";
         var culture=SpeechLanguage;var neural=VoiceEngineChoice.SelectedIndex==1;var voxtral=VoiceEngineChoice.SelectedIndex==2;var selected=VoiceChoice.SelectedItem as string;
         var rate=(int)VoiceRate.Value;var volume=(float)(VoiceVolume.Value/100);var output=(AudioOutput.SelectedItem as OutputDevice)?.Number??-1;
@@ -47,7 +48,12 @@ public partial class MainWindow {
                 if(!AuthorizeVoxtral("Enviar texto da resposta à Mistral para sintetizar voz",this)||!ReserveVoxtralRequest()){Status.Text="Voz Voxtral não autorizada ou limite atingido.";if(test)MessageBox.Show(this,"Envio não autorizado ou limite de chamadas atingido.","NOVA • teste de voz");return;}
                 wav=await GenerateVoxtralSpeech(text,cts.Token);
             }else if(neural&&culture.StartsWith("pt",StringComparison.OrdinalIgnoreCase)){
-                try{await PlayPiper(text,pack,rate,style,output,volume,generation,cts.Token);return;}
+                try{await PiperPlayback.PlayAsync(text,pack,rate,style,output,volume,
+                    level=>SetAvatarAudio(level,generation),(player,elapsed)=>{
+                        voiceOutput=player;
+                        Status.Text=AssistantName+" • falando";
+                        VoiceLatency.Text="Primeiro áudio em "+elapsed+" ms (motor neural, sem tempo da IA).";
+                    },cts.Token);return;}
                 catch(OperationCanceledException){throw;}
                 catch(PartialVoiceException){if(!closed&&generation==voiceGeneration){Add("Sistema","A fala neural foi interrompida por uma falha de áudio. A resposta está no chat.");if(test)MessageBox.Show(this,"Piper iniciou a fala, mas houve falha na reprodução. Confira a saída de áudio.","NOVA • teste de voz");}return;}
                 catch{if(!NovaVoiceRules.AllowPiperFallback(test,closed,cts.IsCancellationRequested)){if(closed||cts.IsCancellationRequested)return;MessageBox.Show(this,"Piper falhou. Extraia todo o ZIP para uma pasta permanente, confirme o pacote de voz e a saída de áudio. Nenhum fallback foi usado neste teste.","NOVA • teste de voz");return;}Status.Text="Voz neural indisponível; usando Windows.";wav=await Task.Run(()=>SystemVoiceWave(text,culture,selected,rate,style),cts.Token);}
@@ -64,7 +70,7 @@ public partial class MainWindow {
             try{await finished.Task;}finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;}
         }catch(OperationCanceledException){}
         catch(Exception ex){if(!closed&&generation==voiceGeneration){Add("Sistema","Voz ou saída de áudio indisponível. A resposta continua no chat.");if(test){var reason=ex is System.Net.Http.HttpRequestException h&&h.StatusCode.HasValue?"HTTP "+(int)h.StatusCode.Value+" — confira a chave, o plano e os limites da Mistral.": "Confira o motor selecionado, a conexão, a voz instalada e a saída de áudio.";MessageBox.Show(this,reason,"NOVA • falha no teste de voz",MessageBoxButton.OK,MessageBoxImage.Warning);}}}
-        finally{if(generation==voiceGeneration){StopVoiceInterrupt();voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;Mouth.Visibility=Visibility.Collapsed;if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
+        finally{if(generation==voiceGeneration){conversationInput?.EndPlayback();StopVoiceInterrupt();voiceOutput=null;voiceJob=null;awaitingSpeech=false;proactiveSpeaking=false;voiceEnded=Environment.TickCount64;Mouth.Visibility=Visibility.Collapsed;if(!closed){UpdateConnectionStatus();if(conversation)resumeTimer.Start();}}}
     }
     private static byte[] SystemVoiceWave(string text,string culture,string? preferred,int rate,int style){
         using var synth=new SpeechSynthesizer();using var stream=new System.IO.MemoryStream();
@@ -72,51 +78,6 @@ public partial class MainWindow {
         var choices=synth.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName==lang).ToList();
         var voice=choices.FirstOrDefault(v=>v.VoiceInfo.Name==preferred)??choices.FirstOrDefault()??throw new InvalidOperationException("Sem voz instalada");
         synth.SelectVoice(voice.VoiceInfo.Name);synth.Rate=Math.Clamp(rate+(style==1?-1:style==2?1:0),-10,10);synth.Volume=100;synth.SetOutputToWaveStream(stream);synth.Speak(text);synth.SetOutputToNull();return stream.ToArray();
-    }
-    private sealed class PartialVoiceException:Exception{}
-    private async Task PlayPiper(string text,string pack,int rate,int style,int output,float volume,long generation,CancellationToken token){
-        var exe=System.IO.Path.Combine(pack,"piper","piper.exe");var model=System.IO.Path.Combine(pack,"pt_BR-faber-medium.onnx");
-        if(!System.IO.File.Exists(exe)||!System.IO.File.Exists(model)||!System.IO.File.Exists(model+".json"))throw new System.IO.FileNotFoundException();
-        using var config=System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(model+".json"));
-        int sampleRate=config.RootElement.GetProperty("audio").GetProperty("sample_rate").GetInt32();
-        if(sampleRate<8000||sampleRate>48000)throw new InvalidOperationException("Formato inválido");
-        var psi=new ProcessStartInfo(exe){WorkingDirectory=System.IO.Path.GetDirectoryName(exe)!,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardInputEncoding=new UTF8Encoding(false)};
-        foreach(var arg in new[]{"--model",model,"--output_raw","--length_scale",Math.Clamp(1.0-rate*.075+(style==1?.12:style==2?-.10:0),.6,1.6).ToString(CultureInfo.InvariantCulture),"--sentence_silence",style==1?"0.35":style==2?"0.12":"0.2"})psi.ArgumentList.Add(arg);
-        using var process=Process.Start(psi)??throw new InvalidOperationException();
-        using var reg=token.Register(()=>{try{if(!process.HasExited)process.Kill(true);}catch{}});
-        var errors=process.StandardError.ReadToEndAsync();
-        var provider=new BufferedWaveProvider(new WaveFormat(sampleRate,16,1)){BufferDuration=TimeSpan.FromSeconds(4),ReadFully=true};
-        using var player=new WaveOutEvent{DeviceNumber=output,DesiredLatency=100};
-        bool started=false;var clock=Stopwatch.StartNew();
-        try{
-            player.Init(new AvatarMeterProvider(provider,level=>SetAvatarAudio(level,generation)));player.Volume=volume;
-            await process.StandardInput.WriteLineAsync(text.Replace("\r"," ").Replace("\n"," "));process.StandardInput.Close();
-            var bytes=new byte[8194];int carry=0;
-            void StartPlayback(){
-                if(started)return;token.ThrowIfCancellationRequested();if(closed||generation!=voiceGeneration)throw new OperationCanceledException();
-                voiceOutput=player;player.Play();started=true;Status.Text=AssistantName+" • falando";
-                VoiceLatency.Text="Primeiro áudio em "+clock.ElapsedMilliseconds+" ms (motor neural, sem tempo da IA).";
-            }
-            while(true){
-                int n=await process.StandardOutput.BaseStream.ReadAsync(bytes.AsMemory(carry,8192),token);
-                if(n==0)break;
-                n+=carry;int aligned=n&~1;
-                while(provider.BufferLength-provider.BufferedBytes<aligned){
-                    token.ThrowIfCancellationRequested();if(started&&player.PlaybackState!=PlaybackState.Playing)throw new PartialVoiceException();
-                    await Task.Delay(20,token);
-                }
-                if(aligned>0)provider.AddSamples(bytes,0,aligned);
-                carry=n-aligned;if(carry>0)bytes[0]=bytes[aligned];
-                if(!started&&provider.BufferedDuration.TotalMilliseconds>=150)StartPlayback();
-            }
-            await process.WaitForExitAsync(token);await errors;
-            if(process.ExitCode!=0||(!started&&provider.BufferedBytes==0))throw new InvalidOperationException("Piper sem áudio");
-            if(!started)StartPlayback();
-            while(provider.BufferedBytes>0){token.ThrowIfCancellationRequested();if(player.PlaybackState!=PlaybackState.Playing)throw new PartialVoiceException();await Task.Delay(40,token);}
-            await Task.Delay(200,token);
-        }catch(OperationCanceledException){throw;}
-        catch when(started){throw new PartialVoiceException();}
-        finally{try{player.Stop();}catch{}if(ReferenceEquals(voiceOutput,player))voiceOutput=null;try{if(!process.HasExited)process.Kill(true);}catch{}provider.ClearBuffer();}
     }
     private void CheckVoicePack(object sender,RoutedEventArgs e){
         var model=System.IO.Path.Combine(VoicePack,"pt_BR-faber-medium.onnx");

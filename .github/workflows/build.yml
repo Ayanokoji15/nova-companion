@@ -17,6 +17,7 @@ on:
   push:
     paths:
       - 'windows/**'
+      - 'voice/**'
       - 'tests/WebIntent.Tests/**'
       - 'android/**'
       - '.github/workflows/build.yml'
@@ -124,21 +125,6 @@ jobs:
         with:
           name: Nova-Update-Windows-x64-${{ github.ref_name }}
           path: out/windows/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Build standard Windows installer
-        shell: pwsh
-        run: |
-          $version = ([xml](Get-Content windows/NovaCompanion.csproj -Raw)).Project.PropertyGroup.Version
-          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
-          if (!(Test-Path $iscc)) { $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue; if (!$cmd) { throw 'Inno Setup not found on runner' }; $iscc = $cmd.Source }
-          & $iscc "/DAppVersion=$version" windows/NovaSetup.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-          Get-ChildItem out/installer -Filter *.exe | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content -Encoding utf8 out/installer/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v6
-        with:
-          name: Nova-Installer-Windows-x64-${{ github.ref_name }}
-          path: out/installer/
           if-no-files-found: error
           retention-days: 7
       - name: Publish optional lightweight build
@@ -313,3 +299,88 @@ jobs:
             android/app/build/outputs/apk/debug/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
+  installers:
+    needs: [complete-windows]
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v7
+        with:
+          name: Nova-Companion-Windows-COMPLETO
+          path: out/windows
+      - name: Audit and publish Voice
+        shell: pwsh
+        run: |
+          dotnet restore voice/NovaVoice.csproj -r win-x64 -p:NuGetAudit=true -p:NuGetAuditMode=all "-p:WarningsAsErrors=NU1903%3BNU1904%3BNU1900%3BNU1905"
+          if ($LASTEXITCODE) { throw 'Voice dependency audit failed' }
+          dotnet publish voice/NovaVoice.csproj --no-restore -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/voice
+          if ($LASTEXITCODE) { throw 'Voice publish failed' }
+          Copy-Item out/windows/voice-pack out/voice/voice-pack -Recurse
+          (Get-Content out/windows/VERSAO.txt) -replace '^Nova Companion ', 'NOVA Voice ' | Set-Content out/voice/VERSAO.txt
+      - name: Build isolated x64 installers and verify installed payloads
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content windows/NovaCompanion.csproj -Raw)).Project.PropertyGroup.Version
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe).Source }
+          foreach ($edition in @('windows','voice')) {
+            $options = @("/DAppVersion=$version")
+            $exe = 'NovaCompanion.exe'
+            if ($edition -eq 'voice') { $options += '/DVoiceEdition=1'; $exe = 'NovaVoice.exe' }
+            & $iscc @options windows/NovaSetup.iss
+            if ($LASTEXITCODE) { throw "Installer failed for $edition" }
+            $setup = Get-ChildItem "out/installer/$edition" -Filter '*.exe' | Select-Object -First 1
+            if (!$setup -or $setup.Length -ge 1000000000) { throw 'Missing or oversized installer' }
+            "$((Get-FileHash $setup.FullName).Hash)  $($setup.Name)" | Set-Content "out/installer/$edition/SHA256SUMS.txt"
+            $target = Join-Path $env:RUNNER_TEMP "test-$edition"
+            $appProfile = Join-Path $env:LOCALAPPDATA $(if ($edition -eq 'voice') {'NovaVoice'} else {'NovaCompanion'})
+            $marker = Join-Path $appProfile 'upgrade-test.txt'
+            if (Test-Path $target) { throw 'Clean target required' }
+            foreach ($phase in 'clean','upgrade') {
+              $process = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
+              if ($process.ExitCode) { throw "Setup failed $phase" }
+              foreach ($file in @($exe,'voice-pack/piper/piper.exe','voice-pack/pt_BR-faber-medium.onnx')) {
+                if ((Get-FileHash "$target/$file").Hash -ne (Get-FileHash "out/$edition/$file").Hash) { throw "Mismatch $file" }
+              }
+              if ($edition -eq 'windows' -and !(Test-Path "$target/avatar-pack/model.vrm")) { throw 'Missing avatar' }
+              if ($edition -eq 'voice' -and (Test-Path "$target/NovaCompanion.exe")) { throw 'Unexpected full app' }
+              if ($phase -eq 'clean') {
+                New-Item -ItemType Directory -Force $appProfile | Out-Null
+                'preserve' | Set-Content $marker
+                if ($edition -eq 'windows') { 'on' | Set-Content (Join-Path $appProfile 'history-choice.txt') }
+              } elseif ((Get-Content $marker) -ne 'preserve') { throw 'User profile lost' }
+              $app = Start-Process -FilePath "$target/$exe" -WorkingDirectory $target -PassThru
+              try {
+                for ($i=0; $i -lt 60 -and !$app.HasExited; $i++) {
+                  $app.Refresh()
+                  if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
+                  Start-Sleep -Seconds 1
+                }
+                Start-Sleep -Seconds 3
+                $app.Refresh()
+                if ($app.HasExited -or !$app.MainWindowHandle -or !$app.Responding -or $app.MainWindowTitle -notmatch 'Nova') { throw "Startup failed $edition" }
+                Write-Host "$edition $phase OK $($app.MainWindowTitle)"
+                if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw "Shutdown failed $edition" }
+              } finally {
+                if (!$app.HasExited) { $app.Kill() }
+              }
+            }
+          }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NOVA-Completo-Setup-x64
+          path: out/installer/windows/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NOVA-Voice-Setup-x64
+          path: out/installer/voice/
+          if-no-files-found: error
+          retention-days: 14

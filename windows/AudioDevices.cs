@@ -16,7 +16,7 @@ public partial class MainWindow {
         RefreshAudioDevices(this,new RoutedEventArgs());
     }
     private void RefreshAudioDevices(object sender,RoutedEventArgs e){
-        if(listening||busy||testCapture!=null||localWakeCapture!=null)return;
+        if(listening||busy||testCapture!=null||conversationInput!=null||localWakeCapture!=null)return;
         var previous=(AudioInput.SelectedItem as AudioDevice)?.Name??savedMic;
         AudioInput.Items.Clear();
         AudioInput.Items.Add(new AudioDevice(-1,T("Dispositivo padrão do Windows")));
