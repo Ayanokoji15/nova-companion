@@ -10,6 +10,8 @@ internal sealed class ConversationListener : IDisposable
     private readonly Model model;
     private readonly VoskRecognizer recognizer;
     private readonly VoskRecognizer stop;
+    // Give the command decoder a quiet baseline even when speech starts in the first frame.
+    private static readonly byte[] StopLeadIn = new byte[16000 * sizeof(short) * 180 / 1000];
     private readonly WaveInEvent input;
     private readonly SpeechGate gate = new();
     private bool speaking, paused, disposed, interrupted;
@@ -55,6 +57,7 @@ internal sealed class ConversationListener : IDisposable
             if(disposed) return;
             recognizer.Reset();
             stop.Reset();
+            stop.AcceptWaveform(StopLeadIn,StopLeadIn.Length);
             gate.Begin(text);
             speaking=true;
             interrupted=false;
