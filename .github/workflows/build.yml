@@ -91,6 +91,9 @@ jobs:
           npm audit --audit-level=high
           if ($LASTEXITCODE -ne 0) { throw "Dependency audit failed; review advisories before packaging" }
           node --check src.js
+          if ($LASTEXITCODE -ne 0) { throw "Avatar renderer syntax error" }
+          node --test motion.test.js
+          if ($LASTEXITCODE -ne 0) { throw "Avatar motion tests failed" }
           npm run build
           node collect-licenses.js
           if (!(Test-Path dist/index.html)) { throw 'Avatar renderer missing' }

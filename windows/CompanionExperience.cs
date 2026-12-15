@@ -38,7 +38,9 @@ public partial class MainWindow {
     private void UpdateAvatar(){
         double raw=Environment.TickCount64-System.Threading.Interlocked.Read(ref avatarLevelAt)<250?System.Threading.Volatile.Read(ref avatarLevel):0;
         avatarSmooth=avatarSmooth*.4+raw*.6;
-        string state=awaitingSpeech?"speaking":busy?"thinking":!voiceMicMuted&&(listening||localFreeTalk&&System.Threading.Volatile.Read(ref localMode)==1||localAwake)?"listening":DateTimeOffset.UtcNow-lastInteraction<TimeSpan.FromSeconds(6)?"happy":"idle";
+        bool hearing = !voiceMicMuted && testCapture == null && (listening || conversationInput != null || localAwake);
+        string state = awaitingSpeech ? "speaking" : busy ? "thinking" : hearing ? "listening"
+            : DateTimeOffset.UtcNow - lastInteraction < TimeSpan.FromSeconds(6) ? "happy" : "idle";
         string label=state switch{"speaking"=>"Falando","listening"=>"Ouvindo","thinking"=>"Pensando","happy"=>"Disponível",_=>"Em espera"};
         UpdateAvatar3D(state);
         if(floatingPortrait?.RenderTransform is ScaleTransform transform){double scale=AvatarMotion.IsChecked==true&&SystemParameters.ClientAreaAnimation?1+Math.Clamp(avatarSmooth*3.5,0,1)*.025:1;transform.ScaleX=scale;transform.ScaleY=scale;}
