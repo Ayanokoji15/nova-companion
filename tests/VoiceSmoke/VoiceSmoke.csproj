@@ -1,1 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><RuntimeIdentifier>win-x64</RuntimeIdentifier><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup><PackageReference Include="Vosk" Version="0.3.38"/><PackageReference Include="NAudio" Version="2.2.1"/></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><RuntimeIdentifier>win-x64</RuntimeIdentifier><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup><ItemGroup><PackageReference Include="Vosk" Version="0.3.38"/><PackageReference Include="NAudio" Version="2.2.1"/></ItemGroup><ItemGroup>
+  <Compile Include="../../windows/NovaVoiceRules.cs" Link="NovaVoiceRules.cs"/>
+  <Compile Include="../../windows/NovaInteractionRules.cs" Link="NovaInteractionRules.cs"/>
+  <Compile Include="../../windows/ConversationCore.cs" Link="ConversationCore.cs"/>
+  <Compile Include="../../windows/ConversationListener.cs" Link="ConversationListener.cs"/>
+  <Compile Include="../../windows/AiRoutingPolicy.cs" Link="AiRoutingPolicy.cs"/>
+</ItemGroup>
+</Project>

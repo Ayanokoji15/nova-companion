@@ -19,6 +19,8 @@ on:
       - 'windows/**'
       - 'voice/**'
       - 'tests/WebIntent.Tests/**'
+      - 'tests/VoiceSmoke/**'
+      - '.github/workflows/voice-pack.yml'
       - 'android/**'
       - '.github/workflows/build.yml'
 permissions:
@@ -343,7 +345,8 @@ jobs:
             $marker = Join-Path $appProfile 'upgrade-test.txt'
             if (Test-Path $target) { throw 'Clean target required' }
             foreach ($phase in 'clean','upgrade') {
-              $process = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
+              $process = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -PassThru
+              if (!$process.WaitForExit(150000)) { throw "Installer timed out $edition $phase" }
               if ($process.ExitCode) { throw "Setup failed $phase" }
               foreach ($file in @($exe,'voice-pack/piper/piper.exe','voice-pack/pt_BR-faber-medium.onnx')) {
                 if ((Get-FileHash "$target/$file").Hash -ne (Get-FileHash "out/$edition/$file").Hash) { throw "Mismatch $file" }
@@ -369,6 +372,21 @@ jobs:
                 if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) { throw "Shutdown failed $edition" }
               } finally {
                 if (!$app.HasExited) { $app.Kill() }
+              }
+              $archive = Join-Path $appProfile $(if ($edition -eq 'voice') { 'history.dpapi' } else { 'conversations-v1.dpapi' })
+              if ($phase -eq 'clean') {
+                $messages = @(@{ role='user'; content='NOVA upgrade probe' })
+                $data = $messages
+                if ($edition -eq 'windows') {
+                  $chat = [guid]::NewGuid()
+                  $data = @{ Active=$chat; Sessions=@(@{ Id=$chat; Title='Probe'; Updated=[DateTimeOffset]::UtcNow; Messages=$messages }) }
+                }
+                $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $data -Depth 6))
+                [IO.File]::WriteAllBytes($archive, [Security.Cryptography.ProtectedData]::Protect($bytes,$null,'CurrentUser'))
+              } else {
+                $plain = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($archive),$null,'CurrentUser')
+                if ([Text.Encoding]::UTF8.GetString($plain) -notmatch 'NOVA upgrade probe') { throw 'History lost after restart' }
+                Write-Host "$edition protected history OK"
               }
             }
           }

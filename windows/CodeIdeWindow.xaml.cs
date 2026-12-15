@@ -52,7 +52,7 @@ public partial class CodeIdeWindow:UserControl {
     }
     public CodeIdeWindow(Func<string,(string[] Files,bool Limited)> scanner,Func<string,bool> fileAllowed,Func<string,bool> pathHasLink,Func<string,string?,Task<string>> agent,Action cancel,Action clear,string[] models,Func<int> selected,Action<int> choose,Action chat,Action settings,Action stop,Func<bool> isAssistantBusy,Action claudeSettings){
         scan=scanner;allowed=fileAllowed;hasLink=pathHasLink;ask=agent;cancelAi=cancel;clearAi=clear;chooseModel=choose;readModel=selected;showChat=chat;showSettings=settings;emergency=stop;assistantBusy=isAssistantBusy;configureClaude=claudeSettings;
-        InitializeComponent();ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=readModel();modelReady=true;AiLabel.Text="IA independente do chat • revisão antes de salvar";
+        InitializeComponent();CodeVersion.Text="CODE • "+App.ProductVersion;ModelPicker.ItemsSource=models;ModelPicker.SelectedIndex=readModel();modelReady=true;AiLabel.Text="IA independente do chat • revisão antes de salvar";
         PreviewKeyDown+=(_,e)=>{
             var mods=Keyboard.Modifiers;
             if(mods==ModifierKeys.Control){
