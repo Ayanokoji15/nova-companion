@@ -20,10 +20,14 @@ if (!$process.WaitForExit(90000) -or $process.ExitCode) {
   if (Test-Path $setupLog) { Get-Content $setupLog -Tail 20 }
   throw "Setup failed $edition $phase"
 }
-foreach ($file in @($exe,'voice-pack/piper/piper.exe','voice-pack/pt_BR-faber-medium.onnx')) {
+$renderer = @(Get-ChildItem "out/$edition/avatar3d/assets" -Filter '*.js' -File)
+if (!$renderer.Count) { throw 'Missing avatar renderer scripts' }
+$files = @($exe,'voice-pack/piper/piper.exe','voice-pack/pt_BR-faber-medium.onnx',
+           'avatar-pack/model.vrm','avatar-pack/LICENSE.txt','avatar3d/index.html')
+$files += $renderer | ForEach-Object { "avatar3d/assets/$($_.Name)" }
+foreach ($file in $files) {
   if ((Get-FileHash "$target/$file").Hash -ne (Get-FileHash "out/$edition/$file").Hash) { throw "Mismatch $file" }
 }
-if ($edition -eq 'windows' -and !(Test-Path "$target/avatar-pack/model.vrm")) { throw 'Missing avatar' }
 if ($edition -eq 'voice' -and (Test-Path "$target/NovaCompanion.exe")) { throw 'Unexpected full app' }
 if ($phase -eq 'clean') {
   New-Item -ItemType Directory -Force $appProfile | Out-Null

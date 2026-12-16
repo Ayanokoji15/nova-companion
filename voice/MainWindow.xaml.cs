@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += StartAvatar;
+        StateChanged += (_, _) => SendAvatarState();
         Mic.Items.Add("Padrão do Windows");
         Speaker.Items.Add("Padrão do Windows");
         try
@@ -78,8 +80,18 @@ public partial class MainWindow : Window
         catch { Status.Text="Falha ao salvar preferências de áudio."; }
     }
 
+    private void UpdateLayoutForOptions(object sender, RoutedEventArgs e)
+    {
+        OptionsRow.Height = Options.IsExpanded ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        HelpText.Visibility = Options.IsExpanded ? Visibility.Collapsed : Visibility.Visible;
+        RefreshHistory();
+    }
+
     private void RefreshHistory()
     {
+        bool show = messages.Count > 0 && !Options.IsExpanded;
+        History.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        HistoryRow.Height = show ? new GridLength(2, GridUnitType.Star) : GridLength.Auto;
         Transcript.Text=string.Join("\n\n",messages.Select(m=>(m.role=="user"?"Você   ":"Nova   ")+m.content));
         History.ScrollToEnd();
     }
@@ -120,7 +132,7 @@ public partial class MainWindow : Window
 
     private void Listening()
     {
-        Orb.State=VoiceOrbState.Listening;
+        SetAvatarMood("listening");
         StopReply.IsEnabled=false;
         Status.Text=archiveError?"Ouvindo • histórico indisponível":"Ouvindo…";
     }
@@ -142,7 +154,7 @@ public partial class MainWindow : Window
         CancelResponse();
         input?.Dispose();
         input=null;
-        Orb.State=VoiceOrbState.Idle;
+        SetAvatarMood("idle");
         ToggleSession.Content="Iniciar conversa";
         StopReply.IsEnabled=false;
         Options.IsEnabled=true;
@@ -156,7 +168,7 @@ public partial class MainWindow : Window
         using var job=new CancellationTokenSource(TimeSpan.FromMinutes(2));
         response=job;
         StopReply.IsEnabled=true;
-        Orb.State=VoiceOrbState.Thinking;
+        SetAvatarMood("thinking");
         Status.Text="Pensando…";
         string? error=null;
         try
@@ -177,7 +189,7 @@ public partial class MainWindow : Window
             input!.BeginPlayback(speech);
             Status.Text="Preparando a voz…";
             await PiperPlayback.PlayAsync(speech,Pack,0,0,Speaker.SelectedIndex-1,1,
-                level=>Orb.Level=level,(_,_)=>{Orb.State=VoiceOrbState.Speaking;Status.Text="Falando…";},job.Token);
+                level=>OnSpeechLevel(job,level),(_,_)=>{SetAvatarMood("speaking");Status.Text="Falando…";},job.Token);
         }
         catch(OperationCanceledException){error="Tempo limite atingido.";}
         catch(HttpRequestException){error="Confira o modelo local ou a chave e a cota da API.";}
@@ -231,6 +243,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        DisposeAvatar();
         End();
         SaveSettings();
         base.OnClosed(e);

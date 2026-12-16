@@ -55,7 +55,7 @@ public partial class MainWindow {
         int session=++avatarSession;
         WebView2? web=null;
         try{
-            var assets=IO.Path.Combine(System.AppContext.BaseDirectory,"avatar3d");
+            var assets=AvatarBrowser.Assets;
             if(!IO.File.Exists(IO.Path.Combine(assets,"index.html")))throw new InvalidOperationException("Renderizador ausente. Extraia o pacote de atualização inteiro.");
             IO.Directory.CreateDirectory(AvatarData);
             web=new WebView2();avatarWeb=web;activeAvatarHost=target;
@@ -68,38 +68,11 @@ public partial class MainWindow {
             await web.EnsureCoreWebView2Async(env);
             if(closed||session!=avatarSession)return;
             var core=web.CoreWebView2;
-            core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.IsStatusBarEnabled=false;
-            core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
-            core.WebResourceRequested+=(_,e)=>{
-                if(Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&uri.Host=="nova-avatar.local"&&uri.Port==443){
-                    if(uri.AbsolutePath=="/model.vrm"){
-                        try{
-                            var path=SelectedAvatarFile()??throw new IO.FileNotFoundException();
-                            var info=new IO.FileInfo(path);if(info.Length>100*1024*1024||info.Length<20)throw new InvalidOperationException();
-                            e.Response=env.CreateWebResourceResponse(IO.File.OpenRead(path),200,"OK","Content-Type: application/octet-stream\r\nCache-Control: no-store");
-                        }catch{e.Response=env.CreateWebResourceResponse(null,404,"Model not available","");}
-                        return;
-                    }
-                    if(uri.AbsolutePath=="/index.html"||System.Text.RegularExpressions.Regex.IsMatch(uri.AbsolutePath,@"^/assets/[A-Za-z0-9_-][A-Za-z0-9._-]*\.(js|css)$")){
-                        try{
-                            var file=IO.Path.Combine(assets,uri.AbsolutePath.TrimStart('/').Replace('/',IO.Path.DirectorySeparatorChar));
-                            var mime=uri.AbsolutePath.EndsWith(".js",StringComparison.Ordinal)?"text/javascript":uri.AbsolutePath.EndsWith(".css",StringComparison.Ordinal)?"text/css":"text/html; charset=utf-8";
-                            e.Response=env.CreateWebResourceResponse(IO.File.OpenRead(file),200,"OK","Content-Type: "+mime+"\r\nCache-Control: no-store");
-                        }catch{e.Response=env.CreateWebResourceResponse(null,404,"Not found","");}
-                        return;
-                    }
-                }
-                if(e.Request.Uri.StartsWith("blob:",StringComparison.Ordinal)||e.Request.Uri.StartsWith("data:",StringComparison.Ordinal))return;
-                e.Response=env.CreateWebResourceResponse(null,403,"Blocked","");
-            };
-            core.NavigationStarting+=(_,e)=>{if(e.Uri!="https://nova-avatar.local/index.html")e.Cancel=true;};
+            AvatarBrowser.Configure(core,env,SelectedAvatarFile);
             core.NavigationCompleted+=(_,e)=>{if(!e.IsSuccess&&session==avatarSession&&!closed)AvatarFailure("Falha ao abrir o renderizador local do avatar.");};
-            core.NewWindowRequested+=(_,e)=>e.Handled=true;
-            core.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
-            core.DownloadStarting+=(_,e)=>e.Cancel=true;
             core.ProcessFailed+=(_,_)=>Dispatcher.BeginInvoke(new Action(()=>{if(session==avatarSession&&!closed)AvatarFailure("Renderizador interrompido. Reative o avatar para tentar novamente.");}));
             core.WebMessageReceived+=(_,e)=>{
-                if(session!=avatarSession||e.Source!="https://nova-avatar.local/index.html"||closed)return;
+                if(session!=avatarSession||e.Source!=AvatarBrowser.Page||closed)return;
                 try{
                     using var doc=JsonDocument.Parse(e.WebMessageAsJson);
                     var type=doc.RootElement.GetProperty("type").GetString();
@@ -109,7 +82,7 @@ public partial class MainWindow {
                     else if(type=="error"){AvatarFailure("Não foi possível renderizar o modelo VRM. Confira o arquivo ou o WebView2.");}
                 }catch{}
             };
-            core.Navigate("https://nova-avatar.local/index.html");
+            core.Navigate(AvatarBrowser.Page);
             await Task.Delay(TimeSpan.FromSeconds(25));
             if(session==avatarSession&&!avatarLoaded&&!closed)AvatarFailure("O avatar não terminou de carregar. Reative para tentar novamente.");
         }catch(Exception ex){if(session==avatarSession&&!closed)AvatarFailure(ex is InvalidOperationException?ex.Message:"Motor 3D indisponível. Verifique o WebView2 Runtime do Windows.");}

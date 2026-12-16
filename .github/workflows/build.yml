@@ -339,7 +339,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Voice dependency audit failed' }
           dotnet publish voice/NovaVoice.csproj --no-restore -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/voice
           if ($LASTEXITCODE) { throw 'Voice publish failed' }
-          Copy-Item out/windows/voice-pack out/voice/voice-pack -Recurse
+          foreach ($folder in @('voice-pack','avatar3d','avatar-pack')) {
+            Copy-Item "out/windows/$folder" -Destination out/voice -Recurse -Force
+          }
           (Get-Content out/windows/VERSAO.txt) -replace '^Nova Companion ', 'NOVA Voice ' | Set-Content out/voice/VERSAO.txt
       - name: Compile and hash installer
         timeout-minutes: 5

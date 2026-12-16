@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Version>1.0.0-rc.3</Version><ApplicationIcon>..\windows\Assets\Nova.ico</ApplicationIcon><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../windows/VoiceOrb.cs" Link="VoiceOrb.cs"/>
+    <Compile Include="../windows/AvatarBrowser.cs" Link="AvatarBrowser.cs"/>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40"/>
+    <Content Include="../windows/avatar3d/dist/**/*" Link="avatar3d/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
     <Compile Include="../windows/PiperPlayback.cs" Link="PiperPlayback.cs"/>
     <Compile Include="../windows/ConversationCore.cs" Link="ConversationCore.cs"/>
     <Compile Include="../windows/ConversationListener.cs" Link="ConversationListener.cs"/>
